@@ -52,7 +52,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
         columns={[
           { key: "when", header: "When", cell: (e) => <span className="font-medium text-ink">{formatDate(e.createdAt)}<span className="block text-xs font-normal text-muted">{formatTime(e.createdAt)}</span></span> },
           { key: "action", header: "Action", cell: (e) => <span className="font-mono text-xs text-ink">{e.action}</span> },
-          { key: "entity", header: "Entity", hideOnMobile: true, cell: (e) => `${e.entityType} · ${e.entityId.slice(0, 8)}…` },
+          { key: "entity", header: "Entity", hideOnMobile: true, cell: (e) => `${e.entityType} · ${e.entityId ? `${e.entityId.slice(0, 8)}…` : "—"}` },
           { key: "actor", header: "Actor", cell: (e) => (e.actor ? `${e.actor.firstName} ${e.actor.lastName}` : "System") },
           { key: "subject", header: "Subject", hideOnMobile: true, cell: (e) => (e.subject ? `${e.subject.firstName} ${e.subject.lastName}` : "—") },
         ]}
