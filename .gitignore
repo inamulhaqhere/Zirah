@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+storage/
+.next/
+node_modules/
+*.log
+
+# local snapshots (contain secrets / large binaries)
+/ZIRAH-Academy-FullSource/
+/*.zip
+*.tsbuildinfo

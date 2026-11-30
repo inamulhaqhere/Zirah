@@ -1,0 +1,21 @@
+{
+  "name": "Zirah Academy",
+  "short_name": "Zirah",
+  "description": "Learn. Build. Belong.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#D80018",
+  "icons": [
+    {
+      "src": "../05_Application_Assets/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../05_Application_Assets/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

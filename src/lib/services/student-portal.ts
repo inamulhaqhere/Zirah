@@ -1,0 +1,538 @@
+// Student portal API: every query is scoped to the signed-in student. Deny by default.
+import { z } from "zod";
+import type { NextRequest } from "next/server";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db/client";
+import { requireRole } from "@/lib/rbac/guard";
+import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as Err } from "@/lib/api/handler";
+
+const LIVE = ["APPROVED", "ACTIVE", "COMPLETED"] as const;
+const COURSE_SELECT = {
+  id: true, title: true, code: true, slug: true, level: true, language: true, description: true,
+  durationWeeks: true, thumbnailKey: true, shortDescription: true,
+  division: { select: { code: true } },
+} satisfies Prisma.CourseSelect;
+
+type CourseRow = Prisma.CourseGetPayload<{ select: typeof COURSE_SELECT }>;
+
+export function courseOut(c: CourseRow | null | undefined) {
+  if (!c) return null;
+  const { thumbnailKey, division, ...rest } = c;
+  return { ...rest, divisionCode: division?.code ?? null, thumbnailUrl: thumbnailKey ? `/api/files/${thumbnailKey}` : null };
+}
+
+export const userRef = { id: true, firstName: true, lastName: true } satisfies Prisma.UserSelect;
+export const batchRef = { id: true, name: true, code: true } satisfies Prisma.BatchSelect;
+
+const ENROLL_INCLUDE = { course: { select: COURSE_SELECT }, batch: { select: batchRef } } satisfies Prisma.EnrollmentInclude;
+
+type EnrollRow = Prisma.EnrollmentGetPayload<{ include: typeof ENROLL_INCLUDE }>;
+export function enrollmentOut(e: EnrollRow) {
+  return {
+    id: e.id, studentId: e.studentId, courseId: e.courseId, batchId: e.batchId, status: e.status,
+    paymentStatus: e.paymentStatus, progressPct: e.progressPct, finalGrade: e.finalGrade, type: e.type,
+    enrolledAt: e.enrolledAt, completedAt: e.completedAt,
+    course: courseOut(e.course), batch: e.batch,
+  };
+}
+
+async function myEnrollment(studentId: string, courseId: string): Promise<EnrollRow> {
+  const e = await prisma.enrollment.findFirst({
+    where: { studentId, courseId, status: { in: [...LIVE] } },
+    include: ENROLL_INCLUDE,
+  });
+  if (!e) throw notFound("You do not have an active enrollment in this course.");
+  return e;
+}
+
+async function myCourseIds(studentId: string): Promise<string[]> {
+  const rows = await prisma.enrollment.findMany({ where: { studentId, status: { in: [...LIVE] } }, select: { courseId: true } });
+  return rows.map((r) => r.courseId);
+}
+
+async function assertOwnFile(studentId: string, fileAssetId: string | undefined) {
+  if (!fileAssetId) return;
+  const file = await prisma.fileAsset.findFirst({ where: { id: fileAssetId, ownerId: studentId }, select: { id: true } });
+  if (!file) throw badRequest("The attached file does not belong to your account.");
+}
+
+/** Questions sent to students never include grading keys. */
+export function publicQuestions(questions: Prisma.JsonValue) {
+  if (!Array.isArray(questions)) return [];
+  return questions.map((raw) => {
+    if (!raw || typeof raw !== "object") return raw;
+    const { correctAnswer, answer, explanation, ...rest } = raw as Record<string, unknown>;
+    void correctAnswer; void answer; void explanation;
+    return rest;
+  });
+}
+
+const sessionInclude = {
+  course: { select: COURSE_SELECT },
+  batch: { select: batchRef },
+  mentor: { select: userRef },
+} satisfies Prisma.ClassSessionInclude;
+
+function sessionOut(s: Prisma.ClassSessionGetPayload<{ include: typeof sessionInclude }>) {
+  return { ...s, course: courseOut(s.course) };
+}
+
+async function scheduleFor(studentId: string, upcomingOnly = false) {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { studentId, status: { in: [...LIVE] }, batchId: { not: null } },
+    select: { batchId: true },
+  });
+  const batchIds = enrollments.map((e) => e.batchId as string);
+  if (!batchIds.length) return [];
+  const sessions = await prisma.classSession.findMany({
+    where: {
+      batchId: { in: batchIds },
+      status: { not: "CANCELLED" },
+      ...(upcomingOnly ? { endsAt: { gte: new Date() } } : { startsAt: { gte: new Date(Date.now() - 45 * 86400_000) } }),
+    },
+    include: sessionInclude,
+    orderBy: { startsAt: "asc" },
+    take: upcomingOnly ? 10 : 200,
+  });
+  return sessions.map(sessionOut);
+}
+
+async function courseDetail(studentId: string, courseId: string) {
+  const enrollment = await myEnrollment(studentId, courseId);
+  const [modules, assignments, quizzes, labs, milestones, feedback] = await Promise.all([
+    prisma.courseModule.findMany({
+      where: { courseId },
+      include: { lessons: { where: { isPublished: true }, orderBy: { order: "asc" } } },
+      orderBy: { order: "asc" },
+    }),
+    prisma.assignment.findMany({
+      where: { courseId },
+      include: { submissions: { where: { studentId } } },
+      orderBy: { dueAt: "asc" },
+    }),
+    prisma.quiz.findMany({
+      where: { courseId },
+      include: { attempts: { where: { studentId }, orderBy: { attemptNo: "asc" } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.lab.findMany({
+      where: { courseId },
+      include: { completions: { where: { studentId } } },
+      orderBy: { order: "asc" },
+    }),
+    prisma.milestone.findMany({
+      where: { courseId },
+      include: { progress: { where: { studentId } } },
+      orderBy: { order: "asc" },
+    }),
+    prisma.feedback.findMany({
+      where: { studentId, courseId },
+      include: { author: { select: userRef } },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  return {
+    ...courseOut(enrollment.course),
+    description: enrollment.course.description,
+    course: { ...courseOut(enrollment.course), description: enrollment.course.description },
+    enrollment: enrollmentOut(enrollment),
+    modules,
+    assignments: assignments.map((a) => ({ ...a, course: courseOut(enrollment.course), submission: a.submissions[0] ?? null, submissions: undefined })),
+    quizzes: quizzes.map((q) => ({
+      ...q, questions: publicQuestions(q.questions), course: courseOut(enrollment.course),
+      attempts: q.attempts.map(({ answers, ...attempt }) => { void answers; return attempt; }),
+    })),
+    labs: labs.map((l) => ({ ...l, course: courseOut(enrollment.course), completion: l.completions[0] ?? null, completions: undefined })),
+    milestones: milestones.map((m) => ({
+      id: m.id, milestoneId: m.id, title: m.title, description: m.description, order: m.order,
+      courseId, achieved: !!m.progress[0]?.achievedAt, achievedAt: m.progress[0]?.achievedAt ?? null,
+    })),
+    feedback,
+  };
+}
+
+const submitSchema = z.object({
+  text: z.string().max(20_000).optional(),
+  url: z.string().url().max(2000).optional(),
+  fileAssetId: z.string().max(64).optional(),
+});
+const answersSchema = z.object({ answers: z.record(z.string(), z.unknown()) });
+const labSubmitSchema = z.object({ notes: z.string().max(10_000).optional(), fileAssetId: z.string().max(64).optional() });
+const teachingSchema = z.object({
+  mentorId: z.string().min(1),
+  courseId: z.string().optional(),
+  batchId: z.string().optional(),
+  period: z.string().regex(/^\d{4}-\d{2}$/),
+  ratings: z.record(z.string(), z.number().min(1).max(5)),
+  comment: z.string().max(4000).optional(),
+});
+const enrollSchema = z.object({ courseId: z.string().min(1), languageEvidence: z.string().max(5000).optional() });
+const heartbeatSchema = z.object({ sessionId: z.string().min(1) });
+
+const MAX_HEARTBEAT_GAP = 45;
+
+async function heartbeat(studentId: string, sessionId: string) {
+  const session = await prisma.classSession.findUnique({ where: { id: sessionId }, include: { batch: { select: { id: true } } } });
+  if (!session) throw notFound("Class session not found.");
+  if (session.status !== "LIVE") throw conflict("Presence is only tracked while the class is live.");
+  const enrolled = await prisma.enrollment.findFirst({
+    where: { studentId, courseId: session.courseId, batchId: session.batchId, status: { in: [...LIVE] } },
+    select: { id: true },
+  });
+  if (!enrolled) throw forbidden("You are not enrolled in this class.");
+  const now = new Date();
+  const presence = await prisma.$transaction(async (tx) => {
+    const existing = await tx.classPresence.findUnique({ where: { sessionId_studentId: { sessionId, studentId } } });
+    if (!existing) {
+      return tx.classPresence.create({ data: { sessionId, studentId, joinedAt: now, lastHeartbeatAt: now, heartbeatCount: 1 } });
+    }
+    const delta = Math.floor((now.getTime() - existing.lastHeartbeatAt.getTime()) / 1000);
+    // Credit only continuous, regularly confirmed presence; long gaps earn nothing.
+    const credited = delta > 0 && delta <= MAX_HEARTBEAT_GAP * 4 ? Math.min(delta, MAX_HEARTBEAT_GAP) : 0;
+    return tx.classPresence.update({
+      where: { id: existing.id },
+      data: {
+        lastHeartbeatAt: now,
+        heartbeatCount: { increment: 1 },
+        creditedSeconds: { increment: credited },
+        verified: existing.creditedSeconds + credited >= 60,
+      },
+    });
+  });
+  return { sessionId, creditedSeconds: presence.creditedSeconds, heartbeatCount: presence.heartbeatCount, verified: presence.verified, serverTime: now };
+}
+
+export async function studentDispatch(method: string, req: NextRequest, path: string[]): Promise<Response> {
+  const { user } = await requireRole(["STUDENT"]);
+  const [head, second, third] = path;
+
+  if (method === "GET" && head === "overview" && path.length === 1) {
+    const [enrollments, attendance, upcomingSessions, alerts, courseIds] = await Promise.all([
+      prisma.enrollment.findMany({ where: { studentId: user.id, status: { in: [...LIVE] } }, include: ENROLL_INCLUDE }),
+      prisma.attendanceRecord.findMany({ where: { studentId: user.id }, select: { presentSeconds: true, sessionSeconds: true } }),
+      scheduleFor(user.id, true),
+      prisma.interventionAlert.findMany({
+        where: { studentId: user.id, status: { in: ["OPEN", "UNDER_REVIEW"] } },
+        include: { course: { select: COURSE_SELECT } }, orderBy: { createdAt: "desc" }, take: 10,
+      }),
+      myCourseIds(user.id),
+    ]);
+    const sessionSeconds = attendance.reduce((sum, a) => sum + a.sessionSeconds, 0);
+    const presentSeconds = attendance.reduce((sum, a) => sum + a.presentSeconds, 0);
+    const pendingAssignments = courseIds.length
+      ? await prisma.assignment.count({
+          where: { courseId: { in: courseIds }, dueAt: { gte: new Date() }, submissions: { none: { studentId: user.id } } },
+        })
+      : 0;
+    const milestones = await prisma.studentMilestone.findMany({
+      where: { studentId: user.id }, include: { milestone: { include: { course: { select: COURSE_SELECT } } } },
+      orderBy: { achievedAt: "desc" }, take: 10,
+    });
+    return ok({
+      enrollments: enrollments.map(enrollmentOut),
+      attendanceRate: sessionSeconds > 0 ? presentSeconds / sessionSeconds : null,
+      pendingAssignments,
+      upcomingSessions,
+      alerts: alerts.map((a) => ({ ...a, course: courseOut(a.course) })),
+      milestones: milestones.map((m) => ({
+        id: m.id, milestoneId: m.milestoneId, title: m.milestone.title, description: m.milestone.description,
+        achievedAt: m.achievedAt, achieved: !!m.achievedAt, course: courseOut(m.milestone.course), courseId: m.milestone.courseId,
+      })),
+    });
+  }
+
+  if (method === "GET" && head === "courses" && path.length === 1) {
+    const rows = await prisma.enrollment.findMany({ where: { studentId: user.id }, include: ENROLL_INCLUDE, orderBy: { createdAt: "desc" } });
+    return ok(rows.map(enrollmentOut));
+  }
+  if (method === "GET" && head === "courses" && second && path.length === 2) {
+    return ok(await courseDetail(user.id, second));
+  }
+
+  if (method === "GET" && head === "assignments" && path.length === 1) {
+    const courseIds = await myCourseIds(user.id);
+    if (!courseIds.length) return ok([]);
+    const rows = await prisma.assignment.findMany({
+      where: { courseId: { in: courseIds } },
+      include: { course: { select: COURSE_SELECT }, submissions: { where: { studentId: user.id } } },
+      orderBy: { dueAt: "asc" },
+    });
+    return ok(rows.map((a) => ({ ...a, course: courseOut(a.course), submission: a.submissions[0] ?? null, submissions: undefined })));
+  }
+  if (method === "POST" && head === "assignments" && second && third === "submit") {
+    const input = await parseBody(req, submitSchema);
+    if (!input.text?.trim() && !input.url && !input.fileAssetId) throw badRequest("Add text, a link or a file before submitting.");
+    await assertOwnFile(user.id, input.fileAssetId);
+    const assignment = await prisma.assignment.findUnique({ where: { id: second }, include: { course: { select: { id: true, title: true } } } });
+    if (!assignment) throw notFound("Assignment not found.");
+    await myEnrollment(user.id, assignment.courseId);
+    const now = new Date();
+    if (assignment.availableFrom && assignment.availableFrom > now) throw conflict("This assignment is not open yet.");
+    const late = assignment.dueAt < now;
+    if (late && !assignment.allowLate) throw conflict("The deadline has passed and late submissions are not accepted.");
+    const existing = await prisma.submission.findUnique({ where: { assignmentId_studentId: { assignmentId: second, studentId: user.id } } });
+    if (existing?.gradedAt) throw conflict("This submission has already been graded.");
+    const submission = await prisma.submission.upsert({
+      where: { assignmentId_studentId: { assignmentId: second, studentId: user.id } },
+      create: {
+        assignmentId: second, studentId: user.id, text: input.text ?? null, url: input.url ?? null,
+        fileAssetId: input.fileAssetId ?? null, status: late ? "LATE" : "SUBMITTED",
+      },
+      update: {
+        text: input.text ?? null, url: input.url ?? null, fileAssetId: input.fileAssetId ?? null,
+        submittedAt: now, status: late ? "LATE" : "SUBMITTED", version: { increment: 1 },
+      },
+      include: { fileAsset: { select: { id: true, fileName: true, sizeBytes: true } } },
+    });
+    return ok({ ...submission, file: submission.fileAsset });
+  }
+
+  if (method === "POST" && head === "quizzes" && second && third === "attempts") {
+    const quiz = await prisma.quiz.findUnique({ where: { id: second } });
+    if (!quiz) throw notFound("Quiz not found.");
+    await myEnrollment(user.id, quiz.courseId);
+    return ok(await prisma.$transaction(async (tx) => {
+      const attempts = await tx.quizAttempt.findMany({ where: { quizId: second, studentId: user.id }, orderBy: { attemptNo: "desc" } });
+      const open = attempts.find((a) => a.status === "IN_PROGRESS");
+      if (open) {
+        const { answers, ...view } = open; void answers;
+        if (quiz.timeLimitMinutes && Date.now() - open.startedAt.getTime() > quiz.timeLimitMinutes * 60_000) {
+          throw conflict("The time limit of your previous attempt has elapsed. Submit it before starting again.");
+        }
+        return view;
+      }
+      if (attempts.length >= quiz.maxAttempts) throw conflict("You have used all available attempts for this quiz.");
+      const created = await tx.quizAttempt.create({
+        data: { quizId: second, studentId: user.id, attemptNo: (attempts[0]?.attemptNo ?? 0) + 1, answers: {} },
+      });
+      const { answers, ...view } = created; void answers;
+      return view;
+    }));
+  }
+  if (method === "POST" && head === "attempts" && second && third === "submit") {
+    const { answers } = await parseBody(req, answersSchema);
+    return ok(await prisma.$transaction(async (tx) => {
+      const attempt = await tx.quizAttempt.findFirst({ where: { id: second, studentId: user.id }, include: { quiz: true } });
+      if (!attempt) throw notFound("Quiz attempt not found.");
+      if (attempt.status !== "IN_PROGRESS") throw conflict("This attempt has already been submitted.");
+      if (attempt.quiz.timeLimitMinutes && Date.now() - attempt.startedAt.getTime() > attempt.quiz.timeLimitMinutes * 60_000 + 30_000) {
+        throw conflict("The time limit for this attempt has elapsed.");
+      }
+      const questions = Array.isArray(attempt.quiz.questions) ? (attempt.quiz.questions as Record<string, unknown>[]) : [];
+      let score = 0; let maxScore = 0; let needsReview = false;
+      for (const q of questions) {
+        const points = Number(q.points ?? 1) || 1;
+        maxScore += points;
+        if (q.type === "SHORT") { needsReview = true; continue; }
+        const correct = q.correctAnswer ?? q.answer;
+        const given = answers[String(q.id)];
+        if (correct !== undefined && given !== undefined && String(given).trim().toLowerCase() === String(correct).trim().toLowerCase()) score += points;
+      }
+      const pct = maxScore > 0 ? (score / maxScore) * 100 : 0;
+      const updated = await tx.quizAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          answers: answers as Prisma.InputJsonValue,
+          score, maxScore, submittedAt: new Date(),
+          status: needsReview ? "SUBMITTED" : "GRADED",
+          passed: needsReview ? null : pct >= Number(attempt.quiz.passingScore),
+          gradedAt: needsReview ? null : new Date(),
+        },
+      });
+      if (!needsReview) {
+        await tx.timelineEvent.create({
+          data: {
+            studentId: user.id, type: "QUIZ_RESULT", title: `${attempt.quiz.title}: ${pct.toFixed(0)}%`,
+            description: updated.passed ? "Passed" : "Below the passing score",
+          },
+        });
+      }
+      const { answers: _a, ...view } = updated; void _a;
+      return view;
+    }));
+  }
+
+  if (method === "POST" && head === "labs" && second && (third === "start" || third === "submit")) {
+    const lab = await prisma.lab.findUnique({ where: { id: second } });
+    if (!lab) throw notFound("Lab not found.");
+    await myEnrollment(user.id, lab.courseId);
+    if (third === "start") {
+      const completion = await prisma.labCompletion.upsert({
+        where: { labId_studentId: { labId: second, studentId: user.id } },
+        create: { labId: second, studentId: user.id },
+        update: {},
+      });
+      return ok(completion);
+    }
+    const input = await parseBody(req, labSubmitSchema);
+    await assertOwnFile(user.id, input.fileAssetId);
+    const completion = await prisma.labCompletion.upsert({
+      where: { labId_studentId: { labId: second, studentId: user.id } },
+      create: { labId: second, studentId: user.id, status: "PENDING_REVIEW", notes: input.notes ?? null, fileAssetId: input.fileAssetId ?? null, completedAt: new Date() },
+      update: { status: "PENDING_REVIEW", notes: input.notes ?? null, fileAssetId: input.fileAssetId ?? null, completedAt: new Date() },
+    });
+    return ok(completion);
+  }
+
+  if (method === "GET" && head === "attendance" && path.length === 1) {
+    const rows = await prisma.attendanceRecord.findMany({
+      where: { studentId: user.id },
+      include: { session: { include: sessionInclude } },
+      orderBy: { createdAt: "desc" }, take: 300,
+    });
+    return ok(rows.map((r) => ({
+      ...r, corrected: r.method === "MANUAL" || !!r.correctedById,
+      session: sessionOut(r.session), course: courseOut(r.session.course),
+      title: r.session.title, startsAt: r.session.startsAt,
+    })));
+  }
+  if (method === "GET" && head === "schedule" && path.length === 1) return ok(await scheduleFor(user.id));
+
+  if (method === "GET" && head === "timeline" && path.length === 1) {
+    return ok(await prisma.timelineEvent.findMany({ where: { studentId: user.id }, orderBy: { occurredAt: "desc" }, take: 200 }));
+  }
+  if (method === "GET" && head === "feedback" && path.length === 1) {
+    const rows = await prisma.feedback.findMany({
+      where: { studentId: user.id },
+      include: { author: { select: userRef }, course: { select: COURSE_SELECT } },
+      orderBy: { createdAt: "desc" }, take: 100,
+    });
+    return ok(rows.map((f) => ({ ...f, course: courseOut(f.course) })));
+  }
+  if (method === "POST" && head === "feedback" && second === "teaching") {
+    const input = await parseBody(req, teachingSchema);
+    const taught = await prisma.classSession.findFirst({
+      where: { mentorId: input.mentorId, batch: { enrollments: { some: { studentId: user.id, status: { in: [...LIVE] } } } } },
+      select: { id: true, batchId: true, courseId: true },
+    });
+    if (!taught) throw forbidden("You can only rate mentors who teach your classes.");
+    const existing = await prisma.teachingFeedback.findFirst({
+      where: { mentorId: input.mentorId, studentId: user.id, batchId: input.batchId ?? taught.batchId, period: input.period },
+    });
+    const saved = existing
+      ? await prisma.teachingFeedback.update({
+          where: { id: existing.id },
+          data: { ratings: input.ratings as Prisma.InputJsonValue, comment: input.comment ?? null, courseId: input.courseId ?? taught.courseId },
+        })
+      : await prisma.teachingFeedback.create({
+          data: {
+            mentorId: input.mentorId, studentId: user.id, batchId: input.batchId ?? taught.batchId,
+            courseId: input.courseId ?? taught.courseId, period: input.period,
+            ratings: input.ratings as Prisma.InputJsonValue, comment: input.comment ?? null,
+          },
+        });
+    return ok(saved);
+  }
+  if (method === "GET" && head === "alerts" && path.length === 1) {
+    const rows = await prisma.interventionAlert.findMany({
+      where: { studentId: user.id },
+      include: { course: { select: COURSE_SELECT } },
+      orderBy: { createdAt: "desc" }, take: 100,
+    });
+    return ok(rows.map((a) => ({ ...a, course: courseOut(a.course) })));
+  }
+  if (method === "GET" && head === "certificates" && path.length === 1) {
+    return ok(await prisma.certificate.findMany({ where: { studentId: user.id }, orderBy: { issueDate: "desc" } }));
+  }
+
+  if (method === "GET" && head === "discover" && path.length === 1) {
+    const courses = await prisma.course.findMany({
+      where: { status: "PUBLISHED" },
+      select: { ...COURSE_SELECT, price: true, currency: true, languageRequirement: true, crossDivisionEligible: true, divisionId: true },
+      orderBy: { title: "asc" },
+    });
+    const [enrollments, requests] = await Promise.all([
+      prisma.enrollment.findMany({ where: { studentId: user.id }, select: { courseId: true, status: true } }),
+      prisma.crossDivisionRequest.findMany({ where: { studentId: user.id }, orderBy: { createdAt: "desc" } }),
+    ]);
+    return ok(courses.map((c) => {
+      const { divisionId, ...rest } = c;
+      const sameDivision = !!user.divisionId && divisionId === user.divisionId;
+      const enrollment = enrollments.find((e) => e.courseId === c.id);
+      const request = requests.find((r) => r.courseId === c.id);
+      return {
+        ...courseOut(rest as unknown as CourseRow), price: c.price, currency: c.currency,
+        languageRequirement: c.languageRequirement, crossDivisionEligible: c.crossDivisionEligible,
+        eligible: sameDivision || c.crossDivisionEligible,
+        sameDivision,
+        reason: enrollment ? `Enrollment ${enrollment.status.toLowerCase().replace(/_/g, " ")}`
+          : sameDivision ? null
+          : c.crossDivisionEligible ? "Cross-division enrollment needs language evidence and academic approval."
+          : "This course is not open to cross-division enrollment.",
+        enrollmentStatus: enrollment?.status ?? null,
+        existingRequest: request ?? null,
+      };
+    }));
+  }
+  if (method === "POST" && head === "enroll" && path.length === 1) {
+    const input = await parseBody(req, enrollSchema);
+    const course = await prisma.course.findUnique({ where: { id: input.courseId }, include: { division: true } });
+    if (!course || course.status !== "PUBLISHED") throw notFound("This course is not open for enrollment.");
+    const existing = await prisma.enrollment.findUnique({ where: { studentId_courseId: { studentId: user.id, courseId: course.id } } });
+    if (existing) throw conflict("You already have an enrollment for this course.");
+    const sameDivision = !!user.divisionId && course.divisionId === user.divisionId;
+    if (!sameDivision) {
+      if (!course.crossDivisionEligible) throw forbidden("This course does not accept cross-division enrollment.");
+      if (!input.languageEvidence || input.languageEvidence.trim().length < 20) {
+        throw new Err(422, "language_evidence_required", "Describe your language readiness (at least 20 characters) so the academic team can review your request.");
+      }
+      if (!user.divisionId) throw forbidden("Your account has no home division. Contact the academic team.");
+      const request = await prisma.crossDivisionRequest.create({
+        data: {
+          studentId: user.id, courseId: course.id, fromDivisionId: user.divisionId, toDivisionId: course.divisionId,
+          languageEvidence: input.languageEvidence.trim(),
+        },
+      });
+      return ok({ request, status: "PENDING_REVIEW" }, 201);
+    }
+    const paid = Number(course.price) > 0;
+    const enrollment = await prisma.$transaction(async (tx) => {
+      const created = await tx.enrollment.create({
+        data: {
+          studentId: user.id, courseId: course.id, divisionId: course.divisionId,
+          status: paid ? "PAYMENT_PENDING" : "ACTIVE",
+          paymentStatus: paid ? "AWAITING_PAYMENT" : "NOT_REQUIRED",
+          approvedAt: paid ? null : new Date(),
+        },
+        include: ENROLL_INCLUDE,
+      });
+      if (paid) {
+        await tx.paymentRecord.create({
+          data: { enrollmentId: created.id, studentId: user.id, amount: course.price, currency: course.currency, status: "PENDING" },
+        });
+      }
+      await tx.timelineEvent.create({
+        data: {
+          studentId: user.id, enrollmentId: created.id, type: "ENROLLMENT",
+          title: `Enrolled in ${course.title}`,
+          description: paid ? "Awaiting manual payment confirmation by the academic team." : "Your enrollment is active.",
+        },
+      });
+      return created;
+    });
+    return ok(enrollmentOut(enrollment), 201);
+  }
+
+  if (method === "POST" && head === "presence" && second === "heartbeat") {
+    const input = await parseBody(req, heartbeatSchema);
+    return ok(await heartbeat(user.id, input.sessionId));
+  }
+  if (method === "POST" && head === "sessions" && second && third === "join") {
+    const session = await prisma.classSession.findUnique({ where: { id: second } });
+    if (!session) throw notFound("Class session not found.");
+    if (!["LIVE", "SCHEDULED"].includes(session.status)) throw conflict("This class is not open to join.");
+    const enrolled = await prisma.enrollment.findFirst({
+      where: { studentId: user.id, courseId: session.courseId, batchId: session.batchId, status: { in: [...LIVE] } }, select: { id: true },
+    });
+    if (!enrolled) throw forbidden("You are not enrolled in this class.");
+    await prisma.classPresence.upsert({
+      where: { sessionId_studentId: { sessionId: second, studentId: user.id } },
+      create: { sessionId: second, studentId: user.id },
+      update: { connectionCount: { increment: 1 }, leftAt: null },
+    });
+    // Joining never marks attendance by itself; only heartbeats accrue credited presence.
+    return ok({ joined: true, meetingUrl: session.meetingUrl, status: session.status });
+  }
+
+  throw notFound("Unknown student endpoint.");
+}

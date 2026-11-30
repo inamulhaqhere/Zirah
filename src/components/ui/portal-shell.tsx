@@ -1,0 +1,480 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { KeyboardEvent } from "react";
+import {
+  ChevronsLeft,
+  ChevronsRight,
+  LogOut,
+  Menu,
+  UserRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Avatar } from "./avatar";
+import { Badge } from "./badge";
+import { cn } from "./cn";
+import { trapTabKey } from "./focus";
+import { Logo, type LogoTone } from "./logo";
+
+export interface PortalNavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Groups the item under a small section heading. */
+  section?: string;
+}
+
+export interface PortalUser {
+  name: string;
+  email?: string;
+}
+
+export interface PortalShellProps {
+  nav: PortalNavItem[];
+  user: PortalUser;
+  /** Division/branch shown as a badge in the top bar. */
+  divisionLabel?: string;
+  homeHref: string;
+  /** Artwork tone of the lockup in the sidebar (defaults to the surface below). */
+  brandTone?: LogoTone;
+  /** Link of the "Profile" menu item. */
+  profileHref?: string;
+  /**
+   * Context label in the top bar (portal name or page title).
+   * Rendered as plain text: pages supply the `<h1>` through `PageHeader`.
+   */
+  title?: ReactNode;
+  /** Right-aligned slot in the top bar. */
+  actions?: ReactNode;
+  /** Label for the navigation landmark. */
+  navLabel?: string;
+  children: ReactNode;
+  className?: string;
+}
+
+const SIDEBAR_WIDE = "w-64";
+const SIDEBAR_NARROW = "w-[76px]";
+const MAIN_WIDE = "lg:pl-64";
+const MAIN_NARROW = "lg:pl-[76px]";
+
+const NAV_ITEM = "flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium transition-colors";
+
+function groupBySection(nav: PortalNavItem[]): { section: string | undefined; items: PortalNavItem[] }[] {
+  const groups: { section: string | undefined; items: PortalNavItem[] }[] = [];
+  for (const item of nav) {
+    const current = groups[groups.length - 1];
+    if (current && current.section === item.section) current.items.push(item);
+    else groups.push({ section: item.section, items: [item] });
+  }
+  return groups;
+}
+
+function isActive(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+interface NavProps {
+  nav: PortalNavItem[];
+  dark: boolean;
+  collapsed: boolean;
+  pathname: string | null;
+  onNavigate?: () => void;
+}
+
+function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
+  return (
+    <nav aria-label="Portal" className="flex flex-col gap-5">
+      {groupBySection(nav).map((group, index) => (
+        <div key={group.section ?? index} className="flex flex-col gap-1">
+          {group.section &&
+            (collapsed ? (
+              <div aria-hidden className="mx-auto my-1 h-px w-6 bg-current opacity-20" />
+            ) : (
+              <p className="px-3 pt-1 pb-1 text-[11px] font-semibold tracking-[0.14em] uppercase opacity-60">
+                {group.section}
+              </p>
+            ))}
+          <ul className="flex flex-col gap-0.5">
+            {group.items.map((item) => {
+              const active = pathname ? isActive(pathname, item.href) : false;
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      NAV_ITEM,
+                      collapsed && "justify-center px-0",
+                      dark
+                        ? cn(
+                            "text-white/75 hover:bg-white/10 hover:text-white",
+                            active && "bg-white/10 text-white shadow-[inset_3px_0_0_0_var(--color-red)]"
+                          )
+                        : cn(
+                            "text-ink-700 hover:bg-mist hover:text-ink",
+                            active && "bg-red-50 text-red-700 shadow-[inset_3px_0_0_0_var(--color-red)]"
+                          )
+                    )}
+                  >
+                    <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
+                    {!collapsed && (
+                      <>
+                        <span className="flex-1 truncate">{item.label}</span>
+                        {active && <span className="size-1.5 shrink-0 rounded-full bg-red" aria-hidden />}
+                      </>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function ActiveSidebarNav(props: Omit<NavProps, "pathname">) {
+  const pathname = usePathname();
+  return <SidebarNav {...props} pathname={pathname} />;
+}
+
+function BrandBlock({ homeHref, tone, collapsed }: { homeHref: string; tone: LogoTone; collapsed: boolean }) {
+  return (
+    <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
+      {/* Collapsed: the official red Z mark. Expanded: the Zirah | ACADEMY lockup. */}
+      <Logo
+        variant={collapsed ? "symbol" : "lockup"}
+        tone={collapsed ? "dark" : tone}
+        height={collapsed ? 30 : 26}
+        href={homeHref}
+      />
+    </div>
+  );
+}
+
+function UserMenu({
+  user,
+  profileHref,
+  onLogout,
+}: {
+  user: PortalUser;
+  profileHref: string;
+  onLogout: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const firstItemRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) firstItemRef.current?.focus();
+  }, [open]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const items = rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    if (!items || items.length === 0) return;
+    const index = Array.from(items).indexOf(document.activeElement as HTMLElement);
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+      return;
+    }
+    let next = -1;
+    if (event.key === "ArrowDown") next = (index + 1) % items.length;
+    else if (event.key === "ArrowUp") next = (index - 1 + items.length) % items.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = items.length - 1;
+    else return;
+
+    event.preventDefault();
+    items[next]?.focus();
+  };
+
+  return (
+    <div ref={rootRef} className="relative" onKeyDown={onKeyDown}>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex h-10 items-center gap-2 rounded-full border border-transparent pl-1 pr-2 text-sm font-medium text-ink transition-colors hover:border-line hover:bg-mist"
+      >
+        <Avatar name={user.name} size="sm" decorative />
+        <span className="hidden max-w-36 truncate sm:block">{user.name}</span>
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label="Account"
+          className="absolute top-full right-0 z-30 mt-2 w-60 animate-zirah-rise rounded-card border border-line bg-white p-1.5 shadow-lift"
+        >
+          <div className="border-b border-line px-3 pt-1.5 pb-2.5">
+            <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
+            {user.email && <p className="mt-0.5 truncate text-xs text-muted">{user.email}</p>}
+          </div>
+          <div className="pt-1.5">
+            <Link
+              ref={firstItemRef}
+              role="menuitem"
+              href={profileHref}
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 rounded-control px-3 py-2 text-sm text-ink transition-colors hover:bg-mist"
+            >
+              <UserRound className="size-[18px]" strokeWidth={1.75} aria-hidden />
+              Profile
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={onLogout}
+              className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-red-700 transition-colors hover:bg-red-50"
+            >
+              <LogOut className="size-[18px]" strokeWidth={1.75} aria-hidden />
+              Log out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Dashboard shell shared by the student, mentor and admin portals:
+ * collapsible sidebar on desktop, drawer on mobile, sticky top bar with a
+ * division badge and a user menu (Profile, Log out).
+ */
+export function PortalShell({
+  nav,
+  user,
+  divisionLabel,
+  homeHref,
+  brandTone = "light",
+  profileHref = "/profile",
+  title,
+  actions,
+  navLabel = "Portal",
+  children,
+  className,
+}: PortalShellProps) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  // Mobile drawer: lock the page, close on Escape, move focus in and back.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const { overflow } = document.body.style;
+    const menuButton = menuButtonRef.current;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    drawerRef.current?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", onKeyDown);
+      menuButton?.focus();
+    };
+  }, [drawerOpen]);
+
+  // Close the drawer when a wide viewport takes over.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onResize = (event: MediaQueryListEvent) => {
+      if (event.matches) setDrawerOpen(false);
+    };
+    const query = window.matchMedia("(min-width: 64rem)");
+    query.addEventListener("change", onResize);
+    return () => query.removeEventListener("change", onResize);
+  }, [drawerOpen]);
+
+  // Ends the session on the server, then drops any cached portal data on the client.
+  const logout = async () => {
+    setDrawerOpen(false);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // A network error is not fatal: the user is still sent to the login page.
+    }
+    router.replace("/login");
+    router.refresh();
+  };
+
+  const sidebarDark = brandTone === "dark";
+  const sidebarSurface = sidebarDark
+    ? "zirah-on-dark border-white/10 bg-ink text-white"
+    : "border-line bg-white text-ink";
+
+  const closeDrawer = () => setDrawerOpen(false);
+  const navBlock = (collapsedMode: boolean) => (
+    <Suspense fallback={<SidebarNav nav={nav} dark={sidebarDark} collapsed={collapsedMode} pathname={null} />}>
+      <ActiveSidebarNav
+        nav={nav}
+        dark={sidebarDark}
+        collapsed={collapsedMode}
+        onNavigate={closeDrawer}
+      />
+    </Suspense>
+  );
+
+  return (
+    <div className={cn("min-h-dvh bg-mist text-ink", className)}>
+      <a
+        href="#portal-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Skip to content
+      </a>
+
+      {/* Desktop sidebar */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-200 lg:flex",
+          sidebarSurface,
+          collapsed ? SIDEBAR_NARROW : SIDEBAR_WIDE
+        )}
+      >
+        <BrandBlock homeHref={homeHref} tone={brandTone} collapsed={collapsed} />
+        <div className={cn("min-h-0 flex-1 overflow-y-auto py-3", collapsed ? "px-2" : "px-3")}>{navBlock(collapsed)}</div>
+        <div className={cn("shrink-0 border-t p-3", sidebarDark ? "border-white/10" : "border-line")}>
+          <button
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={cn(
+              "flex h-9 w-full items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors",
+              collapsed ? "px-0" : "px-3",
+              sidebarDark ? "text-white/75 hover:bg-white/10 hover:text-white" : "text-ink-700 hover:bg-mist hover:text-ink"
+            )}
+          >
+            {collapsed ? (
+              <ChevronsRight className="size-[18px]" strokeWidth={1.75} aria-hidden />
+            ) : (
+              <>
+                <ChevronsLeft className="size-[18px]" strokeWidth={1.75} aria-hidden />
+                Collapse
+              </>
+            )}
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 animate-zirah-fade bg-ink/55" aria-hidden onClick={closeDrawer} />
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={navLabel}
+            tabIndex={-1}
+            onKeyDown={(event) => trapTabKey(event, event.currentTarget)}
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-zirah-slide-in flex-col border-r border-line bg-white shadow-lift outline-none"
+          >
+            <div className="flex h-16 items-center justify-between pl-4 pr-2">
+              <Logo variant="lockup" tone="dark" height={28} href={homeHref} />
+              <button
+                type="button"
+                onClick={closeDrawer}
+                aria-label="Close menu"
+                className="inline-flex size-10 items-center justify-center rounded-full text-ink-700 hover:bg-mist"
+              >
+                <X className="size-5" strokeWidth={1.75} aria-hidden />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+              <SidebarNav nav={nav} dark={false} collapsed={false} pathname={null} onNavigate={closeDrawer} />
+            </div>
+            <div className="border-t border-line p-3">
+              <div className="mb-2 flex items-center gap-3 px-2">
+                <Avatar name={user.name} size="sm" decorative />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{user.name}</p>
+                  {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Link
+                  href={profileHref}
+                  onClick={closeDrawer}
+                  className="flex-1 rounded-full border border-line px-3 py-2 text-center text-sm font-semibold text-ink hover:bg-mist"
+                >
+                  Profile
+                </Link>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="flex-1 rounded-full bg-red px-3 py-2 text-center text-sm font-semibold text-white hover:bg-red-800"
+                >
+                  Log out
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className={cn("flex min-h-dvh flex-col transition-[padding] duration-200", collapsed ? MAIN_NARROW : MAIN_WIDE)}>
+        <header className="sticky top-0 z-20 border-b border-line bg-white/85 backdrop-blur-md">
+          <div className="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-8">
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-700 hover:bg-mist lg:hidden"
+              aria-expanded={drawerOpen}
+              aria-label="Open navigation menu"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu className="size-5" strokeWidth={1.75} aria-hidden />
+            </button>
+            {title && (
+              <p className="min-w-0 truncate text-base font-semibold text-ink">{title}</p>
+            )}
+            {actions && <div className="ml-2 flex min-w-0 items-center gap-2">{actions}</div>}
+            <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              {divisionLabel && (
+                <Badge variant="neutral" className="hidden sm:inline-flex" dot>
+                  <span className="sr-only">Division: </span>
+                  {divisionLabel}
+                </Badge>
+              )}
+              <UserMenu user={user} profileHref={profileHref} onLogout={logout} />
+            </div>
+          </div>
+        </header>
+
+        <main id="portal-content" className="flex-1 py-6 lg:py-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
