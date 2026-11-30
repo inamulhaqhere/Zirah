@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PortalPage, Progress, Badge } from "@/components/ui";
-import { DataTable } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { DataTable, PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 import { num, personName } from "@/lib/client/format";
 
 type Enrollment = {
@@ -11,7 +11,9 @@ type Enrollment = {
 };
 
 export default async function ProgressPage() {
-  const enrollments = await apiGet<Enrollment[]>("/api/mentor/students");
+  const loaded = await load<Enrollment[]>("/api/mentor/students");
+  if (!loaded.ok) return <PageLoadError title="Progress" error={loaded.error} />;
+  const enrollments = loaded.data;
   const average = enrollments.length ? enrollments.reduce((sum, e) => sum + num(e.progressPct), 0) / enrollments.length : 0;
   return (
     <PortalPage title="Student progress" description="Enrollment-level progress and final grades across your permitted students.">

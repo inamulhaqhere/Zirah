@@ -1,6 +1,6 @@
 import { PortalPage, Badge } from "@/components/ui";
-import { DataTable } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { DataTable, PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 import { formatDateTime, formatMoney, personName } from "@/lib/client/format";
 
 type Payment = {
@@ -13,7 +13,9 @@ type Result = { data: Payment[]; total: number; page: number; pageSize: number }
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string }> }) {
   const query = await searchParams;
-  const result = await apiGet<Result>("/api/admin/payments", { page: query.page ?? 1, pageSize: 50, ...(query.status ? { status: query.status } : {}) });
+  const loaded = await load<Result>("/api/admin/payments", { page: query.page ?? 1, pageSize: 50, ...(query.status ? { status: query.status } : {}) });
+  if (!loaded.ok) return <PageLoadError title="Payments" error={loaded.error} />;
+  const result = loaded.data;
   return (
     <PortalPage title="Payments" description="External payments recorded by authorized staff. No gateway or automatic payment success is simulated.">
       <div className="mb-5 flex flex-wrap gap-2">{["", "PENDING", "VERIFIED", "REJECTED"].map((status) => <a key={status} href={status ? `/admin/payments?status=${status}` : "/admin/payments"} className={`rounded-full border px-4 py-2 text-sm ${query.status === status || (!query.status && !status) ? "border-ink bg-ink text-white" : "border-line bg-white text-ink"}`}>{status || "All"}</a>)}</div>

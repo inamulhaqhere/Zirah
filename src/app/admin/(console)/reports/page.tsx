@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { BarChart3 } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader, Badge, Progress } from "@/components/ui";
-import { DataTable, StatusBadge } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
+import { load } from "@/lib/client/server";
 import { formatDate, formatMoney } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -31,12 +31,20 @@ type CourseRow = { id: string; code: string; title: string; status: string; enro
 type Courses = { data: CourseRow[]; summary: { enrollments: number; completed: number; revenueRecorded: number } };
 
 export default async function AdminReportsPage() {
-  const [overview, interventions, mentors, courses] = await Promise.all([
-    apiGet<Overview>("/api/admin/reports/overview"),
-    apiGet<Intervention>("/api/admin/reports/interventions"),
-    apiGet<Mentors>("/api/admin/reports/mentors"),
-    apiGet<Courses>("/api/admin/reports/courses"),
+  const [overviewLoad, interventionsLoad, mentorsLoad, coursesLoad] = await Promise.all([
+    load<Overview>("/api/admin/reports/overview"),
+    load<Intervention>("/api/admin/reports/interventions"),
+    load<Mentors>("/api/admin/reports/mentors"),
+    load<Courses>("/api/admin/reports/courses"),
   ]);
+  if (!overviewLoad.ok) return <PageLoadError title="Reports" error={overviewLoad.error} />;
+  if (!interventionsLoad.ok) return <PageLoadError title="Reports" error={interventionsLoad.error} />;
+  if (!mentorsLoad.ok) return <PageLoadError title="Reports" error={mentorsLoad.error} />;
+  if (!coursesLoad.ok) return <PageLoadError title="Reports" error={coursesLoad.error} />;
+  const overview = overviewLoad.data;
+  const interventions = interventionsLoad.data;
+  const mentors = mentorsLoad.data;
+  const courses = coursesLoad.data;
 
   return (
     <PortalPage title="Reports" description="Live operational numbers for your divisions.">

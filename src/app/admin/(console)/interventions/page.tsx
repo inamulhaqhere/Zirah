@@ -1,7 +1,7 @@
 import { PortalPage, Badge, Card, CardBody } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDateTime, personName } from "@/lib/client/format";
 
 type Student = { id: string; firstName: string; lastName: string; email: string };
@@ -14,7 +14,11 @@ type Alert = {
 const messageOf = (details: unknown) => typeof details === "object" && details && "message" in details ? String(details.message) : "—";
 
 export default async function InterventionsPage() {
-  const [alerts, enrollments] = await Promise.all([apiGet<Alert[]>("/api/mentor/alerts"), apiGet<Enrollment[]>("/api/mentor/students")]);
+  const [alertsLoad, enrollmentsLoad] = await Promise.all([load<Alert[]>("/api/mentor/alerts"), load<Enrollment[]>("/api/mentor/students")]);
+  if (!alertsLoad.ok) return <PageLoadError title="Interventions" error={alertsLoad.error} />;
+  if (!enrollmentsLoad.ok) return <PageLoadError title="Interventions" error={enrollmentsLoad.error} />;
+  const alerts = alertsLoad.data;
+  const enrollments = enrollmentsLoad.data;
   const students = [...new Map(enrollments.map((e) => [e.student.id, e.student])).values()];
   return (
     <PortalPage title="Interventions" description="Improvement plans, review notes and outcomes for students who need support.">

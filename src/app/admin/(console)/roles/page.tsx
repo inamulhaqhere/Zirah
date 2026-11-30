@@ -1,5 +1,6 @@
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
-import { apiGet } from "@/lib/client/server";
+import { PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 
 type RoleRow = { id: string; key: string; name: string; description: string | null; permissions?: unknown; userCount?: number; isSystem?: boolean };
 
@@ -17,7 +18,9 @@ function permissionKeys(value: unknown): string[] {
 }
 
 export default async function RolesPage() {
-  const roles = await apiGet<RoleRow[]>("/api/admin/roles");
+  const loaded = await load<RoleRow[]>("/api/admin/roles");
+  if (!loaded.ok) return <PageLoadError title="Roles & Permissions" error={loaded.error} />;
+  const roles = loaded.data;
   return (
     <PortalPage title="Roles & Permissions" description="System roles are fixed; extra per-user permissions are granted from the user directory and always audited.">
       <div className="grid gap-6 lg:grid-cols-2">

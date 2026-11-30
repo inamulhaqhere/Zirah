@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, Skeleton, cn } from "@/components/ui";
 import type { ApiFetchError } from "@/lib/client/api-error";
+import { RetryButton } from "./retry-button";
 
 export interface ErrorStateProps {
   title: ReactNode;
@@ -39,7 +40,7 @@ export function LoadError({ error, title }: { error: ApiFetchError | null; title
         : status === 404
           ? "It may have been removed, or the link is out of date."
           : error?.message;
-  return <ErrorState title={heading} description={detail} />;
+  return <ErrorState title={heading} description={detail} action={<RetryButton />} />;
 }
 
 /** Heading + a paragraph + a block of cards, for any page while it loads. */

@@ -1,6 +1,6 @@
 import { PortalPage, Badge, Progress } from "@/components/ui";
-import { DataTable } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { DataTable, PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 
 type EnrollmentRow = {
   id: string; status: string; progressPct: string | number; finalGrade: string | number | null;
@@ -11,7 +11,9 @@ type EnrollmentRow = {
 };
 
 export default async function StudentsPage() {
-  const enrollments = await apiGet<EnrollmentRow[]>("/api/enrollments");
+  const loaded = await load<EnrollmentRow[]>("/api/enrollments");
+  if (!loaded.ok) return <PageLoadError title="Students" error={loaded.error} />;
+  const enrollments = loaded.data;
   const seen = new Set<string>();
   const students = enrollments.filter((e) => {
     if (seen.has(e.student.id)) return false;

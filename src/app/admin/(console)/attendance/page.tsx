@@ -1,7 +1,7 @@
 import { PortalPage, Badge, Card, CardBody } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDateTime, formatPercent, personName } from "@/lib/client/format";
 
 type Session = { id: string; title: string; status: string; startsAt: string; endsAt: string; course: { code: string }; batch: { name: string } };
@@ -14,7 +14,11 @@ type Attendance = {
 const statuses = ["PRESENT", "LATE", "PARTIAL", "ABSENT", "EXCUSED"].map((value) => ({ value, label: value }));
 
 export default async function AdminAttendancePage() {
-  const [records, sessions] = await Promise.all([apiGet<Attendance[]>("/api/attendance"), apiGet<Session[]>("/api/sessions")]);
+  const [recordsLoad, sessionsLoad] = await Promise.all([load<Attendance[]>("/api/attendance"), load<Session[]>("/api/sessions")]);
+  if (!recordsLoad.ok) return <PageLoadError title="Attendance" error={recordsLoad.error} />;
+  if (!sessionsLoad.ok) return <PageLoadError title="Attendance" error={sessionsLoad.error} />;
+  const records = recordsLoad.data;
+  const sessions = sessionsLoad.data;
   return (
     <PortalPage title="Attendance" description="Presence-backed records with auditable manual corrections.">
       <Card className="mb-6"><CardBody>

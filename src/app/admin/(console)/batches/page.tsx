@@ -1,7 +1,7 @@
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 import type { AdminCourse, Person } from "@/lib/client/admin-types";
 
@@ -14,11 +14,17 @@ type Batch = {
 };
 
 export default async function BatchesPage() {
-  const [batches, courses, mentors] = await Promise.all([
-    apiGet<Batch[]>("/api/batches"),
-    apiGet<AdminCourse[]>("/api/courses"),
-    apiGet<Person[]>("/api/admin/users", { roleKey: "MENTOR", pageSize: 100 }),
+  const [batchList, courseList, mentorList] = await Promise.all([
+    load<Batch[]>("/api/batches"),
+    load<AdminCourse[]>("/api/courses"),
+    load<Person[]>("/api/admin/users", { roleKey: "MENTOR", pageSize: 100 }),
   ]);
+  if (!batchList.ok) return <PageLoadError title="Batches" error={batchList.error} />;
+  if (!courseList.ok) return <PageLoadError title="Batches" error={courseList.error} />;
+  if (!mentorList.ok) return <PageLoadError title="Batches" error={mentorList.error} />;
+  const batches = batchList.data;
+  const courses = courseList.data;
+  const mentors = mentorList.data;
   return (
     <PortalPage title="Batches" description="Cohorts, mentor assignment and student placement.">
       <Card className="mb-6">

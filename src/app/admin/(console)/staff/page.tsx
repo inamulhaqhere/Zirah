@@ -1,7 +1,7 @@
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDateTime } from "@/lib/client/format";
 
 type Invitation = {
@@ -11,10 +11,14 @@ type Invitation = {
 type Division = { id: string; name: string };
 
 export default async function StaffPage() {
-  const [invitations, divisions] = await Promise.all([
-    apiGet<Invitation[]>("/api/admin/invitations", { pageSize: 100 }),
-    apiGet<Division[]>("/api/admin/divisions"),
+  const [invitationList, divisionList] = await Promise.all([
+    load<Invitation[]>("/api/admin/invitations", { pageSize: 100 }),
+    load<Division[]>("/api/admin/divisions"),
   ]);
+  if (!invitationList.ok) return <PageLoadError title="Staff & Invitations" error={invitationList.error} />;
+  if (!divisionList.ok) return <PageLoadError title="Staff & Invitations" error={divisionList.error} />;
+  const invitations = invitationList.data;
+  const divisions = divisionList.data;
   return (
     <PortalPage title="Staff & Invitations" description="Invite mentors and academic managers. The invitation link is shown exactly once.">
       <Card className="mb-6">

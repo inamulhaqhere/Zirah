@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { PortalPage, Card, CardBody, Badge, ButtonLink } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { AdminCourse, LEVELS } from "@/lib/client/admin-types";
 
 export default async function CoursesPage() {
-  const [courses, divisions] = await Promise.all([
-    apiGet<AdminCourse[]>("/api/courses"),
-    apiGet<{ id: string; name: string }[]>("/api/admin/divisions"),
+  const [courseList, divisionList] = await Promise.all([
+    load<AdminCourse[]>("/api/courses"),
+    load<{ id: string; name: string }[]>("/api/admin/divisions"),
   ]);
+  if (!courseList.ok) return <PageLoadError title="Courses" error={courseList.error} />;
+  if (!divisionList.ok) return <PageLoadError title="Courses" error={divisionList.error} />;
+  const courses = courseList.data;
+  const divisions = divisionList.data;
   return (
     <PortalPage title="Courses" description="Course catalogue within your division scope. Draft → approval → publication is enforced by the API.">
       <Card className="mb-6">

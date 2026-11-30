@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Settings } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
 import { JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -13,7 +14,9 @@ type Setting = {
 };
 
 export default async function AdminSettingsPage() {
-  const { data } = await apiGet<{ data: Setting[] }>("/api/admin/settings");
+  const loaded = await load<{ data: Setting[] }>("/api/admin/settings");
+  if (!loaded.ok) return <PageLoadError title="Settings" error={loaded.error} />;
+  const { data } = loaded.data;
   return (
     <PortalPage title="Settings" description="Platform-wide configuration. Changes are audit-logged.">
       {data.length === 0 ? (

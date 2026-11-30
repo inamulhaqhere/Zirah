@@ -1,6 +1,6 @@
 import { PortalPage, StatCard, Card, CardHeader, CardBody, Badge } from "@/components/ui";
-import { DataTable } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { DataTable, PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 
 type Overview = {
   users: { byRole: Record<string, number>; total: number; activeStudents: number };
@@ -14,7 +14,9 @@ type Overview = {
 };
 
 export default async function AdminOverviewPage() {
-  const report = await apiGet<Overview>("/api/admin/reports/overview");
+  const result = await load<Overview>("/api/admin/reports/overview");
+  if (!result.ok) return <PageLoadError title="Overview" error={result.error} />;
+  const report = result.data;
   return (
     <PortalPage title="Overview" description="Live operational picture of the academy, scoped to your divisions.">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

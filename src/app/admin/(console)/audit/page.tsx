@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { ScrollText } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader } from "@/components/ui";
-import { DataTable } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { DataTable, PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "Audit log" };
@@ -21,7 +21,9 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   if (params.action) query.set("action", params.action);
   if (params.entityType) query.set("entityType", params.entityType);
   query.set("pageSize", "50");
-  const result = await apiGet<Page>(`/api/admin/audit?${query.toString()}`);
+  const loaded = await load<Page>(`/api/admin/audit?${query.toString()}`);
+  if (!loaded.ok) return <PageLoadError title="Audit log" error={loaded.error} />;
+  const result = loaded.data;
 
   return (
     <PortalPage title="Audit log" description="Every consequential action, who took it and when. Scoped to your divisions.">

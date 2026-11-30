@@ -1,6 +1,6 @@
 import { PortalPage } from "@/components/ui";
-import { DataTable } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { DataTable, PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 
 type MentorRow = {
   id: string; firstName: string; lastName: string; email: string; divisionName: string | null;
@@ -15,7 +15,9 @@ type MentorRow = {
 const show = (value: number | null, suffix = "") => (value === null || value === undefined ? "—" : `${value}${suffix}`);
 
 export default async function MentorsPage() {
-  const rows = await apiGet<MentorRow[]>("/api/admin/reports/mentors");
+  const loaded = await load<MentorRow[]>("/api/admin/reports/mentors");
+  if (!loaded.ok) return <PageLoadError title="Mentors" error={loaded.error} />;
+  const rows = loaded.data;
   return (
     <PortalPage title="Mentor Performance" description="Teaching consistency, grading turnaround and student ratings, computed from live records.">
       <DataTable<MentorRow>

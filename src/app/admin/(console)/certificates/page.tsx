@@ -1,7 +1,7 @@
 import { PortalPage, Badge, Card, CardBody, ButtonLink } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 
 type Certificate = {
@@ -10,7 +10,9 @@ type Certificate = {
 };
 
 export default async function CertificatesPage() {
-  const certificates = await apiGet<Certificate[]>("/api/certificates");
+  const loaded = await load<Certificate[]>("/api/certificates");
+  if (!loaded.ok) return <PageLoadError title="Certificates" error={loaded.error} />;
+  const certificates = loaded.data;
   return (
     <PortalPage title="Certificates" description="Issue only for completed enrollments; every revocation and reinstatement is recorded.">
       <Card className="mb-6"><CardBody><details><summary className="cursor-pointer font-semibold text-ink">Issue a certificate</summary><div className="mt-4"><JsonForm path="/api/certificates/issue" submitLabel="Issue certificate" fields={[{ name: "enrollmentId", label: "Completed enrollment ID", required: true, help: "The server rejects incomplete enrollments and duplicate certificates." }]} /></div></details></CardBody></Card>

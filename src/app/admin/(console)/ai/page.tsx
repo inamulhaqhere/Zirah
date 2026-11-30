@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Sparkles } from "lucide-react";
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "AI features" };
@@ -14,7 +14,9 @@ type AiSetting = {
 };
 
 export default async function AdminAiPage() {
-  const { data } = await apiGet<{ data: AiSetting[] }>("/api/admin/ai");
+  const loaded = await load<{ data: AiSetting[] }>("/api/admin/ai");
+  if (!loaded.ok) return <PageLoadError title="AI settings" error={loaded.error} />;
+  const { data } = loaded.data;
   return (
     <PortalPage title="AI features" description="Which assistants are available, on which provider, and whether a person reviews their output.">
       <div className="grid gap-4 lg:grid-cols-2">

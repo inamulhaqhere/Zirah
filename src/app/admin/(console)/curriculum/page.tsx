@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { PortalPage } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import type { AdminCourse } from "@/lib/client/admin-types";
 
 export default async function CurriculumPage() {
-  const courses = await apiGet<AdminCourse[]>("/api/courses", { status: "PENDING_APPROVAL" });
+  const loaded = await load<AdminCourse[]>("/api/courses", { status: "PENDING_APPROVAL" });
+  if (!loaded.ok) return <PageLoadError title="Curriculum" error={loaded.error} />;
+  const courses = loaded.data;
   return (
     <PortalPage title="Curriculum Approval" description="Submitted course drafts waiting for an academic decision.">
       <DataTable<AdminCourse>

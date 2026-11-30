@@ -1,7 +1,7 @@
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
-import { DataTable, StatusBadge } from "@/components/portal";
+import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 
 type UserRow = {
@@ -11,10 +11,14 @@ type UserRow = {
 type Division = { id: string; name: string; code: string };
 
 export default async function UsersPage() {
-  const [users, divisions] = await Promise.all([
-    apiGet<UserRow[]>("/api/admin/users", { pageSize: 100 }),
-    apiGet<Division[]>("/api/admin/divisions"),
+  const [userList, divisionList] = await Promise.all([
+    load<UserRow[]>("/api/admin/users", { pageSize: 100 }),
+    load<Division[]>("/api/admin/divisions"),
   ]);
+  if (!userList.ok) return <PageLoadError title="Users" error={userList.error} />;
+  if (!divisionList.ok) return <PageLoadError title="Users" error={divisionList.error} />;
+  const users = userList.data;
+  const divisions = divisionList.data;
   return (
     <PortalPage title="Users" description="Accounts, roles and status. Suspending or deactivating an account revokes its sessions immediately.">
       <Card className="mb-6">

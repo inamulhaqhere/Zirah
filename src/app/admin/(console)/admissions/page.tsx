@@ -1,7 +1,7 @@
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
-import { DataTable } from "@/components/portal";
+import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 
 type EnrollmentRow = {
@@ -20,11 +20,17 @@ type CrossRequest = {
 type Course = { id: string; title: string; code: string; price: string; currency: string; status: string };
 
 export default async function AdmissionsPage() {
-  const [enrollments, requests, courses] = await Promise.all([
-    apiGet<EnrollmentRow[]>("/api/enrollments"),
-    apiGet<CrossRequest[]>("/api/enrollments/cross-division"),
-    apiGet<Course[]>("/api/courses", { status: "PUBLISHED" }),
+  const [enrollmentsLoad, requestsLoad, coursesLoad] = await Promise.all([
+    load<EnrollmentRow[]>("/api/enrollments"),
+    load<CrossRequest[]>("/api/enrollments/cross-division"),
+    load<Course[]>("/api/courses", { status: "PUBLISHED" }),
   ]);
+  if (!enrollmentsLoad.ok) return <PageLoadError title="Admissions" error={enrollmentsLoad.error} />;
+  if (!requestsLoad.ok) return <PageLoadError title="Admissions" error={requestsLoad.error} />;
+  if (!coursesLoad.ok) return <PageLoadError title="Admissions" error={coursesLoad.error} />;
+  const enrollments = enrollmentsLoad.data;
+  const requests = requestsLoad.data;
+  const courses = coursesLoad.data;
   return (
     <PortalPage title="Admissions" description="Enrollments, cross-division approval and manual payment recording. No payment gateway is connected; nothing is auto-approved.">
       <div className="flex flex-col gap-6">

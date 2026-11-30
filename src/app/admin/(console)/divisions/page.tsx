@@ -1,6 +1,7 @@
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { PageLoadError } from "@/components/portal";
+import { load } from "@/lib/client/server";
 
 type Division = {
   id: string; code: string; name: string; description: string | null; languageRequirement: string | null;
@@ -8,7 +9,9 @@ type Division = {
 };
 
 export default async function DivisionsPage() {
-  const divisions = await apiGet<Division[]>("/api/admin/divisions");
+  const loaded = await load<Division[]>("/api/admin/divisions");
+  if (!loaded.ok) return <PageLoadError title="Divisions" error={loaded.error} />;
+  const divisions = loaded.data;
   return (
     <PortalPage title="Divisions" description="National and International operations. Division scope is enforced by the backend on every record.">
       <div className="grid gap-6 lg:grid-cols-2">
