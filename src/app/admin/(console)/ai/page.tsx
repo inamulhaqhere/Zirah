@@ -14,9 +14,9 @@ type AiSetting = {
 };
 
 export default async function AdminAiPage() {
-  const loaded = await load<{ data: AiSetting[] }>("/api/admin/ai");
+  const loaded = await load<AiSetting[]>("/api/admin/ai");
   if (!loaded.ok) return <PageLoadError title="AI settings" error={loaded.error} />;
-  const { data } = loaded.data;
+  const data = loaded.data;
   return (
     <PortalPage title="AI features" description="Which assistants are available, on which provider, and whether a person reviews their output.">
       <div className="grid gap-4 lg:grid-cols-2">

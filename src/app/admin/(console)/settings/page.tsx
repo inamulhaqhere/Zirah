@@ -14,9 +14,9 @@ type Setting = {
 };
 
 export default async function AdminSettingsPage() {
-  const loaded = await load<{ data: Setting[] }>("/api/admin/settings");
+  const loaded = await load<Setting[]>("/api/admin/settings");
   if (!loaded.ok) return <PageLoadError title="Settings" error={loaded.error} />;
-  const { data } = loaded.data;
+  const data = loaded.data;
   return (
     <PortalPage title="Settings" description="Platform-wide configuration. Changes are audit-logged.">
       {data.length === 0 ? (
