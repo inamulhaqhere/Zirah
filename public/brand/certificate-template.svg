@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3508" height="2480" viewBox="0 0 3508 2480" >
+
+  <rect width="3508" height="2480" fill="#FFFFFF"/>
+  <rect x="92" y="92" width="3324" height="2296" rx="18" fill="none" stroke="#171B29" stroke-width="5"/>
+  <rect x="116" y="116" width="3276" height="2248" rx="12" fill="none" stroke="#D80018" stroke-width="7"/>
+  <path d="M116 330 H610" stroke="#D80018" stroke-width="12"/>
+  <path d="M2898 2150 H3392" stroke="#D80018" stroke-width="12"/>
+  <text x="1625" y="355" font-family="Inter, Arial, sans-serif"
+        font-size="104" font-weight="750" letter-spacing="-3" fill="#D80018">Z</text>
+  <text x="1695" y="355" font-family="Inter, Arial, sans-serif"
+        font-size="104" font-weight="750" letter-spacing="-3" fill="#171B29">irah</text>
+  <text x="1754" y="435" text-anchor="middle" font-family="Inter, Arial, sans-serif"
+        font-size="34" font-weight="650" letter-spacing="16" fill="#171B29">ACADEMY</text>
+  <text x="1754" y="795" text-anchor="middle" font-family="Georgia, serif"
+        font-size="120" letter-spacing="4" fill="#171B29">CERTIFICATE OF COMPLETION</text>
+  <rect x="1454" y="850" width="600" height="8" rx="4" fill="#D80018"/>
+  <text x="1754" y="1030" text-anchor="middle" font-family="Inter, Arial, sans-serif"
+        font-size="48" fill="#667085">This certificate is proudly presented to</text>
+  <line x1="650" y1="1265" x2="2858" y2="1265" stroke="#171B29" stroke-width="4"/>
+  <text x="1754" y="1395" text-anchor="middle" font-family="Inter, Arial, sans-serif"
+        font-size="43" fill="#667085">for successfully completing</text>
+  <line x1="720" y1="1595" x2="2788" y2="1595" stroke="#171B29" stroke-width="4"/>
+  <text x="1754" y="1755" text-anchor="middle" font-family="Inter, Arial, sans-serif"
+        font-size="38" fill="#667085">Issued on: ____________________</text>
+  <text x="560" y="2070" font-family="Inter, Arial, sans-serif" font-size="34" fill="#171B29">Mentor / Authorized Signatory</text>
+  <line x1="560" y1="1995" x2="1390" y2="1995" stroke="#171B29" stroke-width="3"/>
+  <text x="2280" y="2070" font-family="Inter, Arial, sans-serif" font-size="34" fill="#171B29">Certificate ID</text>
+  <line x1="2280" y1="1995" x2="2980" y2="1995" stroke="#171B29" stroke-width="3"/>
+  <text x="1754" y="2280" text-anchor="middle" font-family="Inter, Arial, sans-serif"
+        font-size="28" letter-spacing="4" fill="#A6ABB6">MASTERY. ORIGINALITY. BELONGING.</text>
+
+</svg>

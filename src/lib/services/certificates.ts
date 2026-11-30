@@ -1,0 +1,166 @@
+// Certificates: issued only for completed enrollments; every lifecycle change is recorded.
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import type { NextRequest } from "next/server";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { prisma } from "@/lib/db/client";
+import { requirePermission, requireSession, divisionWhere, assertDivisionAccess } from "@/lib/rbac/guard";
+import { ok, notFound, conflict, parseBody } from "@/lib/api/handler";
+import { audit } from "@/lib/audit";
+
+const INCLUDE = {
+  course: { select: { id: true, title: true, code: true } },
+  division: { select: { code: true, name: true } },
+  issuedBy: { select: { id: true, firstName: true, lastName: true } },
+  events: { include: { actor: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" } },
+} as const;
+
+export async function certificatesDispatch(method: string, req: NextRequest, path: string[]): Promise<Response> {
+  const [head, second] = path;
+
+  if (method === "GET" && path.length === 0) {
+    const { user } = await requirePermission("certificates.view");
+    const rows = await prisma.certificate.findMany({
+      where: { ...divisionWhere(user) }, include: INCLUDE, orderBy: { issueDate: "desc" }, take: 300,
+    });
+    return ok(rows);
+  }
+  if (method === "POST" && head === "issue") {
+    const { user } = await requirePermission("certificates.issue");
+    const { enrollmentId } = await parseBody(req, z.object({ enrollmentId: z.string().min(1) }));
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { id: enrollmentId }, include: { student: true, course: true },
+    });
+    if (!enrollment) throw notFound("Enrollment not found.");
+    assertDivisionAccess(user, enrollment.divisionId);
+    if (enrollment.status !== "COMPLETED") throw conflict("Certificates can only be issued for completed enrollments.");
+    const existing = await prisma.certificate.findUnique({ where: { enrollmentId } });
+    if (existing) throw conflict("A certificate already exists for this enrollment.");
+    const certificateId = `ZA-${new Date().getFullYear()}-${randomBytes(4).toString("hex").toUpperCase()}`;
+    const certificate = await prisma.$transaction(async (tx) => {
+      const created = await tx.certificate.create({
+        data: {
+          certificateId, enrollmentId, studentId: enrollment.studentId, courseId: enrollment.courseId,
+          divisionId: enrollment.divisionId, studentName: `${enrollment.student.firstName} ${enrollment.student.lastName}`,
+          courseTitle: enrollment.course.title, finalGrade: enrollment.finalGrade, issueDate: new Date(), issuedById: user.id,
+        },
+        include: INCLUDE,
+      });
+      await tx.certificateEvent.create({ data: { certificateId: created.id, action: "ISSUED", actorId: user.id } });
+      await tx.timelineEvent.create({
+        data: { studentId: enrollment.studentId, enrollmentId, type: "CERTIFICATE_ISSUED", title: `Certificate issued: ${enrollment.course.title}`, metadata: { certificateId } },
+      });
+      await audit(tx, { actor: user, action: "certificate.issue", entityType: "Certificate", entityId: created.id, divisionId: enrollment.divisionId, subjectUserId: enrollment.studentId, after: { certificateId }, request: req });
+      return created;
+    });
+    return ok(certificate, 201);
+  }
+  if (!head) throw notFound("Unknown certificate endpoint.");
+  const certificate = await prisma.certificate.findUnique({ where: { id: head }, include: INCLUDE });
+  if (!certificate) throw notFound("Certificate not found.");
+
+  if (method === "GET" && second === "pdf") {
+    const { user } = await requireSession();
+    const own = user.id === certificate.studentId;
+    if (!own) {
+      await requirePermission("certificates.view");
+      assertDivisionAccess(user, certificate.divisionId);
+    }
+    const bytes = await renderCertificatePdf({
+      studentName: certificate.studentName, courseTitle: certificate.courseTitle,
+      certificateId: certificate.certificateId, issueDate: certificate.issueDate,
+      issuer: `${certificate.issuedBy.firstName} ${certificate.issuedBy.lastName}`,
+    });
+    return new Response(Buffer.from(bytes), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${certificate.certificateId}.pdf"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+  if (method === "GET" && path.length === 1) {
+    const { user } = await requirePermission("certificates.view");
+    assertDivisionAccess(user, certificate.divisionId);
+    return ok(certificate);
+  }
+  if (method === "POST" && (second === "revoke" || second === "reinstate")) {
+    const { user } = await requirePermission("certificates.revoke");
+    assertDivisionAccess(user, certificate.divisionId);
+    const input = await parseBody(req, z.object({ reason: z.string().min(3).max(2000) }));
+    if (second === "revoke" && certificate.status === "REVOKED") throw conflict("This certificate is already revoked.");
+    if (second === "reinstate" && certificate.status === "ACTIVE") throw conflict("This certificate is already active.");
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.certificate.update({
+        where: { id: certificate.id },
+        data: second === "revoke"
+          ? { status: "REVOKED", revokedAt: new Date(), revocationReason: input.reason }
+          : { status: "ACTIVE", revokedAt: null, revocationReason: null },
+        include: INCLUDE,
+      });
+      await tx.certificateEvent.create({
+        data: { certificateId: certificate.id, action: second === "revoke" ? "REVOKED" : "REINSTATED", actorId: user.id, reason: input.reason },
+      });
+      await audit(tx, {
+        actor: user, action: `certificate.${second}`, entityType: "Certificate", entityId: certificate.id,
+        divisionId: certificate.divisionId, subjectUserId: certificate.studentId, before: { status: certificate.status }, after: { status: row.status, reason: input.reason }, request: req,
+      });
+      return row;
+    });
+    return ok(updated);
+  }
+  throw notFound("Unknown certificate endpoint.");
+}
+
+/** Public verification: confirms authenticity without exposing private academic records. */
+export async function verifyCertificate(certificateId: string) {
+  if (!/^ZA-\d{4}-[0-9A-Fa-f]{8}$/.test(certificateId)) throw notFound("Certificate not found.");
+  const certificate = await prisma.certificate.findUnique({
+    where: { certificateId },
+    select: { certificateId: true, studentName: true, courseTitle: true, issueDate: true, status: true, division: { select: { name: true } } },
+  });
+  if (!certificate) throw notFound("Certificate not found.");
+  return {
+    certificateId: certificate.certificateId, studentName: certificate.studentName, courseTitle: certificate.courseTitle,
+    issueDate: certificate.issueDate, status: certificate.status, division: certificate.division.name,
+    valid: certificate.status === "ACTIVE",
+  };
+}
+
+export async function renderCertificatePdf(input: { studentName: string; courseTitle: string; certificateId: string; issueDate: Date; issuer: string }) {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([842, 595]); // A4 landscape
+  const ink = rgb(0x17 / 255, 0x1b / 255, 0x29 / 255);
+  const red = rgb(0xd8 / 255, 0, 0x18 / 255);
+  const muted = rgb(0x66 / 255, 0x70 / 255, 0x85 / 255);
+  const helv = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const serif = await pdf.embedFont(StandardFonts.TimesRoman);
+
+  page.drawRectangle({ x: 24, y: 24, width: 794, height: 547, borderColor: ink, borderWidth: 1.4 });
+  page.drawRectangle({ x: 30, y: 30, width: 782, height: 535, borderColor: red, borderWidth: 2 });
+  page.drawText("Z", { x: 60, y: 505, size: 42, font: bold, color: red });
+  page.drawText("irah", { x: 88, y: 505, size: 42, font: bold, color: ink });
+  page.drawText("A C A D E M Y", { x: 62, y: 484, size: 10, font: bold, color: ink });
+  page.drawText("CERTIFICATE OF COMPLETION", { x: 150, y: 420, size: 30, font: serif, color: ink });
+  page.drawRectangle({ x: 351, y: 400, width: 140, height: 3, color: red });
+  const center = (text: string, y: number, size: number, font: typeof helv, color = ink) => {
+    const width = font.widthOfTextAtSize(text, size);
+    page.drawText(text, { x: (842 - width) / 2, y, size, font, color });
+  };
+  center("This certificate is proudly presented to", 355, 12, helv, muted);
+  center(input.studentName, 305, 30, bold);
+  page.drawLine({ start: { x: 180, y: 292 }, end: { x: 662, y: 292 }, thickness: 0.8, color: ink });
+  center("for successfully completing", 265, 11, helv, muted);
+  center(input.courseTitle, 225, 20, bold);
+  page.drawLine({ start: { x: 200, y: 212 }, end: { x: 642, y: 212 }, thickness: 0.8, color: ink });
+  center(`Issued on: ${input.issueDate.toISOString().slice(0, 10)}`, 180, 11, helv, muted);
+  page.drawLine({ start: { x: 80, y: 110 }, end: { x: 260, y: 110 }, thickness: 0.8, color: ink });
+  page.drawText(input.issuer, { x: 80, y: 96, size: 10, font: helv, color: ink });
+  page.drawText("Mentor / Authorized Signatory", { x: 80, y: 82, size: 8, font: helv, color: muted });
+  page.drawLine({ start: { x: 580, y: 110 }, end: { x: 762, y: 110 }, thickness: 0.8, color: ink });
+  page.drawText(`Certificate ID: ${input.certificateId}`, { x: 580, y: 96, size: 10, font: helv, color: ink });
+  page.drawText("Verify at /verify/" + input.certificateId, { x: 580, y: 82, size: 8, font: helv, color: muted });
+  center("MASTERY. ORIGINALITY. BELONGING.", 52, 8, helv, muted);
+  return pdf.save();
+}

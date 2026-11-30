@@ -1,0 +1,283 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/*  ZIRAH ACADEMY — design tokens                                      */
+/*  Source: brand-assets/academy/07_Website_Assets/website-brand-tokens */
+/*  Reference: docs/DESIGN_SYSTEM.md                                   */
+/* ------------------------------------------------------------------ */
+@theme {
+  /* ---- Brand: Zirah Red. `text-red` / `bg-red` is the brand colour,
+     `red-50…red-200` are soft background tints, `red-700…` are text
+     and pressed states. The default Tailwind red scale is replaced. */
+  --color-red-*: initial;
+  --color-red: #d80018;
+  --color-red-50: #fef2f4;
+  --color-red-100: #fde0e5;
+  --color-red-200: #fac2cb;
+  --color-red-300: #f596a5;
+  --color-red-400: #ee5a73;
+  --color-red-500: #e62a44;
+  --color-red-600: #d80018;
+  --color-red-700: #b30014;
+  --color-red-800: #8f0010;
+  --color-red-900: #73000d;
+  --color-red-950: #4a0008;
+
+  /* ---- Brand: Ink (charcoal) and its tints */
+  --color-ink: #171b29;
+  --color-ink-50: #f4f5fa;
+  --color-ink-100: #e9ebf2;
+  --color-ink-200: #d9dde7;
+  --color-ink-300: #b9bfcf;
+  --color-ink-400: #8a92a6;
+  --color-ink-500: #667085;
+  --color-ink-600: #47506a;
+  --color-ink-700: #2e3447;
+  --color-ink-800: #1f2434;
+  --color-ink-900: #171b29;
+  --color-ink-950: #0f121d;
+
+  /* ---- Brand surfaces */
+  --color-white: #ffffff;
+  --color-mist: #f4f5fa;
+  --color-line: #d9dde7;
+  --color-muted: #667085;
+
+  /* ---- Semantic status colours (text = 700, surface = 50, border = 200) */
+  --color-success-50: #ecfdf3;
+  --color-success-100: #d1fadf;
+  --color-success-200: #a6f4c5;
+  --color-success-500: #17b26a;
+  --color-success-700: #067647;
+  --color-success-800: #05603a;
+
+  --color-warning-50: #fffaeb;
+  --color-warning-100: #fef0c7;
+  --color-warning-200: #fedf89;
+  --color-warning-500: #f79009;
+  --color-warning-700: #b54708;
+  --color-warning-800: #93370d;
+
+  --color-info-50: #eff8ff;
+  --color-info-100: #d1e9ff;
+  --color-info-200: #b2ddff;
+  --color-info-500: #2e90fa;
+  --color-info-700: #175cd3;
+  --color-info-800: #1849a9;
+
+  /* ---- Radii */
+  --radius-card: 14px;
+  --radius-panel: 20px;
+  --radius-control: 10px;
+
+  /* ---- Shadows */
+  --shadow-soft: 0 10px 28px rgba(23, 27, 41, 0.1);
+  --shadow-card: 0 12px 24px rgba(23, 27, 41, 0.16);
+  --shadow-lift: 0 16px 30px rgba(23, 27, 41, 0.2);
+
+  /* ---- Typography. Inter Variable is bundled locally with
+     `@fontsource-variable/inter` (self-hosted, no CDN); the rest is a fallback
+     stack for machines where the web font cannot load. The SVG marks in the
+     `Logo` component use the same family. */
+  --font-sans: "Inter Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+
+  /* ---- Motion */
+  --animate-zirah-fade: zirah-fade 160ms ease-out both;
+  --animate-zirah-rise: zirah-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-zirah-slide-in: zirah-slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-zirah-pop: zirah-pop 180ms ease-out both;
+
+  @keyframes zirah-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes zirah-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes zirah-slide-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes zirah-pop {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Base                                                               */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html {
+    color-scheme: light;
+    scrollbar-color: var(--color-ink-300) transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-white);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  /* ---- Focus ring: 2px red, 2px offset. Dark surfaces set
+     `--zirah-focus` to white via `.zirah-on-dark`. */
+  :focus-visible {
+    outline: 2px solid var(--zirah-focus, var(--color-red));
+    outline-offset: 2px;
+  }
+
+  /* ---- Selection */
+  ::selection {
+    background: rgb(216 0 24 / 0.18);
+    color: var(--color-ink);
+  }
+
+  /* ---- Scrollbars (Chromium / WebKit) */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-ink-300);
+    border: 2px solid var(--color-white);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-400);
+  }
+
+  /* ---- Display headings use Georgia. Utilities still override. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: 2.25rem;
+    line-height: 1.15;
+  }
+  h2 {
+    font-size: 1.875rem;
+    line-height: 1.2;
+  }
+  h3 {
+    font-size: 1.375rem;
+    line-height: 1.3;
+  }
+  h4 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+  @media (min-width: 64rem) {
+    h1 {
+      font-size: 3rem;
+    }
+    h2 {
+      font-size: 2.25rem;
+    }
+  }
+}
+
+/* Surfaces that invert the focus ring. */
+.zirah-on-dark {
+  --zirah-focus: #ffffff;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Utilities                                                          */
+/* ------------------------------------------------------------------ */
+
+/* Subtle glassmorphism for surfaces floating over imagery. */
+@utility zirah-glass {
+  background-color: rgb(255 255 255 / 0.72);
+  border-color: rgb(255 255 255 / 0.78);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 22px rgb(23 27 41 / 0.08);
+}
+
+/* Charcoal programme card from the brand tokens.
+   It sets `color: white` itself, so do not rely on a text-colour utility on the same element. */
+/* Alias kept for parity with website-brand-tokens.css (same recipe as zirah-glass). */
+@utility zirah-glass-nav {
+  background-color: rgb(255 255 255 / 0.72);
+  border-color: rgb(255 255 255 / 0.78);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 22px rgb(23 27 41 / 0.08);
+}
+
+@utility zirah-program-card {
+  color: var(--color-white);
+  background: linear-gradient(145deg, #252936 0%, #151923 100%);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition-property: transform, border-color, box-shadow;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+  --zirah-focus: #ffffff;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: rgb(216 0 24 / 0.72);
+    box-shadow: 0 16px 30px rgb(23 27 41 / 0.2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+@utility zirah-accent {
+  color: var(--color-red);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Motion preferences                                                 */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
