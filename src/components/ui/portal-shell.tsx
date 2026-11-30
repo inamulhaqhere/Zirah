@@ -10,8 +10,8 @@ import {
   Menu,
   UserRound,
   X,
-  type LucideIcon,
 } from "lucide-react";
+import { NAV_ICONS, type NavIconName } from "./nav-icons";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { Badge } from "./badge";
@@ -22,7 +22,7 @@ import { Logo, type LogoTone } from "./logo";
 export interface PortalNavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIconName;
   /** Groups the item under a small section heading. */
   section?: string;
 }
@@ -101,7 +101,7 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
           <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
               const active = pathname ? isActive(pathname, item.href) : false;
-              const Icon = item.icon;
+              const Icon = NAV_ICONS[item.icon];
               return (
                 <li key={item.href}>
                   <Link
