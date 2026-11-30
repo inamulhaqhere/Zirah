@@ -1,6 +1,6 @@
 import { PortalPage, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
-import { load } from "@/lib/client/server";
+import { loadRaw } from "@/lib/client/server";
 import { formatDateTime, formatMoney, personName } from "@/lib/client/format";
 
 type Payment = {
@@ -13,7 +13,7 @@ type Result = { data: Payment[]; total: number; page: number; pageSize: number }
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string }> }) {
   const query = await searchParams;
-  const loaded = await load<Result>("/api/admin/payments", { page: query.page ?? 1, pageSize: 50, ...(query.status ? { status: query.status } : {}) });
+  const loaded = await loadRaw<Result>("/api/admin/payments", { page: query.page ?? 1, pageSize: 50, ...(query.status ? { status: query.status } : {}) });
   if (!loaded.ok) return <PageLoadError title="Payments" error={loaded.error} />;
   const result = loaded.data;
   return (

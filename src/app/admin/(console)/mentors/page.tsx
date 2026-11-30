@@ -15,9 +15,9 @@ type MentorRow = {
 const show = (value: number | null, suffix = "") => (value === null || value === undefined ? "—" : `${value}${suffix}`);
 
 export default async function MentorsPage() {
-  const loaded = await load<MentorRow[]>("/api/admin/reports/mentors");
+  const loaded = await load<{ data: MentorRow[]; total: number }>("/api/admin/reports/mentors");
   if (!loaded.ok) return <PageLoadError title="Mentors" error={loaded.error} />;
-  const rows = loaded.data;
+  const rows = loaded.data.data;
   return (
     <PortalPage title="Mentor Performance" description="Teaching consistency, grading turnaround and student ratings, computed from live records.">
       <DataTable<MentorRow>

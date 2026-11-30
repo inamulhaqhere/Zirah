@@ -3,7 +3,7 @@ import { Inbox } from "lucide-react";
 import { PortalPage, Badge } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
-import { load } from "@/lib/client/server";
+import { loadRaw } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "Inquiries" };
@@ -20,7 +20,7 @@ export default async function AdminInquiriesPage({ searchParams }: { searchParam
   const query = new URLSearchParams({ pageSize: "50" });
   if (params.status) query.set("status", params.status);
   if (params.q) query.set("q", params.q);
-  const loaded = await load<Page>(`/api/admin/inquiries?${query.toString()}`);
+  const loaded = await loadRaw<Page>(`/api/admin/inquiries?${query.toString()}`);
   if (!loaded.ok) return <PageLoadError title="Inquiries" error={loaded.error} />;
   const result = loaded.data;
 

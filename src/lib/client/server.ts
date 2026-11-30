@@ -28,6 +28,11 @@ export async function apiOrigin(): Promise<string> {
  * (401) sends the visitor to the login page.
  */
 export async function apiGet<T>(path: string, query?: Record<string, QueryValue>): Promise<T> {
+  return unwrapData<T>(await apiGetRaw<T>(path, query));
+}
+
+/** Like `apiGet`, but keeps the `{ data, total, page, pageSize }` envelope. */
+export async function apiGetRaw<T>(path: string, query?: Record<string, QueryValue>): Promise<T> {
   const [store, origin] = await Promise.all([cookies(), apiOrigin()]);
   const cookie = store
     .getAll()
@@ -53,7 +58,7 @@ export async function apiGet<T>(path: string, query?: Record<string, QueryValue>
     }
     throw apiErrorFromResponse(response.status, body);
   }
-  return unwrapData<T>(await readJson<T>(response));
+  return readJson<T>(response);
 }
 
 export type Loaded<T> = { ok: true; data: T } | { ok: false; error: ApiFetchError };
@@ -65,6 +70,16 @@ export type Loaded<T> = { ok: true; data: T } | { ok: false; error: ApiFetchErro
 export async function load<T>(path: string, query?: Record<string, QueryValue>): Promise<Loaded<T>> {
   try {
     return { ok: true, data: await apiGet<T>(path, query) };
+  } catch (err) {
+    if (err instanceof ApiFetchError) return { ok: false, error: err };
+    throw err;
+  }
+}
+
+/** `load` that keeps the `{ data, total, page, pageSize }` envelope. */
+export async function loadRaw<T>(path: string, query?: Record<string, QueryValue>): Promise<Loaded<T>> {
+  try {
+    return { ok: true, data: await apiGetRaw<T>(path, query) };
   } catch (err) {
     if (err instanceof ApiFetchError) return { ok: false, error: err };
     throw err;
