@@ -49,12 +49,42 @@ const webhookProvider: EmailProvider = {
   },
 };
 
+/** Resend (https://resend.com): POST /emails with the API key. `EMAIL_FROM` sets the sender address. */
+const resendProvider: EmailProvider = {
+  name: "resend",
+  async send(message) {
+    const key = process.env.RESEND_API_KEY;
+    if (!key) return { delivered: false, provider: "resend", error: "RESEND_API_KEY is not set." };
+    const from = process.env.EMAIL_FROM || "Zirah Academy <onboarding@resend.dev>";
+    let res: Response;
+    try {
+      res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({ from, to: [message.to], subject: message.subject, text: message.text, ...(message.html ? { html: message.html } : {}) }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (err) {
+      // Sending is not idempotent: report the failure, never retry a possibly-delivered message.
+      return { delivered: false, provider: "resend", error: err instanceof Error ? err.message : "Resend request failed." };
+    }
+    const body = (await res.json().catch(() => ({}))) as { id?: unknown; message?: unknown; name?: unknown };
+    if (!res.ok) {
+      const detail = typeof body.message === "string" ? body.message : typeof body.name === "string" ? body.name : `HTTP ${res.status}`;
+      return { delivered: false, provider: "resend", error: detail };
+    }
+    return { delivered: true, provider: "resend", ...(typeof body.id === "string" ? { messageId: body.id } : {}) };
+  },
+};
+
 export function getEmailProvider(): EmailProvider | null {
   switch ((process.env.EMAIL_PROVIDER ?? "").toLowerCase()) {
     case "console":
       return consoleProvider;
     case "webhook":
       return webhookProvider;
+    case "resend":
+      return resendProvider;
     default:
       return null;
   }
