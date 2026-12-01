@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/client";
 import { requirePermission, requireSession, divisionWhere, assertDivisionAccess } from "@/lib/rbac/guard";
 import { ok, notFound, conflict, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
+import { NOTIFICATION_TYPES } from "./notifications";
 
 const INCLUDE = {
   course: { select: { id: true, title: true, code: true } },
@@ -47,6 +48,15 @@ export async function certificatesDispatch(method: string, req: NextRequest, pat
         include: INCLUDE,
       });
       await tx.certificateEvent.create({ data: { certificateId: created.id, action: "ISSUED", actorId: user.id } });
+      await tx.notification.create({
+        data: {
+          userId: enrollment.studentId,
+          type: NOTIFICATION_TYPES.certificate,
+          title: "Certificate issued",
+          body: `Your certificate for ${enrollment.course.title} is ready (${certificateId}).`,
+          href: "/portal/student/certificates",
+        },
+      });
       await tx.timelineEvent.create({
         data: { studentId: enrollment.studentId, enrollmentId, type: "CERTIFICATE_ISSUED", title: `Certificate issued: ${enrollment.course.title}`, metadata: { certificateId } },
       });

@@ -7,6 +7,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import { requireRole } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as Err } from "@/lib/api/handler";
 import { courseThumbnailUrl } from "@/lib/services/course-images";
+import { NOTIFICATION_TYPES } from "./notifications";
 
 const LIVE = ["APPROVED", "ACTIVE", "COMPLETED"] as const;
 const COURSE_SELECT = {
@@ -613,6 +614,17 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
           studentId: user.id, enrollmentId: created.id, type: "ENROLLMENT",
           title: `Enrolled in ${course.title}`,
           description: paid ? "Awaiting manual payment confirmation by the academic team." : "Your enrollment is active.",
+        },
+      });
+      await tx.notification.create({
+        data: {
+          userId: user.id,
+          type: paid ? NOTIFICATION_TYPES.payment : NOTIFICATION_TYPES.enrollment,
+          title: paid ? "Payment due" : "Enrollment active",
+          body: paid
+            ? `Your enrollment in ${course.title} is saved. Submit the payment to activate it.`
+            : `You are enrolled in ${course.title}. Open My Courses to start.`,
+          href: paid ? "/portal/student/payments" : "/portal/student/courses",
         },
       });
       return created;

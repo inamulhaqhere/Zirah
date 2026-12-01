@@ -7,6 +7,7 @@ import { requirePermission, divisionWhere, assertDivisionAccess, type SessionUse
 import { ok, notFound, badRequest, conflict, forbidden, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
 import { courseOut, enrollmentOut } from "./student-portal";
+import { NOTIFICATION_TYPES } from "./notifications";
 import { saveCourseThumbnail, deleteCourseThumbnail, courseThumbnailUrl } from "./course-images";
 
 const id = z.string().min(1);
@@ -93,10 +94,21 @@ async function scopedCourse(user: SessionUser, courseId: string) {
 export async function activatePaidEnrollment(tx: Prisma.TransactionClient, enrollmentId: string) {
   const enrollment = await tx.enrollment.findUnique({ where: { id: enrollmentId } });
   if (!enrollment) throw notFound("Enrollment not found.");
-  return tx.enrollment.update({
+  const updated = await tx.enrollment.update({
     where: { id: enrollmentId },
     data: { status: "ACTIVE", paymentStatus: "VERIFIED", approvedAt: enrollment.approvedAt ?? new Date() },
   });
+  const course = await tx.course.findUnique({ where: { id: enrollment.courseId }, select: { title: true } });
+  await tx.notification.create({
+    data: {
+      userId: enrollment.studentId,
+      type: NOTIFICATION_TYPES.payment,
+      title: "Payment confirmed",
+      body: `Your payment for ${course?.title ?? "your course"} is verified and the enrollment is active.`,
+      href: "/portal/student/courses",
+    },
+  });
+  return updated;
 }
 
 export async function coursesDispatch(method: string, req: NextRequest, path: string[]): Promise<Response> {
@@ -446,6 +458,27 @@ export async function enrollmentsDispatch(method: string, req: NextRequest, path
         await tx.timelineEvent.create({
           data: { studentId: request.studentId, enrollmentId: enrollment.id, type: "ENROLLMENT", title: `Cross-division enrollment approved: ${request.course.title}` },
         });
+        await tx.notification.create({
+          data: {
+            userId: request.studentId,
+            type: NOTIFICATION_TYPES.enrollment,
+            title: paid ? "Cross-division request approved" : "Enrollment active",
+            body: paid
+              ? `You can now enroll in ${request.course.title}. Submit your payment to activate it.`
+              : `You are enrolled in ${request.course.title}.`,
+            href: paid ? "/portal/student/payments" : "/portal/student/courses",
+          },
+        });
+      } else {
+        await tx.notification.create({
+          data: {
+            userId: request.studentId,
+            type: NOTIFICATION_TYPES.enrollment,
+            title: "Cross-division request declined",
+            body: `Your request to join ${request.course.title} was not approved.${input.note ? ` Reason: ${input.note}` : ""}`,
+            href: "/portal/student/discover",
+          },
+        });
       }
       await audit(tx, {
         actor: user, action: `crossdivision.${input.decision.toLowerCase()}`, entityType: "CrossDivisionRequest", entityId: request.id,
@@ -554,6 +587,24 @@ export async function enrollmentsDispatch(method: string, req: NextRequest, path
         where: { id: enrollment.id },
         data: { status: input.status, completedAt: input.status === "COMPLETED" ? new Date() : null, approvedById: user.id, approvedAt: new Date() },
       });
+      const course = await tx.course.findUnique({ where: { id: enrollment.courseId }, select: { title: true } });
+      const sentence: Record<string, { title: string; body: string }> = {
+        ACTIVE: { title: "Enrollment approved", body: `${course?.title ?? "Your course"} is now active.` },
+        COMPLETED: { title: "Course completed", body: `You completed ${course?.title ?? "your course"}. Your certificate can now be issued.` },
+        REJECTED: { title: "Enrollment not approved", body: `Your enrollment in ${course?.title ?? "the course"} was rejected.${input.reason ? ` Reason: ${input.reason}` : ""}` },
+      };
+      const message = sentence[input.status];
+      if (message) {
+        await tx.notification.create({
+          data: {
+            userId: enrollment.studentId,
+            type: NOTIFICATION_TYPES.enrollment,
+            title: message.title,
+            body: message.body,
+            href: "/portal/student/courses",
+          },
+        });
+      }
       await audit(tx, {
         actor: user, action: "enrollment.status", entityType: "Enrollment", entityId: enrollment.id, divisionId: enrollment.divisionId,
         subjectUserId: enrollment.studentId, before: { status: enrollment.status }, after: { status: input.status, reason: input.reason }, request: req,

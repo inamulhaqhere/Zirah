@@ -18,6 +18,7 @@ import { Badge } from "./badge";
 import { cn } from "./cn";
 import { trapTabKey } from "./focus";
 import { Logo, type LogoTone } from "./logo";
+import { NotificationBell } from "@/components/portal/notification-bell";
 
 export interface PortalNavItem {
   href: string;
@@ -466,6 +467,7 @@ export function PortalShell({
                   {divisionLabel}
                 </Badge>
               )}
+              <NotificationBell />
               <UserMenu user={user} profileHref={profileHref} onLogout={logout} />
             </div>
           </div>

@@ -355,6 +355,7 @@ model User {
   sessions         Session[]
   resetTokens      PasswordResetToken[]
   invitationsSent  Invitation[]        @relation("InvitationInviter")
+  notifications    Notification[]
 
   permissionsGranted UserPermission[]  @relation("PermissionGrantedBy")
   auditActor        AuditLog[]         @relation("AuditActor")
@@ -1390,4 +1391,21 @@ model CourseThumbnail {
   updatedAt DateTime @updatedAt
 
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+/// In-app notification shown in the portal bell. Additive: never backfilled, read state lives here.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String?
+  href      String?
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
 }
