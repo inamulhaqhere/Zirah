@@ -14,6 +14,10 @@ export default function ForgotPasswordPage() {
         footer={<AuthFooterLink href="/login">Remembered it? Sign in</AuthFooterLink>}
       >
         <ForgotPasswordForm />
+        <p className="mt-6 text-sm text-ink-500">
+          No email arrived? Ask your division administrator to reset it for you — they can issue a temporary
+          password from the admin console.
+        </p>
       </AuthCard>
     </AuthGate>
   );
