@@ -10,9 +10,11 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(here, "..");
 
-const BIN = resolve(appRoot, "node_modules/@embedded-postgres/windows-x64/native/bin");
-const PG_CTL = resolve(BIN, "pg_ctl.exe");
-const INITDB = resolve(BIN, "initdb.exe");
+const PLATFORM_DIR = process.platform === "win32" ? "windows-x64" : `${process.platform}-${process.arch}`;
+const EXE = process.platform === "win32" ? ".exe" : "";
+const BIN = resolve(appRoot, "node_modules/@embedded-postgres", PLATFORM_DIR, "native/bin");
+const PG_CTL = resolve(BIN, `pg_ctl${EXE}`);
+const INITDB = resolve(BIN, `initdb${EXE}`);
 
 const envPath = resolve(appRoot, ".env");
 const existingEnv = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
