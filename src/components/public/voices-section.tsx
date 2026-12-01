@@ -1,16 +1,24 @@
 import Link from "next/link";
 import { ArrowRight, Quote } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { TESTIMONIALS } from "@/content/testimonials";
 import { Container, Eyebrow } from "./section";
 
+export interface VoiceItem {
+  id: string;
+  quote: string;
+  name: string;
+  programme: string;
+  division: string | null;
+  outcome: string | null;
+}
+
 /**
- * Home voices section. Renders nothing until real, attributed quotes exist in
- * `src/content/testimonials.ts` — an empty file means no section, never a
- * placeholder.
+ * Home voices section. The owner publishes quotes from the admin console, so
+ * the section renders only what is published today — an empty list means no
+ * section, never a placeholder.
  */
-export function VoicesSection() {
-  if (TESTIMONIALS.length === 0) return null;
+export function VoicesSection({ items }: { items: VoiceItem[] }) {
+  if (items.length === 0) return null;
 
   return (
     <section aria-labelledby="home-voices-title" className="bg-surface-2 py-20 lg:py-28">
@@ -26,12 +34,12 @@ export function VoicesSection() {
         </div>
 
         <ul className="mt-12 grid gap-6 sm:grid-cols-2">
-          {TESTIMONIALS.map((testimonial, index) => (
+          {items.map((testimonial, index) => (
             <li
               key={testimonial.id}
               className={cn(
                 "min-w-0",
-                index === TESTIMONIALS.length - 1 && TESTIMONIALS.length % 2 === 1 && "sm:col-span-2",
+                index === items.length - 1 && items.length % 2 === 1 && "sm:col-span-2",
               )}
             >
               <figure className="flex h-full flex-col rounded-panel border border-border bg-surface p-7 shadow-soft sm:p-8">

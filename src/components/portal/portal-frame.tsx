@@ -75,6 +75,7 @@ export const ADMIN_NAV: PortalNavItemDef[] = [
   { href: "/admin/certificates", label: "Certificates", icon: "Award", permission: "certificates.view", section: "Learning" },
   { href: "/admin/payments", label: "Payments", icon: "Wallet", permission: "payments.record", section: "Operations" },
   { href: "/admin/inquiries", label: "Inquiries", icon: "MailOpen", permission: "inquiries.manage", section: "Operations" },
+  { href: "/admin/testimonials", label: "Testimonials", icon: "MessagesSquare", permission: "settings.manage", section: "Operations" },
   { href: "/admin/audit", label: "Audit Logs", icon: "History", permission: "audit.view", section: "Operations" },
   { href: "/admin/settings", label: "Settings", icon: "Settings", permission: "settings.manage", section: "Operations" },
   { href: "/admin/ai", label: "AI Features", icon: "BrainCircuit", permission: "ai.manage", section: "Operations" },

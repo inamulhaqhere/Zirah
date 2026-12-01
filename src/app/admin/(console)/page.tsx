@@ -22,10 +22,10 @@ export default async function AdminOverviewPage() {
   return (
     <PortalPage title="Overview" description="Live operational picture of the academy, scoped to your divisions.">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Active students" value={report.users.activeStudents} />
-        <StatCard label="Published courses" value={report.courses.byStatus.PUBLISHED ?? 0} />
-        <StatCard label="Open interventions" value={report.openAlerts.total} />
-        <StatCard label="Awaiting grading" value={report.pendingGrading} />
+        <StatCard label="Active students" value={report.users.activeStudents} className="animate-rise" />
+        <StatCard label="Published courses" value={report.courses.byStatus.PUBLISHED ?? 0} className="animate-rise stagger-1" />
+        <StatCard label="Open interventions" value={report.openAlerts.total} className="animate-rise stagger-2" />
+        <StatCard label="Awaiting grading" value={report.pendingGrading} className="animate-rise stagger-3" />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>

@@ -62,6 +62,22 @@ export const updateDivisionSchema = z
 
 export const inquiryStatusSchema = z.object({ status: z.enum(["NEW", "IN_PROGRESS", "RESOLVED"]), note: z.string().trim().max(1000).optional() }).strict();
 
+// ---------- Testimonials ----------
+
+export const testimonialCreateSchema = z
+  .object({
+    quote: z.string().trim().min(10, "Quote must be at least 10 characters.").max(1200, "Quote must be 1200 characters or fewer."),
+    name: z.string().trim().min(2, "Name must be at least 2 characters.").max(80, "Name must be 80 characters or fewer."),
+    programme: z.string().trim().min(2, "Programme must be at least 2 characters.").max(120, "Programme must be 120 characters or fewer."),
+    division: z.enum(["NATIONAL", "INTERNATIONAL"]).nullable().optional(),
+    outcome: z.string().trim().max(120, "Outcome must be 120 characters or fewer.").nullable().optional(),
+    isPublished: z.boolean().optional(),
+    sortOrder: z.number().int().min(-10_000).max(10_000).optional(),
+  })
+  .strict();
+
+export const testimonialUpdateSchema = testimonialCreateSchema.partial();
+
 // ---------- System settings ----------
 
 export const attendancePolicySchema = z

@@ -1418,3 +1418,20 @@ model RateLimitBucket {
 
   @@index([resetAt])
 }
+
+/// Student and alumni testimonial written by staff in the admin console. Only published rows appear on the public site.
+model Testimonial {
+  id          String   @id @default(cuid())
+  quote       String   @db.Text
+  name        String
+  programme   String
+  division    String?
+  outcome     String?
+  isPublished Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isPublished, sortOrder])
+}

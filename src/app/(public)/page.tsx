@@ -7,9 +7,11 @@ import { FeatureStrip } from "@/components/public/feature-strip";
 import { HomeHero } from "@/components/public/home-hero";
 import { PhilosophySection } from "@/components/public/philosophy-section";
 import { ProgramsSection } from "@/components/public/programs-section";
+import { Suspense } from "react";
 import { VoicesSection } from "@/components/public/voices-section";
 import { StatBand, type StatBandFigure } from "@/components/public/stat-band";
 import { getCourseList, getDivisions, getNewestCourses } from "@/components/public/data";
+import { listPublishedTestimonials } from "@/lib/services/testimonials";
 import { MISSION, PROMISE } from "@/content/brand";
 
 export const metadata: Metadata = pageMetadata({
@@ -50,8 +52,26 @@ export default async function HomePage() {
       <StatBand figures={statFigures} />
       <CommunityBand />
       <PhilosophySection />
-      <VoicesSection />
+      <Suspense fallback={null}>
+        <PublishedVoices />
+      </Suspense>
       <ClosingCta />
     </main>
+  );
+}
+
+async function PublishedVoices() {
+  const voices = await listPublishedTestimonials().catch(() => []);
+  return (
+    <VoicesSection
+      items={voices.map((voice) => ({
+        id: voice.id,
+        quote: voice.quote,
+        name: voice.name,
+        programme: voice.programme,
+        division: voice.division,
+        outcome: voice.outcome,
+      }))}
+    />
   );
 }

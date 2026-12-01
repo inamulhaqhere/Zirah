@@ -21,7 +21,7 @@ export function PortalPage({ title, description, actions, breadcrumbs, eyebrow, 
   return (
     <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8", className)}>
       <PageHeader title={title} description={description} actions={actions} breadcrumbs={breadcrumbs} eyebrow={eyebrow} />
-      <div className="mt-6 lg:mt-8">{children}</div>
+      <div className="mt-6 lg:mt-8 [&>*:first-child]:animate-rise">{children}</div>
     </div>
   );
 }

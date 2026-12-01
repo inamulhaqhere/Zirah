@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CalendarDays, ClipboardCheck, FlaskConical, TriangleAlert, Users } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
 import { DataTable, StatusBadge, type Column } from "@/components/portal";
@@ -18,8 +19,71 @@ type Overview = {
 
 export default async function MentorOverviewPage() {
   const data = await apiGet<Overview>("/api/mentor/overview");
+  const next = data.upcomingSessions.find((s) => s.status !== "CANCELLED");
   return (
     <PortalPage title="Mentor overview" description="Your batches, today's teaching and what needs attention.">
+      <div className="mb-6 grid gap-4 lg:grid-cols-3">
+        <Card className="animate-rise lg:col-span-2">
+          <CardBody>
+            <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">Next class</p>
+            {next ? (
+              <>
+                <h2 className="mt-3 font-display text-2xl leading-tight text-text">{next.title}</h2>
+                <p className="mt-2 text-sm text-muted">
+                  {next.batch.name} · {next.course.title}
+                </p>
+                <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <CalendarDays aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
+                    {formatDate(next.startsAt)}
+                  </span>
+                  <span className="tabular-nums text-muted">
+                    {formatTime(next.startsAt)}–{formatTime(next.endsAt)}
+                  </span>
+                  <StatusBadge status={next.status} />
+                </p>
+                <p className="mt-4 text-sm text-muted">
+                  Attendance settles automatically from verified presence, so there is nothing to mark by hand unless an
+                  exception is documented.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-3 font-display text-2xl leading-tight text-text">No class scheduled</h2>
+                <p className="mt-2 text-sm text-muted">
+                  Nothing on the calendar across your batches. Batch schedules are set by the academic office.
+                </p>
+              </>
+            )}
+          </CardBody>
+        </Card>
+
+        <Card className="animate-rise stagger-1">
+          <CardHeader title="Needs attention" description="Sorted by what blocks a student." />
+          <CardBody>
+            <ul className="flex flex-col gap-1 text-sm">
+              {[
+                { href: "/portal/mentor/grading", label: "Submissions to grade", value: data.pendingSubmissions },
+                { href: "/portal/mentor/library", label: "Labs to review", value: data.pendingLabs },
+                { href: "/portal/mentor/alerts", label: "Open student alerts", value: data.openAlerts },
+              ].map((row) => (
+                <li key={row.label}>
+                  <Link
+                    href={row.href}
+                    className="flex min-h-11 items-center justify-between gap-3 rounded-control px-2 -mx-2 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    <span className="text-text">{row.label}</span>
+                    <span className={row.value > 0 ? "font-semibold tabular-nums text-accent" : "tabular-nums text-muted"}>
+                      {row.value}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+      </div>
+
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={Users} label="My batches" value={data.batches.length} />
         <Stat icon={ClipboardCheck} label="Submissions to grade" value={data.pendingSubmissions} />

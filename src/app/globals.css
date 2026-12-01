@@ -127,6 +127,221 @@
 }
 
 /* ------------------------------------------------------------------ */
+/*  Motion                                                             */
+/*  Feedback 120–240ms, entrances 240–400ms. Only transform/opacity    */
+/*  animate, nothing loops, and every effect is opt-out under reduced  */
+/*  motion at the bottom of this block. Registered with @utility so    */
+/*  variants such as `[&>*:first-child]:animate-rise` work.            */
+/* ------------------------------------------------------------------ */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* One sweep across a skeleton; deliberately not infinite. */
+@keyframes shimmer {
+  from {
+    opacity: 0;
+    transform: translateX(-30%);
+  }
+  40% {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(30%);
+  }
+}
+
+@keyframes count-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@utility animate-rise {
+  animation: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@utility animate-fade {
+  animation: fade-in 200ms ease-out both;
+}
+
+@utility animate-scale-in {
+  animation: scale-in 180ms ease-out both;
+}
+
+@utility animate-count-in {
+  animation: count-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@utility animate-drawer {
+  animation: drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@utility stagger-1 {
+  animation-delay: 40ms;
+}
+
+@utility stagger-2 {
+  animation-delay: 80ms;
+}
+
+@utility stagger-3 {
+  animation-delay: 120ms;
+}
+
+@utility stagger-4 {
+  animation-delay: 160ms;
+}
+
+@utility stagger-5 {
+  animation-delay: 200ms;
+}
+
+@utility stagger-6 {
+  animation-delay: 240ms;
+}
+
+@utility hover-lift {
+  transition:
+    transform 160ms ease-out,
+    box-shadow 160ms ease-out;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+  }
+}
+
+/* Focus outline for custom controls; the global :focus-visible rule stays. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-red, currentColor);
+    outline-offset: 2px;
+  }
+}
+
+/* Portal chrome: nav items and the top bar animate colour/shadow only. */
+@utility portal-nav-item {
+  position: relative;
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out,
+    transform 150ms ease-out;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 0;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--color-red);
+    transform: scaleY(0);
+    transform-origin: center;
+    transition: transform 150ms ease-out;
+  }
+
+  &[aria-current="page"]::before {
+    transform: scaleY(1);
+  }
+
+  &:hover {
+    transform: translateX(1px);
+  }
+}
+
+@utility portal-topbar {
+  transition:
+    background-color 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-fade,
+  .animate-scale-in,
+  .animate-count-in,
+  .animate-drawer,
+  .stagger-1,
+  .stagger-2,
+  .stagger-3,
+  .stagger-4,
+  .stagger-5,
+  .stagger-6 {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .hover-lift {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .hover-lift:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  .portal-nav-item,
+  .portal-nav-item::before,
+  .portal-topbar {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .portal-nav-item:hover {
+    transform: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /*  Semantic layer                                                     */
 /*  Components use these names instead of palette steps: `bg-surface`, */
 /*  `text-text`, `text-muted`, `border-border`, `bg-accent`. The values  */

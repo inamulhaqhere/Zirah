@@ -25,7 +25,7 @@ export interface PageHeaderProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
 /** Standard page intro: eyebrow, title, description, actions and breadcrumbs. */
 export function PageHeader({ title, description, actions, breadcrumbs, eyebrow, as: Tag = "h1", className, ...props }: PageHeaderProps) {
   return (
-    <div className={cn("flex flex-col gap-4 md:flex-row md:items-end md:justify-between", className)} {...props}>
+    <div className={cn("animate-rise flex flex-col gap-4 md:flex-row md:items-end md:justify-between", className)} {...props}>
       <div className="min-w-0">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="mb-3">

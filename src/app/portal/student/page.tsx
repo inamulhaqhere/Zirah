@@ -35,6 +35,47 @@ async function Overview() {
   );
 }
 
+function ContinueLearning({ enrollments }: { enrollments: EnrollmentLike[] }) {
+  const current = [...enrollments].sort((a, b) => num(b.progressPct) - num(a.progressPct))[0];
+  const progress = current ? num(current.progressPct) : 0;
+  return (
+    <Card className="animate-rise">
+      <CardBody>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">Continue learning</p>
+            {current ? (
+              <>
+                <h2 className="mt-2 font-display text-2xl leading-tight text-text">{courseLabel(current)}</h2>
+                <p className="mt-1 text-sm text-muted">
+                  {progress > 0 ? `${Math.round(progress)}% complete` : "Not started yet"} · pick up where you left off.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-2 font-display text-2xl leading-tight text-text">You are not enrolled yet</h2>
+                <p className="mt-1 text-sm text-muted">Browse the catalogue and enroll in your first programme.</p>
+              </>
+            )}
+          </div>
+          <ButtonLink
+            href={current?.courseId ? `/portal/student/courses/${current.courseId}` : "/portal/student/discover"}
+            variant="primary"
+            rightIcon={<ArrowRight />}
+          >
+            {current ? "Resume course" : "Browse courses"}
+          </ButtonLink>
+        </div>
+        {current && (
+          <div className="mt-4 max-w-md">
+            <Progress value={progress} />
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
 function OverviewContent({ data, timeZone }: { data: StudentOverview; timeZone: string | null }) {
   const enrollments = list<EnrollmentLike>(data.enrollments);
   const active = enrollments.filter(isLiveEnrollment);
@@ -45,6 +86,8 @@ function OverviewContent({ data, timeZone }: { data: StudentOverview; timeZone: 
 
   return (
     <div className="flex flex-col gap-6">
+      <ContinueLearning enrollments={active} />
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Active courses" value={active.length} icon={BookOpen} />
         <StatCard label="Attendance" value={data.attendanceRate == null ? "—" : formatPercent(data.attendanceRate)} icon={CalendarDays} />

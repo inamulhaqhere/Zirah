@@ -62,7 +62,7 @@ const SIDEBAR_NARROW = "w-[76px]";
 const MAIN_WIDE = "lg:pl-64";
 const MAIN_NARROW = "lg:pl-[76px]";
 
-const NAV_ITEM = "flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium transition-colors";
+const NAV_ITEM = "portal-nav-item flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium";
 
 function groupBySection(nav: PortalNavItem[]): { section: string | undefined; items: PortalNavItem[] }[] {
   const groups: { section: string | undefined; items: PortalNavItem[] }[] = [];
@@ -118,11 +118,11 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
                       dark
                         ? cn(
                             "text-white/75 hover:bg-white/10 hover:text-white",
-                            active && "bg-white/10 text-white shadow-[inset_3px_0_0_0_var(--color-red)]"
+                            active && "bg-white/10 text-white"
                           )
                         : cn(
                             "text-ink-700 hover:bg-mist hover:text-ink",
-                            active && "bg-red-50 text-red-700 shadow-[inset_3px_0_0_0_var(--color-red)]"
+                            active && "bg-red-50 text-red-700"
                           )
                     )}
                   >
@@ -263,6 +263,27 @@ function UserMenu({
   );
 }
 
+/** Tracks window scroll without touching SSR: starts false, updates after mount. */
+function useScrolled(threshold = 4) {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setScrolled(window.scrollY > threshold));
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", update);
+    };
+  }, [threshold]);
+
+  return scrolled;
+}
+
 /**
  * Dashboard shell shared by the student, mentor and admin portals:
  * collapsible sidebar on desktop, drawer on mobile, sticky top bar with a
@@ -283,6 +304,7 @@ export function PortalShell({
 }: PortalShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const scrolled = useScrolled();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -362,7 +384,7 @@ export function PortalShell({
           collapsed ? SIDEBAR_NARROW : SIDEBAR_WIDE
         )}
       >
-        <BrandBlock homeHref={homeHref} tone={brandTone} collapsed={collapsed} />
+        <BrandBlock homeHref={homeHref} tone={sidebarDark ? "light" : "dark"} collapsed={collapsed} />
         <div className={cn("min-h-0 flex-1 overflow-y-auto py-3", collapsed ? "px-2" : "px-3")}>{navBlock(collapsed)}</div>
         <div className={cn("shrink-0 border-t p-3", sidebarDark ? "border-white/10" : "border-line")}>
           <button
@@ -391,7 +413,7 @@ export function PortalShell({
       {/* Mobile drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 animate-zirah-fade bg-ink/55" aria-hidden onClick={closeDrawer} />
+          <div className="absolute inset-0 animate-fade bg-ink/55" aria-hidden onClick={closeDrawer} />
           <div
             ref={drawerRef}
             role="dialog"
@@ -399,7 +421,7 @@ export function PortalShell({
             aria-label={navLabel}
             tabIndex={-1}
             onKeyDown={(event) => trapTabKey(event, event.currentTarget)}
-            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-zirah-slide-in flex-col border-r border-line bg-white shadow-lift outline-none"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-drawer flex-col border-r border-line bg-white shadow-lift outline-none"
           >
             <div className="flex h-16 items-center justify-between pl-4 pr-2">
               <Logo variant="lockup" tone="dark" height={28} href={homeHref} />
@@ -445,7 +467,12 @@ export function PortalShell({
       )}
 
       <div className={cn("flex min-h-dvh flex-col transition-[padding] duration-200", collapsed ? MAIN_NARROW : MAIN_WIDE)}>
-        <header className="sticky top-0 z-20 border-b border-line bg-white/85 backdrop-blur-md">
+        <header
+          className={cn(
+            "portal-topbar sticky top-0 z-20 border-b border-line",
+            scrolled ? "bg-white/80 shadow-soft backdrop-blur-md" : "bg-white/95"
+          )}
+        >
           <div className="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-8">
             <button
               ref={menuButtonRef}
