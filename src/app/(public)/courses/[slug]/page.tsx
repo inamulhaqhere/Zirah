@@ -119,10 +119,10 @@ function CourseHeader({ course }: { course: PublicCourseDetail }) {
           <CourseFacts course={course} durationMinutes={lessonMinutes} />
         </div>
 
-        <div className="mt-8 flex flex-wrap items-start gap-6">
+        <div id="enroll" className="mt-8 flex scroll-mt-24 flex-wrap items-start gap-6">
           {/* The enroll target depends on who is visiting. */}
           <Suspense fallback={<Skeleton className="h-19 w-36 rounded-full" />}>
-            <EnrollCta courseTitle={course.title} />
+            <EnrollCta course={course} />
           </Suspense>
           <Link
             href="/contact"

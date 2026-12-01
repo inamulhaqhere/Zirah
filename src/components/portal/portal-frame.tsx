@@ -28,6 +28,7 @@ const STUDENT_HOME = "/portal/student";
 export const STUDENT_NAV: PortalNavItemDef[] = [
   { href: STUDENT_HOME, label: "Overview", icon: "LayoutDashboard" },
   { href: `${STUDENT_HOME}/courses`, label: "My Courses", icon: "BookOpen" },
+  { href: `${STUDENT_HOME}/payments`, label: "Payments", icon: "CreditCard" },
   { href: `${STUDENT_HOME}/schedule`, label: "Schedule", icon: "CalendarDays" },
   { href: `${STUDENT_HOME}/attendance`, label: "Attendance", icon: "CalendarCheck" },
   { href: `${STUDENT_HOME}/assignments`, label: "Assignments", icon: "NotebookPen" },

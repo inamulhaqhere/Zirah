@@ -23,7 +23,7 @@ export async function CourseEnrollBar({ course }: { course: PublicCourseCard }) 
           <p className="truncate text-base font-semibold tabular-nums text-ink">{formatPrice(course)}</p>
         </div>
         <ButtonLink
-          href={isStudent ? "/portal/student/courses" : "/register"}
+          href={isStudent ? "#enroll" : `/register?next=${encodeURIComponent(`/courses/${course.slug}`)}`}
           aria-label={`Enroll in ${course.title}`}
           className="shrink-0"
         >

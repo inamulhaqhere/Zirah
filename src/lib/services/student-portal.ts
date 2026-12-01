@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
+import type { SessionUser } from "@/lib/auth/session";
 import { requireRole } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as Err } from "@/lib/api/handler";
 import { courseThumbnailUrl } from "@/lib/services/course-images";
@@ -28,6 +29,39 @@ export const batchRef = { id: true, name: true, code: true } satisfies Prisma.Ba
 const ENROLL_INCLUDE = { course: { select: COURSE_SELECT }, batch: { select: batchRef } } satisfies Prisma.EnrollmentInclude;
 
 type EnrollRow = Prisma.EnrollmentGetPayload<{ include: typeof ENROLL_INCLUDE }>;
+
+const PAYMENT_COURSE_SELECT = {
+  id: true, title: true, code: true, slug: true, thumbnailKey: true, price: true, currency: true,
+} satisfies Prisma.CourseSelect;
+
+type PaymentRow = Prisma.EnrollmentGetPayload<{
+  include: {
+    course: { select: typeof PAYMENT_COURSE_SELECT };
+    payments: { include: { receipt: { select: { id: true; fileName: true } } } };
+  };
+}>;
+
+export function paymentOut(p: Prisma.PaymentRecordGetPayload<object> & { receipt?: { id: string; fileName: string } | null }) {
+  return {
+    id: p.id, amount: Number(p.amount), currency: p.currency, provider: p.provider, status: p.status,
+    reference: p.providerReference, notes: p.notes, verifiedAt: p.verifiedAt, createdAt: p.createdAt,
+    receipt: p.receipt ? { id: p.receipt.id, fileName: p.receipt.fileName } : null,
+  };
+}
+
+function paymentRowOut(e: PaymentRow) {
+  const amountDue = Number(e.course.price);
+  const amountPaid = e.payments.filter((p) => p.status === "VERIFIED").reduce((sum, p) => sum + Number(p.amount), 0);
+  return {
+    id: e.id, status: e.status, paymentStatus: e.paymentStatus, enrolledAt: e.enrolledAt,
+    course: {
+      id: e.course.id, title: e.course.title, code: e.course.code, slug: e.course.slug,
+      thumbnailUrl: courseThumbnailUrl(e.course.slug, e.course.thumbnailKey),
+    },
+    amountDue, amountPaid, balance: Math.max(0, amountDue - amountPaid),
+    payments: e.payments.map(paymentOut),
+  };
+}
 export function enrollmentOut(e: EnrollRow) {
   return {
     id: e.id, studentId: e.studentId, courseId: e.courseId, batchId: e.batchId, status: e.status,
@@ -168,6 +202,12 @@ const teachingSchema = z.object({
   comment: z.string().max(4000).optional(),
 });
 const enrollSchema = z.object({ courseId: z.string().min(1), languageEvidence: z.string().max(5000).optional() });
+const paymentClaimSchema = z.object({
+  amount: z.coerce.number().positive().max(10_000_000),
+  reference: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(2000).optional(),
+  receiptAssetId: z.string().max(64).optional(),
+});
 const heartbeatSchema = z.object({ sessionId: z.string().min(1) });
 
 const MAX_HEARTBEAT_GAP = 45;
@@ -201,6 +241,72 @@ async function heartbeat(studentId: string, sessionId: string) {
     });
   });
   return { sessionId, creditedSeconds: presence.creditedSeconds, heartbeatCount: presence.heartbeatCount, verified: presence.verified, serverTime: now };
+}
+
+export async function listStudentPayments(user: SessionUser) {
+  const rows = await prisma.enrollment.findMany({
+    where: { studentId: user.id, status: { notIn: ["WITHDRAWN", "REJECTED"] } },
+    include: {
+      course: { select: PAYMENT_COURSE_SELECT },
+      payments: { orderBy: { createdAt: "desc" }, include: { receipt: { select: { id: true, fileName: true } } } },
+    },
+    orderBy: { enrolledAt: "desc" },
+  });
+  return rows.map(paymentRowOut);
+}
+
+/**
+ * Records a student's own bank-transfer claim against one of their enrollments.
+ * Provider and status are fixed here: a student can never mark a payment verified.
+ */
+export async function submitPaymentClaim(
+  user: SessionUser,
+  enrollmentId: string,
+  input: z.infer<typeof paymentClaimSchema>,
+) {
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { id: enrollmentId, studentId: user.id },
+    include: { course: { select: { title: true, price: true, currency: true } } },
+  });
+  if (!enrollment) throw notFound("Enrollment not found.");
+  if (enrollment.status === "WITHDRAWN" || enrollment.status === "REJECTED") throw conflict("This enrollment is closed.");
+  const price = Number(enrollment.course.price);
+  if (price <= 0) throw badRequest("This course has no payment due.");
+  const settled = await prisma.paymentRecord.aggregate({
+    where: { enrollmentId: enrollment.id, status: "VERIFIED" },
+    _sum: { amount: true },
+  });
+  if (Number(settled._sum.amount ?? 0) >= price) throw conflict("This enrollment is already paid in full.");
+  if (input.receiptAssetId) {
+    const asset = await prisma.fileAsset.findFirst({
+      where: { id: input.receiptAssetId, ownerId: user.id },
+      select: { id: true },
+    });
+    if (!asset) throw badRequest("That receipt upload was not found. Upload it again.");
+  }
+  // Enrolling on a paid course leaves a placeholder PENDING record (no receipt, no provider);
+  // the student's claim fills that row so staff never see two claims for one transfer.
+  const placeholder = await prisma.paymentRecord.findFirst({
+    where: { enrollmentId: enrollment.id, status: "PENDING", provider: "NONE", receiptAssetId: null },
+    orderBy: { createdAt: "asc" },
+  });
+  const claim = {
+    amount: input.amount,
+    currency: enrollment.course.currency,
+    provider: "BANK_TRANSFER" as const,
+    providerReference: input.reference || null,
+    notes: input.notes || null,
+    receiptAssetId: input.receiptAssetId ?? null,
+  };
+  const include = { receipt: { select: { id: true, fileName: true } } } as const;
+  const payment = placeholder
+    ? await prisma.paymentRecord.update({ where: { id: placeholder.id }, data: claim, include })
+    : await prisma.paymentRecord.create({
+        data: { ...claim, enrollmentId: enrollment.id, studentId: user.id, status: "PENDING" },
+        include,
+      });
+  await prisma.enrollment.update({ where: { id: enrollment.id }, data: { paymentStatus: "AWAITING_PAYMENT" } });
+  return { payment: paymentOut(payment), created: !placeholder };
 }
 
 export async function studentDispatch(method: string, req: NextRequest, path: string[]): Promise<Response> {
@@ -512,6 +618,16 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
       return created;
     });
     return ok(enrollmentOut(enrollment), 201);
+  }
+
+  if (method === "GET" && head === "payments" && path.length === 1) {
+    return ok(await listStudentPayments(user));
+  }
+
+  if (method === "POST" && head === "payments" && second && path.length === 2) {
+    const input = await parseBody(req, paymentClaimSchema);
+    const { payment, created } = await submitPaymentClaim(user, second, input);
+    return ok(payment, created ? 201 : 200);
   }
 
   if (method === "POST" && head === "presence" && second === "heartbeat") {

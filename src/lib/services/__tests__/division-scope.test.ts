@@ -8,6 +8,7 @@ import { ensureBaseData } from "@/lib/db/seed-base";
 import { createInquiry, listInquiries, updateInquiryStatus } from "@/lib/services/admin-inquiries";
 import { reportAttendance, reportCourses, reportInterventions, reportMentors, reportOverview } from "@/lib/services/admin-reports";
 import { listUsers, toAdminUser } from "@/lib/services/admin-users";
+import { listStudentPayments, submitPaymentClaim } from "@/lib/services/student-portal";
 
 const prisma = new PrismaClient();
 const stamp = Date.now().toString(36);
@@ -19,6 +20,14 @@ const statusOf = async (fn: () => Promise<unknown>) => {
     return 200;
   } catch (e) {
     return (e as { status?: number }).status ?? -1;
+  }
+};
+const errorOf = async (fn: () => Promise<unknown>) => {
+  try {
+    await fn();
+    return null;
+  } catch (e) {
+    return e as { status?: number; code?: string };
   }
 };
 
@@ -174,5 +183,128 @@ describe("user lists and serializers", () => {
     const view = toAdminUser(nationalManager.row);
     expect(view).not.toHaveProperty("passwordHash");
     expect(JSON.stringify(view)).not.toContain("scrypt$");
+  });
+});
+
+// Regression tests for the course -> enroll -> pay path: a student can only read and
+// record payments against their own enrollments, and a claim can never verify itself.
+describe("students only see and pay their own enrollments", () => {
+  let payer: TestUser;
+  let other: TestUser;
+  const courseIds: string[] = [];
+  const enrollmentIds: string[] = [];
+  const assetIds: string[] = [];
+
+  async function makeCourse(key: string, price: number) {
+    const course = await prisma.course.create({
+      data: {
+        divisionId: divisionIds.NATIONAL,
+        code: `scope-pay-${stamp}-${key}`,
+        slug: `scope-pay-${stamp}-${key}`,
+        title: `Scope payment ${key}`,
+        shortDescription: "Fixture course",
+        description: "Fixture course for payment-claim tests.",
+        level: "BEGINNER",
+        language: "English",
+        price,
+        currency: "PKR",
+        status: "PUBLISHED",
+        createdById: superAdmin.user.id,
+      },
+      select: { id: true },
+    });
+    courseIds.push(course.id);
+    return course.id;
+  }
+
+  async function makeEnrollment(student: TestUser, courseId: string, price: number) {
+    const enrollment = await prisma.enrollment.create({
+      data: { studentId: student.user.id, courseId, divisionId: divisionIds.NATIONAL, status: "PAYMENT_PENDING", paymentStatus: "AWAITING_PAYMENT" },
+      select: { id: true },
+    });
+    enrollmentIds.push(enrollment.id);
+    if (price > 0) {
+      await prisma.paymentRecord.create({
+        data: { enrollmentId: enrollment.id, studentId: student.user.id, amount: price, currency: "PKR", status: "PENDING", provider: "NONE" },
+      });
+    }
+    return enrollment.id;
+  }
+
+  beforeAll(async () => {
+    payer = await createUser("payer", "STUDENT", divisionIds.NATIONAL, [divisionIds.NATIONAL], "NATIONAL");
+    other = await createUser("other-payer", "STUDENT", divisionIds.NATIONAL, [divisionIds.NATIONAL], "NATIONAL");
+    const paidCourse = await makeCourse("paid", 5000);
+    const otherPaidCourse = await makeCourse("other-paid", 3000);
+    const freeCourse = await makeCourse("free", 0);
+    await makeEnrollment(payer, paidCourse, 5000);
+    await makeEnrollment(other, otherPaidCourse, 3000);
+    await makeEnrollment(payer, freeCourse, 0);
+  });
+
+  afterAll(async () => {
+    const userIds = [payer.user.id, other.user.id];
+    await prisma.paymentRecord.deleteMany({ where: { enrollmentId: { in: enrollmentIds } } });
+    await prisma.enrollment.deleteMany({ where: { id: { in: enrollmentIds } } });
+    if (assetIds.length) await prisma.fileAsset.deleteMany({ where: { id: { in: assetIds } } });
+    await prisma.course.deleteMany({ where: { id: { in: courseIds } } });
+    await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.userPermission.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.userDivisionAccess.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  });
+
+  it("lists only the signed-in student's enrollments, with the real balance due", async () => {
+    const rows = await listStudentPayments(payer.user);
+    const ids = rows.map((r) => r.id);
+    expect(ids).toContain(enrollmentIds[0]);
+    expect(ids).not.toContain(enrollmentIds[1]);
+    const paid = rows.find((r) => r.id === enrollmentIds[0]);
+    expect(paid).toMatchObject({ amountDue: 5000, amountPaid: 0, balance: 5000 });
+  });
+
+  it("refuses a claim against another student's enrollment (404) and leaves it untouched", async () => {
+    const err = await errorOf(() => submitPaymentClaim(payer.user, enrollmentIds[1], { amount: 3000, reference: "OTHER-1" }));
+    expect(err).toMatchObject({ status: 404 });
+    const row = await prisma.paymentRecord.findFirstOrThrow({ where: { enrollmentId: enrollmentIds[1] } });
+    expect(row).toMatchObject({ provider: "NONE", status: "PENDING", providerReference: null });
+  });
+
+  it("refuses a receipt uploaded by someone else (400)", async () => {
+    const asset = await prisma.fileAsset.create({
+      data: {
+        ownerId: other.user.id, category: "payment-receipt", fileKey: `scope-pay-${stamp}-foreign`,
+        fileName: "slip.png", mimeType: "image/png", sizeBytes: 3, sha256: `scope-pay-${stamp}-foreign`,
+      },
+      select: { id: true },
+    });
+    assetIds.push(asset.id);
+    const err = await errorOf(() =>
+      submitPaymentClaim(payer.user, enrollmentIds[0], { amount: 5000, reference: "FOREIGN", receiptAssetId: asset.id }),
+    );
+    expect(err).toMatchObject({ status: 400, code: "bad_request" });
+  });
+
+  it("fills the placeholder row and keeps the claim PENDING for staff verification", async () => {
+    const { payment, created } = await submitPaymentClaim(payer.user, enrollmentIds[0], { amount: 5000, reference: "TX-8842" });
+    expect(created).toBe(false);
+    expect(payment).toMatchObject({ provider: "BANK_TRANSFER", status: "PENDING", reference: "TX-8842", amount: 5000 });
+    const rows = await prisma.paymentRecord.findMany({ where: { enrollmentId: enrollmentIds[0] } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("PENDING");
+  });
+
+  it("refuses further claims once staff verify the fee as paid in full (409)", async () => {
+    await prisma.paymentRecord.updateMany({
+      where: { enrollmentId: enrollmentIds[0] },
+      data: { status: "VERIFIED", verifiedAt: new Date() },
+    });
+    const err = await errorOf(() => submitPaymentClaim(payer.user, enrollmentIds[0], { amount: 1 }));
+    expect(err).toMatchObject({ status: 409 });
+  });
+
+  it("refuses a claim on a free course (400)", async () => {
+    const err = await errorOf(() => submitPaymentClaim(payer.user, enrollmentIds[2], { amount: 100 }));
+    expect(err).toMatchObject({ status: 400 });
   });
 });

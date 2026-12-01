@@ -16,6 +16,8 @@ import { useSubmit } from "@/lib/client/use-submit";
 export interface RegisterFormProps {
   /** Invitation token from `?invite=`: hides the division choice, the role comes from the invitation. */
   inviteToken: string | null;
+  /** Same-origin path from `?next=` (already validated), e.g. the course the visitor wanted to enroll in. */
+  next?: string | null;
 }
 
 interface RegisterResponse {
@@ -29,7 +31,7 @@ const DIVISIONS = [
 ];
 
 /** Student sign-up (`POST /api/auth/register`), or activation of a staff invitation. */
-export function RegisterForm({ inviteToken }: RegisterFormProps) {
+export function RegisterForm({ inviteToken, next = null }: RegisterFormProps) {
   const router = useRouter();
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", divisionCode: "NATIONAL", password: "" });
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
@@ -56,7 +58,7 @@ export function RegisterForm({ inviteToken }: RegisterFormProps) {
       try {
         await apiFetch("/api/auth/login", { method: "POST", body: { email: body.email, password: form.password } });
       } catch {
-        router.replace("/login?registered=1");
+        router.replace(next ? `/login?registered=1&next=${encodeURIComponent(next)}` : "/login?registered=1");
         return null;
       }
       return result?.user ?? null;
@@ -66,7 +68,7 @@ export function RegisterForm({ inviteToken }: RegisterFormProps) {
         if (!user) return;
         if (invited) setCreated(user);
         else {
-          router.replace(homeFor(user?.roleKey));
+          router.replace(next ?? homeFor(user?.roleKey));
           router.refresh();
         }
       },
@@ -278,7 +280,7 @@ export function RegisterForm({ inviteToken }: RegisterFormProps) {
 
       <p className="text-center text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-red-700 underline-offset-4 hover:underline">
+        <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="font-medium text-red-700 underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>
