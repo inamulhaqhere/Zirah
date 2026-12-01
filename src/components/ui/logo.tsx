@@ -5,8 +5,8 @@ import { cn } from "./cn";
 export type LogoVariant = "lockup" | "wordmark" | "stacked" | "symbol";
 /**
  * Tone of the artwork, not of the surface behind it:
- * - `dark`  – red Z with ink text, for light surfaces (default).
- * - `light` – red Z with white text, for ink/charcoal surfaces.
+ * - `dark`  – brand red Z with ink text, for light surfaces (default).
+ * - `light` – lifted red Z with white text, for ink/charcoal surfaces.
  */
 export type LogoTone = "dark" | "light";
 
@@ -17,8 +17,13 @@ export type LogoTone = "dark" | "light";
  */
 const MARK_FONT = '"Inter Variable", "Helvetica Neue", Arial, sans-serif';
 
-/** Red of the Z and the stacked rule. */
+/** Red of the Z and the stacked rule, for light surfaces. */
 const RED = "#D80018";
+/**
+ * The same red, lifted for charcoal surfaces: #D80018 is 2.7:1 on `bg-ink`
+ * (#262A31) and reads as a muddy smudge there; this one is 4.6:1.
+ */
+const RED_ON_DARK = "#FF5566";
 /** Ink of the lettering in the dark artwork. */
 const INK = "#171B29";
 
@@ -57,7 +62,7 @@ const LOCKUP_LIGHT: Mark = {
   art: (
     <>
       <text x={6} y={98} fontFamily={MARK_FONT} fontSize={100} fontWeight={750} letterSpacing={-3}>
-        <tspan fill={RED}>Z</tspan>
+        <tspan fill={RED_ON_DARK}>Z</tspan>
         <tspan fill="#FFFFFF">irah</tspan>
       </text>
       <line x1={265} y1={34} x2={265} y2={116} stroke="#657080" strokeWidth={3} />
@@ -87,7 +92,7 @@ const WORDMARK_LIGHT: Mark = {
   ...WORDMARK_DARK,
   art: (
     <text x={8} y={112} fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={3}>
-      <tspan fill={RED}>Z</tspan>
+      <tspan fill={RED_ON_DARK}>Z</tspan>
       <tspan fill="#FFFFFF">IRAH</tspan>
     </text>
   ),
@@ -120,13 +125,13 @@ const STACKED_LIGHT: Mark = {
   art: (
     <>
       <text x={240} y={126} textAnchor="middle" fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={-4}>
-        <tspan fill={RED}>Z</tspan>
+        <tspan fill={RED_ON_DARK}>Z</tspan>
         <tspan fill="#FFFFFF">irah</tspan>
       </text>
       <text x={240} y={184} textAnchor="middle" fontFamily={MARK_FONT} fontSize={30} fontWeight={650} letterSpacing={14} fill="#FFFFFF">
         ACADEMY
       </text>
-      <rect x={186} y={211} width={108} height={5} rx={2.5} fill={RED} />
+      <rect x={186} y={211} width={108} height={5} rx={2.5} fill={RED_ON_DARK} />
     </>
   ),
 };

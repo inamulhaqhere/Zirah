@@ -156,7 +156,7 @@ function BrandBlock({ homeHref, tone, collapsed }: { homeHref: string; tone: Log
       <Logo
         variant={collapsed ? "symbol" : "lockup"}
         tone={collapsed ? "dark" : tone}
-        height={collapsed ? 30 : 26}
+        height={30}
         href={homeHref}
       />
     </div>
