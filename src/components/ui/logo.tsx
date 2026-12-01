@@ -26,6 +26,8 @@ const RED = "#D80018";
 const RED_ON_DARK = "#FF5566";
 /** Ink of the lettering in the dark artwork. */
 const INK = "#171B29";
+/** Lettering of the light artwork. */
+const WHITE = "#FFFFFF";
 
 interface Mark {
   /** Intrinsic size of the official file. */
@@ -33,7 +35,10 @@ interface Mark {
   height: number;
   viewBox: string;
   alt: string;
-  art: ReactNode;
+  /** Red of the Z and the stacked rule in this mark's tone. */
+  z: string;
+  /** `z` fills the Z and the stacked rule, so a caller can drop the accent. */
+  art: (z: string) => ReactNode;
 }
 
 /* ── Zirah | ACADEMY lockup: public/brand/header-lockup.svg (identical to zirah-academy-logo.svg) ── */
@@ -42,10 +47,11 @@ const LOCKUP_DARK: Mark = {
   height: 150,
   viewBox: "0 0 760 150",
   alt: "Zirah Academy",
-  art: (
+  z: RED,
+  art: (z) => (
     <>
       <text x={6} y={98} fontFamily={MARK_FONT} fontSize={100} fontWeight={750} letterSpacing={-3}>
-        <tspan fill={RED}>Z</tspan>
+        <tspan fill={z}>Z</tspan>
         <tspan fill={INK}>irah</tspan>
       </text>
       <line x1={265} y1={34} x2={265} y2={116} stroke="#D9DDE7" strokeWidth={3} />
@@ -59,14 +65,15 @@ const LOCKUP_DARK: Mark = {
 /* ── public/brand/zirah-academy-logo-white.svg ── */
 const LOCKUP_LIGHT: Mark = {
   ...LOCKUP_DARK,
-  art: (
+  z: RED_ON_DARK,
+  art: (z) => (
     <>
       <text x={6} y={98} fontFamily={MARK_FONT} fontSize={100} fontWeight={750} letterSpacing={-3}>
-        <tspan fill={RED_ON_DARK}>Z</tspan>
-        <tspan fill="#FFFFFF">irah</tspan>
+        <tspan fill={z}>Z</tspan>
+        <tspan fill={WHITE}>irah</tspan>
       </text>
       <line x1={265} y1={34} x2={265} y2={116} stroke="#657080" strokeWidth={3} />
-      <text x={300} y={94} fontFamily={MARK_FONT} fontSize={30} fontWeight={650} letterSpacing={11} fill="#FFFFFF">
+      <text x={300} y={94} fontFamily={MARK_FONT} fontSize={30} fontWeight={650} letterSpacing={11} fill={WHITE}>
         ACADEMY
       </text>
     </>
@@ -79,9 +86,10 @@ const WORDMARK_DARK: Mark = {
   height: 150,
   viewBox: "0 0 620 150",
   alt: "Zirah",
-  art: (
+  z: RED,
+  art: (z) => (
     <text x={8} y={112} fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={3}>
-      <tspan fill={RED}>Z</tspan>
+      <tspan fill={z}>Z</tspan>
       <tspan fill={INK}>IRAH</tspan>
     </text>
   ),
@@ -90,10 +98,11 @@ const WORDMARK_DARK: Mark = {
 /* ── public/brand/zirah-logo-white.svg ── */
 const WORDMARK_LIGHT: Mark = {
   ...WORDMARK_DARK,
-  art: (
+  z: RED_ON_DARK,
+  art: (z) => (
     <text x={8} y={112} fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={3}>
-      <tspan fill={RED_ON_DARK}>Z</tspan>
-      <tspan fill="#FFFFFF">IRAH</tspan>
+      <tspan fill={z}>Z</tspan>
+      <tspan fill={WHITE}>IRAH</tspan>
     </text>
   ),
 };
@@ -104,16 +113,17 @@ const STACKED_DARK: Mark = {
   height: 250,
   viewBox: "0 0 480 250",
   alt: "Zirah Academy",
-  art: (
+  z: RED,
+  art: (z) => (
     <>
       <text x={240} y={126} textAnchor="middle" fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={-4}>
-        <tspan fill={RED}>Z</tspan>
+        <tspan fill={z}>Z</tspan>
         <tspan fill={INK}>irah</tspan>
       </text>
       <text x={240} y={184} textAnchor="middle" fontFamily={MARK_FONT} fontSize={30} fontWeight={650} letterSpacing={14} fill={INK}>
         ACADEMY
       </text>
-      <rect x={186} y={211} width={108} height={5} rx={2.5} fill={RED} />
+      <rect x={186} y={211} width={108} height={5} rx={2.5} fill={z} />
     </>
   ),
 };
@@ -122,16 +132,17 @@ const STACKED_DARK: Mark = {
    stacked mark, with only the ink fills switched to white. */
 const STACKED_LIGHT: Mark = {
   ...STACKED_DARK,
-  art: (
+  z: RED_ON_DARK,
+  art: (z) => (
     <>
       <text x={240} y={126} textAnchor="middle" fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={-4}>
-        <tspan fill={RED_ON_DARK}>Z</tspan>
-        <tspan fill="#FFFFFF">irah</tspan>
+        <tspan fill={z}>Z</tspan>
+        <tspan fill={WHITE}>irah</tspan>
       </text>
-      <text x={240} y={184} textAnchor="middle" fontFamily={MARK_FONT} fontSize={30} fontWeight={650} letterSpacing={14} fill="#FFFFFF">
+      <text x={240} y={184} textAnchor="middle" fontFamily={MARK_FONT} fontSize={30} fontWeight={650} letterSpacing={14} fill={WHITE}>
         ACADEMY
       </text>
-      <rect x={186} y={211} width={108} height={5} rx={2.5} fill={RED_ON_DARK} />
+      <rect x={186} y={211} width={108} height={5} rx={2.5} fill={z} />
     </>
   ),
 };
@@ -142,8 +153,9 @@ const SYMBOL: Mark = {
   height: 160,
   viewBox: "0 0 160 160",
   alt: "Zirah Academy",
-  art: (
-    <text x={80} y={123} textAnchor="middle" fontFamily={MARK_FONT} fontSize={142} fontWeight={750} letterSpacing={-8} fill={RED}>
+  z: RED,
+  art: (z) => (
+    <text x={80} y={123} textAnchor="middle" fontFamily={MARK_FONT} fontSize={142} fontWeight={750} letterSpacing={-8} fill={z}>
       Z
     </text>
   ),
@@ -168,6 +180,12 @@ export interface LogoProps {
   /** `lockup` = Zirah | ACADEMY (the only mark allowed in headers); `symbol` = the red Z. */
   variant?: LogoVariant;
   tone?: LogoTone;
+  /**
+   * Draw the Z in the lettering colour instead of red. For app chrome (the
+   * portal rails), where the red Z reads as a stray letter; the public site
+   * keeps the red Z.
+   */
+  mono?: boolean;
   /** Height in px; width follows the official aspect ratio. */
   height?: number;
   /** Link target; pass `null` to render the mark without a link. Defaults to `/`. */
@@ -181,10 +199,11 @@ export interface LogoProps {
  * and sizes are unchanged; only the font-family name follows the page stack.
  * Never redraw or reshape it.
  */
-export function Logo({ variant = "lockup", tone = "dark", height, href = "/", className }: LogoProps) {
+export function Logo({ variant = "lockup", tone = "dark", mono = false, height, href = "/", className }: LogoProps) {
   const h = height ?? DEFAULT_HEIGHT[variant];
   const mark = MARKS[variant][tone];
   const w = Math.round((mark.width / mark.height) * h);
+  const z = mono ? (tone === "dark" ? INK : WHITE) : mark.z;
   // Inside its link the mark is decorative (the link carries the name);
   // standalone it is an image with its own name.
   const standalone = href === null;
@@ -202,7 +221,7 @@ export function Logo({ variant = "lockup", tone = "dark", height, href = "/", cl
       className={cn("block h-auto w-auto shrink-0", className)}
     >
       {standalone && <title>{mark.alt}</title>}
-      {mark.art}
+      {mark.art(z)}
     </svg>
   );
 
