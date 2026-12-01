@@ -1,5 +1,5 @@
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
-export { DataTable, type Column, type DataTableProps } from "./data-table";
+export { DataTable, type Column, type DataTableProps, type SortDirection, type TableSort } from "./data-table";
 export { Deferred } from "./deferred";
 export { ErrorState, DetailSkeleton, LoadError, PageSkeleton } from "./states";
 export { FileUploadButton, type FileUploadButtonProps, type UploadedFile } from "./file-upload-button";

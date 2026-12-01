@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { Inbox } from "lucide-react";
-import { PortalPage, Badge } from "@/components/ui";
+import { PortalPage, Badge, FilterTabs, PaginationLinks } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
 import { loadRaw } from "@/lib/client/server";
@@ -16,29 +16,45 @@ type Inquiry = {
 };
 type Page = { data: Inquiry[]; total: number; page: number; pageSize: number };
 
-export default async function AdminInquiriesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+export default async function AdminInquiriesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; page?: string; sort?: string; dir?: string }> }) {
   await requireAdminPage("/admin/inquiries");
   const params = await searchParams;
-  const query = new URLSearchParams({ pageSize: "50" });
+  const query = new URLSearchParams({ pageSize: "50", page: params.page ?? "1" });
   if (params.status) query.set("status", params.status);
   if (params.q) query.set("q", params.q);
   const loaded = await loadRaw<Page>(`/api/admin/inquiries?${query.toString()}`);
   if (!loaded.ok) return <PageLoadError title="Inquiries" error={loaded.error} />;
   const result = loaded.data;
+  const status = params.status ?? "";
+  const pageCount = Math.max(1, Math.ceil(result.total / result.pageSize));
+
+  const hrefFor = (patch: { status?: string; page?: number; q?: string }) => {
+    const merged: Record<string, string | number | undefined> = { status, q: params.q, page: params.page, ...patch };
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(merged)) {
+      if (value === undefined || value === "") continue;
+      if (key === "page" && Number(value) === 1) continue;
+      search.set(key, String(value));
+    }
+    const qs = search.toString();
+    return qs ? `/admin/inquiries?${qs}` : "/admin/inquiries";
+  };
 
   return (
     <PortalPage title="Inquiries" description="Messages from the public contact form. Move each one to in-progress or resolved.">
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        {["", "NEW", "IN_PROGRESS", "RESOLVED"].map((status) => (
-          <a
-            key={status || "all"}
-            href={status ? `/admin/inquiries?status=${status}` : "/admin/inquiries"}
-            className={params.status === status || (!params.status && !status) ? "rounded-full bg-ink px-4 py-1.5 font-medium text-white" : "rounded-full border border-line px-4 py-1.5 text-ink hover:border-brand"}
-          >
-            {status ? status.replace(/_/g, " ").toLowerCase() : "All"}
-          </a>
-        ))}
-        <span className="ml-auto text-xs text-muted">{result.total} total</span>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <FilterTabs
+          label="Filter inquiries by status"
+          active={status}
+          href={(value) => hrefFor({ status: value, page: undefined })}
+          items={[
+            { value: "", label: "All" },
+            { value: "NEW", label: "New" },
+            { value: "IN_PROGRESS", label: "In progress" },
+            { value: "RESOLVED", label: "Resolved" },
+          ]}
+        />
+        <span className="ml-auto text-xs text-muted tabular-nums">{result.total} total</span>
       </div>
 
       <DataTable<Inquiry>
@@ -86,6 +102,7 @@ export default async function AdminInquiriesPage({ searchParams }: { searchParam
           },
         ]}
       />
+      <PaginationLinks page={result.page} pageCount={pageCount} total={result.total} pageSize={result.pageSize} href={(next) => hrefFor({ page: next })} />
     </PortalPage>
   );
 }

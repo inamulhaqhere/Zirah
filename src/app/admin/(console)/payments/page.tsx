@@ -1,6 +1,6 @@
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
-import { PortalPage, Badge } from "@/components/ui";
-import { DataTable, PageLoadError } from "@/components/portal";
+import { PortalPage, Badge, FilterTabs, PaginationLinks } from "@/components/ui";
+import { DataTable, PageLoadError, type SortDirection } from "@/components/portal";
 import { PaymentReview } from "@/components/portal/payment-review";
 import { loadRaw } from "@/lib/client/server";
 import { formatDateTime, formatMoney, personName } from "@/lib/client/format";
@@ -14,26 +14,51 @@ type Payment = {
 };
 type Result = { data: Payment[]; total: number; page: number; pageSize: number };
 
-export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string }> }) {
+export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string; sort?: string; dir?: string }> }) {
   await requireAdminPage("/admin/payments");
   const query = await searchParams;
-  const loaded = await loadRaw<Result>("/api/admin/payments", { page: query.page ?? 1, pageSize: 50, ...(query.status ? { status: query.status } : {}) });
+  const loaded = await loadRaw<Result>("/api/admin/payments", { page: query.page ?? 1, pageSize: 50, ...(query.status ? { status: query.status } : {}), ...(query.sort ? { sort: query.sort, dir: query.dir ?? "desc" } : {}) });
   if (!loaded.ok) return <PageLoadError title="Payments" error={loaded.error} />;
   const result = loaded.data;
+  const status = query.status ?? "";
+  const sortDir: SortDirection = query.dir === "asc" ? "asc" : "desc";
+  const hrefFor = (patch: { status?: string; page?: number; sort?: string; dir?: string }) => {
+    const merged: Record<string, string | number | undefined> = { status, sort: query.sort, dir: query.dir, page: query.page, ...patch };
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(merged)) {
+      if (value === undefined || value === "") continue;
+      if (key === "page" && Number(value) === 1) continue;
+      params.set(key, String(value));
+    }
+    const qs = params.toString();
+    return qs ? `/admin/payments?${qs}` : "/admin/payments";
+  };
+  const pageCount = Math.max(1, Math.ceil(result.total / result.pageSize));
   return (
     <PortalPage title="Payments" description="External payments recorded by authorized staff. No gateway or automatic payment success is simulated.">
-      <div className="mb-5 flex flex-wrap gap-2">{["", "RECORDED", "VERIFIED", "FAILED"].map((status) => <a key={status} href={status ? `/admin/payments?status=${status}` : "/admin/payments"} className={`rounded-full border px-4 py-2 text-sm ${query.status === status || (!query.status && !status) ? "border-ink bg-ink text-white" : "border-line bg-white text-ink"}`}>{status || "All"}</a>)}</div>
-      <DataTable<Payment> caption="Payment records" rows={result.data} rowKey={(p) => p.id} empty={{ title: "No payment records", description: "Record an external payment from Admissions after checking its real-world reference." }} columns={[
-        { key: "student", header: "Student", cell: (p) => <span>{personName(p.student)}<span className="block text-xs text-muted">{p.student.email}</span></span> },
+      <FilterTabs
+        label="Filter payments by status"
+        className="mb-5"
+        active={status}
+        href={(value) => hrefFor({ status: value, page: undefined })}
+        items={[
+          { value: "", label: "All" },
+          { value: "RECORDED", label: "Recorded" },
+          { value: "VERIFIED", label: "Verified" },
+          { value: "FAILED", label: "Failed" },
+        ]}
+      />
+      <DataTable<Payment> caption="Payment records" rows={result.data} rowKey={(p) => p.id} sort={{ column: query.sort ?? "created", dir: sortDir, href: (column, dir) => hrefFor({ sort: column, dir, page: undefined }) }} empty={{ title: "No payment records", description: "Record an external payment from Admissions after checking its real-world reference." }} columns={[
+        { key: "student", header: "Student", sortable: true, cell: (p) => <span>{personName(p.student)}<span className="block text-xs text-muted">{p.student.email}</span></span> },
         { key: "course", header: "Enrollment", cell: (p) => <span>{p.enrollment.course.code}<span className="block text-xs text-muted">{p.enrollment.division.code} · {p.enrollment.status}</span></span> },
-        { key: "amount", header: "Amount", cell: (p) => formatMoney(p.amount, p.currency) },
+        { key: "amount", header: "Amount", sortable: true, cell: (p) => formatMoney(p.amount, p.currency) },
         { key: "reference", header: "External reference", cell: (p) => <span className="break-all">{p.providerReference}<span className="block text-xs text-muted">{p.provider}</span></span> },
-        { key: "status", header: "Status", cell: (p) => <Badge variant={p.status === "VERIFIED" ? "green" : p.status === "REJECTED" ? "red" : "amber"}>{p.status}</Badge> },
+        { key: "status", header: "Status", sortable: true, cell: (p) => <Badge variant={p.status === "VERIFIED" ? "green" : p.status === "REJECTED" ? "red" : "amber"}>{p.status}</Badge> },
         { key: "receipt", header: "Receipt", cell: (p) => p.receiptAssetId ? <a href={`/api/files/${p.receiptAssetId}`} target="_blank" rel="noreferrer" className="rounded font-semibold text-red-700 underline-offset-4 hover:text-red hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red">Open</a> : <span className="text-xs text-muted">None</span> },
         { key: "recorded", header: "Recorded", cell: (p) => <span>{formatDateTime(p.createdAt)}<span className="block text-xs text-muted">{p.recordedBy ? `by ${personName(p.recordedBy)}` : ""}</span></span> },
         { key: "review", header: "Review", cell: (p) => <PaymentReview paymentId={p.id} status={p.status} amount={formatMoney(p.amount, p.currency)} /> },
       ]} />
-      <p className="mt-4 text-sm text-muted">{result.total} records · page {result.page}</p>
+      <PaginationLinks page={result.page} pageCount={pageCount} total={result.total} pageSize={result.pageSize} href={(next) => hrefFor({ page: next })} />
     </PortalPage>
   );
 }

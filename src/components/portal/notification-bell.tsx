@@ -139,7 +139,7 @@ function NotificationBody({ item }: { item: NotificationRow }) {
     <>
       <p className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink">
         <span className="min-w-0">{item.title}</span>
-        <span className="shrink-0 text-xs font-normal text-ink-400">{when(item.createdAt)}</span>
+        <span className="shrink-0 text-xs font-normal text-muted">{when(item.createdAt)}</span>
       </p>
       {item.body && <p className="mt-1 text-xs leading-5 text-ink-500">{item.body}</p>}
     </>

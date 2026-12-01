@@ -1,6 +1,6 @@
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
-import { PortalPage, Badge, Progress } from "@/components/ui";
-import { DataTable, PageLoadError } from "@/components/portal";
+import { PortalPage, Badge, Progress, FilterTabs, PaginationLinks } from "@/components/ui";
+import { DataTable, PageLoadError, type SortDirection } from "@/components/portal";
 import { load } from "@/lib/client/server";
 
 type EnrollmentRow = {
@@ -11,32 +11,100 @@ type EnrollmentRow = {
   division: { code: string };
 };
 
-export default async function StudentsPage() {
+const PAGE_SIZE = 25;
+const STATUS_TABS = ["", "ACTIVE", "APPROVED", "PENDING_APPROVAL", "COMPLETED", "WITHDRAWN"] as const;
+
+type StudentRow = EnrollmentRow;
+
+export default async function StudentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; status?: string; sort?: string; dir?: string }>;
+}) {
   await requireAdminPage("/admin/students");
+  const query = await searchParams;
   const loaded = await load<EnrollmentRow[]>("/api/enrollments");
   if (!loaded.ok) return <PageLoadError title="Students" error={loaded.error} />;
   const enrollments = loaded.data;
+
+  const status = query.status ?? "";
+  const filtered = status ? enrollments.filter((e) => e.status === status) : enrollments;
+
+  const coursesByStudent = new Map<string, string[]>();
+  for (const e of enrollments) {
+    const list = coursesByStudent.get(e.student.id) ?? [];
+    list.push(e.course.code);
+    coursesByStudent.set(e.student.id, list);
+  }
+
   const seen = new Set<string>();
-  const students = enrollments.filter((e) => {
+  const students: StudentRow[] = filtered.filter((e) => {
     if (seen.has(e.student.id)) return false;
     seen.add(e.student.id);
     return true;
   });
+
+  const sortKey = query.sort ?? "name";
+  const sortDir: SortDirection = query.dir === "asc" ? "asc" : "desc";
+  const factor = sortDir === "asc" ? 1 : -1;
+  students.sort((a, b) => {
+    if (sortKey === "progress") return (Number(a.progressPct) - Number(b.progressPct)) * factor;
+    if (sortKey === "status") return a.status.localeCompare(b.status) * factor;
+    if (sortKey === "division") return a.division.code.localeCompare(b.division.code) * factor;
+    const left = `${a.student.firstName} ${a.student.lastName}`.toLowerCase();
+    const right = `${b.student.firstName} ${b.student.lastName}`.toLowerCase();
+    return left.localeCompare(right) * factor;
+  });
+
+  const pageCount = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
+  const page = Math.min(Math.max(Number(query.page) || 1, 1), pageCount);
+  const rows = students.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const hrefFor = (patch: { status?: string; page?: number; sort?: string; dir?: string }) => {
+    const merged: Record<string, string | number | undefined> = { status, sort: query.sort, dir: query.dir, page: query.page, ...patch };
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(merged)) {
+      if (value === undefined || value === "") continue;
+      if (key === "page" && Number(value) === 1) continue;
+      params.set(key, String(value));
+    }
+    const qs = params.toString();
+    return qs ? `/admin/students?${qs}` : "/admin/students";
+  };
+
+  const countFor = (value: string) => {
+    const scoped = value ? enrollments.filter((e) => e.status === value) : enrollments;
+    return new Set(scoped.map((e) => e.student.id)).size;
+  };
+
   return (
     <PortalPage title="Students" description="Enrolled students within your division scope, with live progress from their enrollments.">
-      <DataTable<EnrollmentRow>
+      <FilterTabs
+        label="Filter students by enrollment status"
+        className="mb-5"
+        active={status}
+        href={(value) => hrefFor({ status: value, page: undefined })}
+        items={STATUS_TABS.map((value) => ({
+          value,
+          label: value ? value.replace(/_/g, " ").toLowerCase() : "All",
+          count: countFor(value),
+        }))}
+      />
+      <DataTable<StudentRow>
         caption="Students"
-        rows={students}
+        rows={rows}
         rowKey={(e) => e.student.id}
-        empty={{ title: "No students yet", description: "Enroll students from the Admissions page." }}
+        sort={{ column: sortKey, dir: sortDir, href: (column, dir) => hrefFor({ sort: column, dir, page: undefined }) }}
+        empty={{ title: status ? "No students with this status" : "No students yet", description: status ? "Try another status filter or show all students." : "Enroll students from the Admissions page." }}
         columns={[
-          { key: "name", header: "Student", cell: (e) => <span className="font-medium text-ink">{e.student.firstName} {e.student.lastName}<span className="block text-xs font-normal text-muted">{e.student.email}</span></span> },
-          { key: "division", header: "Division", cell: (e) => <Badge variant="neutral">{e.division.code}</Badge> },
-          { key: "courses", header: "Courses", cell: (e) => enrollments.filter((x) => x.student.id === e.student.id).map((x) => x.course.code).join(", ") },
-          { key: "progress", header: "Progress", cell: (e) => <span className="flex min-w-32 items-center gap-2"><Progress value={Number(e.progressPct)} /><span className="text-xs text-muted">{Math.round(Number(e.progressPct))}%</span></span> },
-          { key: "status", header: "Status", cell: (e) => e.status.replace(/_/g, " ") },
+          { key: "name", header: "Student", sortable: true, cell: (e) => <span className="font-medium text-text">{e.student.firstName} {e.student.lastName}<span className="block text-xs font-normal text-muted">{e.student.email}</span></span> },
+          { key: "division", header: "Division", sortable: true, cell: (e) => <Badge variant="neutral">{e.division.code}</Badge> },
+          { key: "courses", header: "Courses", cell: (e) => <span className="text-sm">{coursesByStudent.get(e.student.id)?.join(", ")}</span> },
+          { key: "progress", header: "Progress", sortable: true, cell: (e) => <span className="flex min-w-32 items-center gap-2"><Progress value={Number(e.progressPct)} /><span className="text-xs text-muted tabular-nums">{Math.round(Number(e.progressPct))}%</span></span> },
+          { key: "status", header: "Status", sortable: true, cell: (e) => <span className="capitalize">{e.status.replace(/_/g, " ").toLowerCase()}</span> },
         ]}
       />
+      <PaginationLinks page={page} pageCount={pageCount} total={students.length} pageSize={PAGE_SIZE} href={(next) => hrefFor({ page: next })} />
     </PortalPage>
   );
 }

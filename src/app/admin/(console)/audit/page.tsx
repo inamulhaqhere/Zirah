@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { ScrollText } from "lucide-react";
-import { PortalPage, Card, CardBody, CardHeader } from "@/components/ui";
+import { PortalPage, Card, CardBody, CardHeader, PaginationLinks } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { loadRaw } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
@@ -15,17 +15,28 @@ type Entry = {
 };
 type Page = { data: Entry[]; total: number; page: number; pageSize: number };
 
-export default async function AdminAuditPage({ searchParams }: { searchParams: Promise<{ q?: string; action?: string; entityType?: string }> }) {
+export default async function AdminAuditPage({ searchParams }: { searchParams: Promise<{ q?: string; action?: string; entityType?: string; page?: string }> }) {
   await requireAdminPage("/admin/audit");
   const params = await searchParams;
   const query = new URLSearchParams();
   if (params.q) query.set("q", params.q);
   if (params.action) query.set("action", params.action);
   if (params.entityType) query.set("entityType", params.entityType);
+  query.set("page", params.page ?? "1");
   query.set("pageSize", "50");
   const loaded = await loadRaw<Page>(`/api/admin/audit?${query.toString()}`);
   if (!loaded.ok) return <PageLoadError title="Audit log" error={loaded.error} />;
   const result = loaded.data;
+  const pageCount = Math.max(1, Math.ceil(result.total / result.pageSize));
+
+  const pageHref = (next: number) => {
+    const search = new URLSearchParams(query);
+    if (next === 1) search.delete("page");
+    else search.set("page", String(next));
+    search.delete("pageSize");
+    const qs = search.toString();
+    return qs ? `/admin/audit?${qs}` : "/admin/audit";
+  };
 
   return (
     <PortalPage title="Audit log" description="Every consequential action, who took it and when. Scoped to your divisions.">
@@ -59,6 +70,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
           { key: "subject", header: "Subject", hideOnMobile: true, cell: (e) => (e.subject ? `${e.subject.firstName} ${e.subject.lastName}` : "—") },
         ]}
       />
+      <PaginationLinks page={result.page} pageCount={pageCount} total={result.total} pageSize={result.pageSize} href={pageHref} />
     </PortalPage>
   );
 }

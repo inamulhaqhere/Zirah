@@ -123,6 +123,8 @@ export const inquiryListShape = { status: z.enum(["NEW", "IN_PROGRESS", "RESOLVE
 export const paymentListShape = {
   status: z.enum(["NOT_REQUIRED", "PENDING", "AWAITING_PAYMENT", "RECORDED", "VERIFIED", "FAILED", "REFUNDED"]).optional(),
   divisionId: z.string().trim().min(1).max(64).optional(),
+  sort: z.enum(["created", "amount", "student", "status"]).optional(),
+  dir: z.enum(["asc", "desc"]).optional(),
 };
 
 export const reportShape = { divisionId: z.string().trim().min(1).max(64).optional(), from: optionalDate, to: optionalDate };

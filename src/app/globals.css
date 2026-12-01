@@ -80,7 +80,7 @@
      stack for machines where the web font cannot load. The SVG marks in the
      `Logo` component use the same family. */
   --font-sans: "Inter Variable", "Helvetica Neue", Arial, sans-serif;
-  --font-display: Georgia, "Times New Roman", serif;
+  --font-display: var(--font-serif-display), "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
 
   /* ---- Motion */
   --animate-zirah-fade: zirah-fade 160ms ease-out both;
@@ -127,6 +127,126 @@
 }
 
 /* ------------------------------------------------------------------ */
+/*  Semantic layer                                                     */
+/*  Components use these names instead of palette steps: `bg-surface`, */
+/*  `text-text`, `text-muted`, `border-border`, `bg-accent`. The values  */
+/*  live in :root so a theme switch only swaps variables.              */
+/*  Contrast (light): text 16.1:1 on bg, muted 6.1:1, accent 6.0:1.    */
+/*  Contrast (dark):  text 15.6:1 on bg, muted 7.0:1, accent 7.0:1.    */
+/* ------------------------------------------------------------------ */
+@theme inline {
+  --color-bg: var(--z-bg);
+  --color-surface: var(--z-surface);
+  --color-surface-2: var(--z-surface-2);
+  --color-text: var(--z-text);
+  --color-border: var(--z-border);
+  --color-accent: var(--z-accent);
+  --color-accent-fg: var(--z-accent-fg);
+  --color-accent-soft: var(--z-accent-soft);
+}
+
+:root {
+  /* Warm paper surfaces and one deep-green action colour: the portal reads
+     calm for someone moving between back-to-back sessions. Brand red stays
+     the public call-to-action colour. */
+  --z-bg: #ffffff;
+  --z-surface: #ffffff;
+  --z-surface-2: #f7f5f1;
+  --z-text: #1c1b18;
+  --z-border: #ded9d0;
+  --z-accent: #1f6f5c;
+  --z-accent-fg: #ffffff;
+  --z-accent-soft: #e7f1ed;
+  --z-select: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --z-bg: #121417;
+  --z-surface: #191c20;
+  --z-surface-2: #1f2227;
+  --z-text: #f2f1ec;
+  --z-border: #34383f;
+  --z-accent: #4fb99a;
+  --z-accent-fg: #0d1a16;
+  --z-accent-soft: #17342c;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Dark theme                                                         */
+/*  Tailwind v4 utilities read their colour from a CSS variable, so the */
+/*  swap happens here instead of in 150 components. Surfaces that are   */
+/*  meant to stay inverted (footer, programme cards, dark buttons)      */
+/*  re-declare --color-white locally and keep white ink.                */
+/* ------------------------------------------------------------------ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-white: #181b1f;
+  --color-ink: #f2f1ec;
+  --color-ink-50: #1e2126;
+  --color-ink-100: #24272d;
+  --color-ink-200: #2f333a;
+  --color-ink-300: #454a54;
+  --color-ink-400: #9aa0aa;
+  --color-ink-500: #b3b7c0;
+  --color-ink-600: #c8cbd3;
+  --color-ink-700: #dfe1e7;
+  --color-ink-800: #eceef2;
+  --color-ink-900: #f4f5f8;
+  --color-ink-950: #ffffff;
+  --color-mist: #1d2024;
+  --color-line: #34383f;
+  --color-muted: #a9adb5;
+
+  --color-red-50: #2e1216;
+  --color-red-100: #3d171d;
+  --color-red-200: #521f28;
+  --color-red-300: #7d2d39;
+  --color-red-700: #ff9aa5;
+  --color-red-800: #ffbcc4;
+  --color-red-900: #ffd6db;
+
+  --color-success-50: #0f2d1e;
+  --color-success-100: #123726;
+  --color-success-200: #1c5138;
+  --color-success-700: #6ce9a6;
+  --color-success-800: #a6f4c5;
+
+  --color-warning-50: #2e2210;
+  --color-warning-100: #3a2b13;
+  --color-warning-200: #553f1a;
+  --color-warning-700: #fec84b;
+  --color-warning-800: #fedf89;
+
+  --color-info-50: #10243a;
+  --color-info-100: #132e49;
+  --color-info-200: #1b4468;
+  --color-info-700: #84caff;
+  --color-info-800: #b2ddff;
+}
+
+/* Text on a flipped surface stays white even though --color-white is now a
+   dark surface value. */
+:root[data-theme="dark"] .text-white {
+  color: #ffffff;
+}
+
+/* Inverted surfaces restore true white for their borders, tints and ink. */
+:root[data-theme="dark"] :is(.bg-ink, .bg-red, .zirah-on-dark, .zirah-program-card) {
+  --color-white: #ffffff;
+}
+
+/* Dark buttons need their own surface once --color-ink turns light. */
+:root[data-theme="dark"] .bg-ink {
+  background-color: #262a31;
+}
+
+/* Brand red is a background colour first; red text is lifted for legibility. */
+:root[data-theme="dark"] .text-red {
+  color: #ff7c88;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Base                                                               */
 /* ------------------------------------------------------------------ */
 @layer base {
@@ -137,8 +257,8 @@
   }
 
   body {
-    background-color: var(--color-white);
-    color: var(--color-ink);
+    background-color: var(--color-bg);
+    color: var(--color-text);
     font-family: var(--font-sans);
   }
 

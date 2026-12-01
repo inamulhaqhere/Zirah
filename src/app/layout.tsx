@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/source-serif-4";
 import "./globals.css";
 import { SITE_NAME, organizationJsonLd, siteUrl } from "@/lib/seo";
+import { ThemeScript } from "@/components/ui/theme-script";
 
 const MISSION =
   "To make cybersecurity education an experience of discovery, mastery and innovation, while building a community where people uplift one another.";
@@ -27,16 +29,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#D80018",
-  colorScheme: "light",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#121417" },
+  ],
+  colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full">
+    <html lang="en" className="h-full" suppressHydrationWarning>
       <body className="min-h-full antialiased">
+        <ThemeScript />
         <script
           type="application/ld+json"
           // Static, build-time markup describing the organisation.

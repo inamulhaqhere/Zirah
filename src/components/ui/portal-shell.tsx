@@ -19,6 +19,7 @@ import { cn } from "./cn";
 import { trapTabKey } from "./focus";
 import { Logo, type LogoTone } from "./logo";
 import { NotificationBell } from "@/components/portal/notification-bell";
+import { ThemeToggle } from "./theme-toggle";
 
 export interface PortalNavItem {
   href: string;
@@ -345,7 +346,7 @@ export function PortalShell({
   );
 
   return (
-    <div className={cn("min-h-dvh bg-mist text-ink", className)}>
+    <div className={cn("min-h-dvh bg-surface-2 text-ink", className)}>
       <a
         href="#portal-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -467,6 +468,7 @@ export function PortalShell({
                   {divisionLabel}
                 </Badge>
               )}
+              <ThemeToggle className="hover:bg-mist hover:text-ink" />
               <NotificationBell />
               <UserMenu user={user} profileHref={profileHref} onLogout={logout} />
             </div>

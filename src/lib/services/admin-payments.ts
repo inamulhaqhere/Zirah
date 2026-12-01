@@ -94,6 +94,15 @@ export async function listPayments(actor: SessionUser, q: ListQuery<typeof payme
     ...(contains(q.q) ? { OR: [{ providerReference: contains(q.q) }, { notes: contains(q.q) }, { student: { email: contains(q.q) } }, { student: { firstName: contains(q.q) } }, { student: { lastName: contains(q.q) } }] } : {}),
   };
   const { skip, take, page, pageSize } = paging(q);
+  const dir = q.dir ?? "desc";
+  const orderBy: Prisma.PaymentRecordOrderByWithRelationInput =
+    q.sort === "amount"
+      ? { amount: dir }
+      : q.sort === "student"
+        ? { student: { firstName: dir } }
+        : q.sort === "status"
+          ? { status: dir }
+          : { createdAt: dir };
   const [rows, total] = await Promise.all([
     prisma.paymentRecord.findMany({
       where,
@@ -102,7 +111,7 @@ export async function listPayments(actor: SessionUser, q: ListQuery<typeof payme
         recordedBy: { select: { id: true, firstName: true, lastName: true } },
         enrollment: { include: { course: { select: { id: true, code: true, title: true } }, division: { select: { id: true, code: true, name: true } } } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy,
       skip,
       take,
     }),

@@ -8,9 +8,22 @@ export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
   caption?: string;
   /** Classes for the scroll wrapper. */
   wrapperClassName?: string;
+  /**
+   * Keeps the header visible while the body scrolls. Turns the wrapper into a
+   * bounded scroll area (70vh) so long console lists stay readable.
+   */
+  stickyHeader?: boolean;
 }
 
-export function Table({ className, responsive = true, caption, wrapperClassName, children, ...props }: TableProps) {
+export function Table({
+  className,
+  responsive = true,
+  caption,
+  wrapperClassName,
+  stickyHeader = false,
+  children,
+  ...props
+}: TableProps) {
   const table = (
     <table className={cn("w-full border-collapse text-left text-sm", className)} {...props}>
       {caption && <caption className="sr-only">{caption}</caption>}
@@ -23,7 +36,9 @@ export function Table({ className, responsive = true, caption, wrapperClassName,
   return (
     <div
       className={cn(
-        "w-full overflow-x-auto rounded-card border border-line bg-white shadow-soft [&_table]:mb-0",
+        "w-full overflow-x-auto rounded-card border border-line bg-surface shadow-soft [&_table]:mb-0",
+        stickyHeader &&
+          "max-h-[70vh] overflow-y-auto [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-surface-2",
         wrapperClassName
       )}
     >

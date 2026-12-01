@@ -7,6 +7,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { buttonClasses } from "./button";
 import { cn } from "./cn";
 import { Logo } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
 
 export interface PublicNavLink {
   href: string;
@@ -131,7 +132,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
   return (
     <header ref={panelRef} className={cn("sticky top-0 z-40 border-b border-line/70 zirah-glass", className)}>
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-18 lg:gap-6 lg:px-8">
-        <Logo variant="lockup" tone="dark" height={32} />
+        <Logo variant="lockup" tone="dark" height={32} className="h-7 w-auto sm:h-8" />
 
         <nav aria-label="Main" className="hidden lg:block">
           <div className="rounded-full border border-line/70 bg-white/70 p-1">
@@ -142,6 +143,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <ThemeToggle className="hover:bg-white/80 hover:text-red" />
           <Link href={PUBLIC_HEADER_LINKS.search} aria-label="Search courses" className={ICON_BUTTON}>
             <Search className="size-5" strokeWidth={1.75} aria-hidden />
           </Link>
