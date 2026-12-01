@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { BadgeCheck, ShieldAlert, ShieldQuestion, ShieldX } from "lucide-react";
 import { Button, Input } from "@/components/ui";
@@ -10,10 +11,11 @@ import { formatDate } from "@/lib/client/format";
 // on the request instead of prerendering a static shell.
 export const instant = false;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Verify a certificate",
   description: "Check that a Zirah Academy certificate is genuine. Enter the certificate ID printed on the document.",
-};
+  path: "/verify",
+});
 
 type Params = Promise<{ code?: string }>;
 

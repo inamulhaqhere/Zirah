@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { MailCheck, Clock, Inbox, type LucideIcon } from "lucide-react";
 import { InquiryForm } from "@/components/public/inquiry-form";
 import { Container, Eyebrow } from "@/components/public/section";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Contact",
   description:
     "Send an inquiry to Zirah Academy about a program, a division or enrollment. The team replies by email.",
-};
+  path: "/contact",
+});
 
 const NEXT_STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   {

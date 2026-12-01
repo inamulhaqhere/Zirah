@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import {
   Bug,
   Fingerprint,
@@ -16,10 +17,11 @@ import { ClosingCta } from "@/components/public/closing-cta";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 import { BELIEF, MISSION, PROMISE, VISION } from "@/content/brand";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "About the Academy",
   description: VISION,
-};
+  path: "/about",
+});
 
 /** The official statements, word for word. */
 const PURPOSE: { label: string; text: string }[] = [

@@ -1,17 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
+import { SITE_NAME, organizationJsonLd, siteUrl } from "@/lib/seo";
 
 const MISSION =
   "To make cybersecurity education an experience of discovery, mastery and innovation, while building a community where people uplift one another.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: {
     default: "Zirah Academy",
     template: "%s · Zirah Academy",
   },
   description: MISSION,
-  applicationName: "Zirah Academy",
+  applicationName: SITE_NAME,
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en" },
+  twitter: { card: "summary_large_image" },
   manifest: "/brand/site.webmanifest",
   icons: {
     icon: [
@@ -32,7 +36,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full">
-      <body className="min-h-full antialiased">{children}</body>
+      <body className="min-h-full antialiased">
+        <script
+          type="application/ld+json"
+          // Static, build-time markup describing the organisation.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

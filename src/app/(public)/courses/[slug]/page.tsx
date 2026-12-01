@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { breadcrumbJsonLd, courseJsonLd, pageMetadata } from "@/lib/seo";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +19,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { slug } = await params;
   const course = (await getCourse(slug)).items[0];
   if (!course) return { title: "Course not found" };
-  return { title: course.title, description: course.shortDescription };
+  return pageMetadata({
+    title: course.title,
+    description: course.shortDescription,
+    path: `/courses/${slug}`,
+  });
 }
 
 export default function CoursePage({ params }: { params: Params }) {
@@ -54,6 +59,20 @@ async function CourseDetail({ params }: { params: Params }) {
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        // Course and breadcrumb markup for search results.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([
+            courseJsonLd(course),
+            breadcrumbJsonLd([
+              { name: "Home", path: "/" },
+              { name: "Courses", path: "/courses" },
+              { name: course.title, path: `/courses/${course.slug}` },
+            ]),
+          ]),
+        }}
+      />
       <CourseHeader course={course} />
       <CourseBody course={course} />
       <Suspense fallback={null}>

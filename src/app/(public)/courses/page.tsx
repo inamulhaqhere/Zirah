@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { Suspense } from "react";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
@@ -9,11 +10,12 @@ import { getCourseList, getDivisions } from "@/components/public/data";
 import { DIVISION_LABEL, oneOf } from "@/components/public/format";
 import { Container, Eyebrow } from "@/components/public/section";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Courses",
   description:
     "Programs published by Zirah Academy across its National and International divisions. Filter by division, level or keyword.",
-};
+  path: "/courses",
+});
 
 const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED", "PROFESSIONAL"] as const;
 const DIVISIONS = ["NATIONAL", "INTERNATIONAL"] as const;

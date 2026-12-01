@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Image from "next/image";
 import { ClipboardCheck, Flag, MessagesSquare, Presentation, type LucideIcon } from "lucide-react";
 import { Alert } from "@/components/ui";
 import { PHILOSOPHY } from "@/components/public/philosophy-section";
 import { Container, Eyebrow, Section } from "@/components/public/section";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Learning Approach",
   description:
     "How Zirah Academy programs run: discovery, mastery and belonging, mentor-led sessions, hands-on labs, feedback, milestones and how attendance is recorded in ZIRAH Classroom.",
-};
+  path: "/approach",
+});
 
 /** The three ideas behind every program, explained. */
 const PILLARS: { title: string; lead: string; points: string[] }[] = [

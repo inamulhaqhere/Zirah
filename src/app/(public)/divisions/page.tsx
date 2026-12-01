@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { ArrowRight, BadgeCheck, Check, FileCheck, Languages, Search, Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
 import { getDivisions, type PublicDivision } from "@/components/public/data";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Divisions",
   description:
     "Zirah Academy runs a National and an International Division under one administration, each with its own courses and language requirements. How cross-division enrollment works.",
-};
+  path: "/divisions",
+});
 
 const FALLBACK: Record<PublicDivision["code"], string> = {
   NATIONAL: "The home division for students in Pakistan.",
