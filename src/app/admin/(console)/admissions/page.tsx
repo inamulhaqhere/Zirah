@@ -1,6 +1,7 @@
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
+import { PaymentRecordForm } from "@/components/portal/payment-form";
 import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 
@@ -102,17 +103,7 @@ export default async function AdmissionsPage() {
                     <details>
                       <summary className="cursor-pointer text-xs text-muted">Record external payment</summary>
                       <div className="mt-2 min-w-72">
-                        <JsonForm
-                          path={`/api/enrollments/${e.id}/payment`}
-                          submitLabel="Save payment record"
-                          fields={[
-                            { name: "amount", label: "Amount", type: "number", required: true, step: "0.01" },
-                            { name: "currency", label: "Currency", defaultValue: "PKR", required: true },
-                            { name: "providerReference", label: "Bank / receipt reference", required: true },
-                            { name: "notes", label: "Notes", type: "textarea" },
-                            { name: "verified", label: "Payment verified against the bank/receipt (activates the enrollment)", type: "checkbox" },
-                          ]}
-                        />
+                        <PaymentRecordForm enrollmentId={e.id} />
                       </div>
                     </details>
                   )}

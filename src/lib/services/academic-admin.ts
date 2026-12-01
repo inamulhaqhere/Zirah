@@ -7,6 +7,7 @@ import { requirePermission, divisionWhere, assertDivisionAccess, type SessionUse
 import { ok, notFound, badRequest, conflict, forbidden, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
 import { courseOut, enrollmentOut } from "./student-portal";
+import { saveCourseThumbnail, deleteCourseThumbnail } from "./course-images";
 
 const id = z.string().min(1);
 const courseFields = {
@@ -75,7 +76,9 @@ const enrollCreateSchema = z.object({ studentId: id, courseId: id, batchId: id.o
 const statusSchema = z.object({ status: z.enum(["ACTIVE", "COMPLETED", "WITHDRAWN", "REJECTED", "FAILED"]), reason: z.string().max(1000).optional() });
 const paymentSchema = z.object({
   amount: z.coerce.number().positive().max(1_000_000), currency: z.string().length(3).default("PKR"),
+  provider: z.enum(["MANUAL_RECORD", "BANK_TRANSFER"]).default("MANUAL_RECORD"),
   providerReference: z.string().min(3).max(200), notes: z.string().max(2000).optional(),
+  receiptAssetId: z.string().min(1).optional().nullable(),
   verified: z.boolean().default(false),
 });
 const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]), note: z.string().max(2000).optional() });
@@ -87,7 +90,7 @@ async function scopedCourse(user: SessionUser, courseId: string) {
   return course;
 }
 
-async function activatePaidEnrollment(tx: Prisma.TransactionClient, enrollmentId: string) {
+export async function activatePaidEnrollment(tx: Prisma.TransactionClient, enrollmentId: string) {
   const enrollment = await tx.enrollment.findUnique({ where: { id: enrollmentId } });
   if (!enrollment) throw notFound("Enrollment not found.");
   return tx.enrollment.update({
@@ -182,6 +185,11 @@ export async function coursesDispatch(method: string, req: NextRequest, path: st
 
   if (!head) throw notFound("Unknown course endpoint.");
   const course = await scopedCourse((await requirePermission("courses.view")).user, head);
+
+  if (second === "thumbnail") {
+    if (method === "POST") return saveCourseThumbnail(req, course.id);
+    if (method === "DELETE") return deleteCourseThumbnail(req, course.id);
+  }
 
   if (method === "GET" && path.length === 1) {
     const detail = await prisma.course.findUnique({
@@ -507,13 +515,19 @@ export async function enrollmentsDispatch(method: string, req: NextRequest, path
     const { user } = await requirePermission("payments.record");
     assertDivisionAccess(user, enrollment.divisionId);
     const input = await parseBody(req, paymentSchema);
+    if (input.receiptAssetId) {
+      const asset = await prisma.fileAsset.findUnique({ where: { id: input.receiptAssetId }, select: { id: true } });
+      if (!asset) throw badRequest("The receipt file could not be found. Upload it again and retry.");
+    }
     const result = await prisma.$transaction(async (tx) => {
       // Manual record of an external payment only. No gateway is called and nothing is simulated.
       const payment = await tx.paymentRecord.create({
         data: {
           enrollmentId: enrollment.id, studentId: enrollment.studentId, amount: input.amount, currency: input.currency,
-          provider: "MANUAL_RECORD", providerReference: input.providerReference, notes: input.notes ?? null,
+          provider: input.provider, providerReference: input.providerReference, notes: input.notes ?? null,
+          receiptAssetId: input.receiptAssetId ?? null,
           status: input.verified ? "VERIFIED" : "RECORDED", recordedById: user.id, recordedAt: new Date(),
+          verifiedAt: input.verified ? new Date() : null,
         },
       });
       const updated = input.verified

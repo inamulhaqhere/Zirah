@@ -10,3 +10,5 @@ node_modules/
 /ZIRAH-Academy-FullSource/
 /*.zip
 *.tsbuildinfo
+.pg-init-pw.tmp
+next-env.d.ts

@@ -145,19 +145,15 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
           <Link href={PUBLIC_HEADER_LINKS.search} aria-label="Search courses" className={ICON_BUTTON}>
             <Search className="size-5" strokeWidth={1.75} aria-hidden />
           </Link>
-          <Link
-            href={PUBLIC_HEADER_LINKS.login}
-            className={cn(buttonClasses({ variant: "ghost", size: "sm" }), "hidden sm:inline-flex")}
-          >
-            Log in
-          </Link>
-          <Link
-            href={PUBLIC_HEADER_LINKS.register}
-            className={cn(buttonClasses({ variant: "primary", size: "sm" }), "hidden sm:inline-flex")}
-          >
-            Join the Academy
-            <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-          </Link>
+          <span className="hidden items-center gap-1 sm:inline-flex sm:gap-2">
+            <Link href={PUBLIC_HEADER_LINKS.login} className={buttonClasses({ variant: "ghost", size: "sm" })}>
+              Log in
+            </Link>
+            <Link href={PUBLIC_HEADER_LINKS.register} className={buttonClasses({ variant: "primary", size: "sm" })}>
+              Join the Academy
+              <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+            </Link>
+          </span>
           <button
             ref={menuButtonRef}
             type="button"

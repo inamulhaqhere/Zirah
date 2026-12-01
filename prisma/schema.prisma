@@ -6,8 +6,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // ---------- Enumerations ----------
@@ -123,6 +124,7 @@ enum PaymentStatus {
 enum PaymentProvider {
   NONE
   MANUAL_RECORD
+  BANK_TRANSFER
   EXTERNAL_GATEWAY
 }
 
@@ -541,6 +543,7 @@ model FileAsset {
   mimeType   String
   sizeBytes  Int
   sha256     String
+  bytes      Bytes?
   createdAt  DateTime @default(now())
 
   owner    User      @relation(fields: [ownerId], references: [id])
@@ -549,6 +552,7 @@ model FileAsset {
   submissions Submission[]
   labs      Lab[]
   labCompletions LabCompletion[]
+  paymentReceipts PaymentRecord[] @relation("PaymentReceipt")
 
   @@index([ownerId])
   @@index([category])
@@ -622,6 +626,7 @@ model Course {
   officeHours  OfficeHour[]
   sessions     ClassSession[]
   alerts       InterventionAlert[]
+  thumbnail    CourseThumbnail?
 
   @@index([divisionId, status])
   @@index([status])
@@ -996,15 +1001,20 @@ model PaymentRecord {
   recordedById      String?
   recordedAt        DateTime?
   notes             String?
+  /// Proof of a bank transfer (deposit slip, screenshot). Private: only staff and the student can download it.
+  receiptAssetId    String?
+  verifiedAt        DateTime?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
-  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
-  student    User       @relation("PaymentStudent", fields: [studentId], references: [id])
-  recordedBy User?      @relation("PaymentRecorder", fields: [recordedById], references: [id])
+  enrollment Enrollment  @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  student    User        @relation("PaymentStudent", fields: [studentId], references: [id])
+  recordedBy User?       @relation("PaymentRecorder", fields: [recordedById], references: [id])
+  receipt    FileAsset?  @relation("PaymentReceipt", fields: [receiptAssetId], references: [id], onDelete: SetNull)
 
   @@index([enrollmentId])
   @@index([studentId])
+  @@index([receiptAssetId])
 }
 
 model ClassSession {
@@ -1370,4 +1380,14 @@ model DoubtMessage {
 
   thread DoubtThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   author User?       @relation(fields: [authorId], references: [id], onDelete: SetNull)
+}
+
+/// Cover image of a course. The bytes live in Postgres so thumbnails survive redeploys on serverless hosting.
+model CourseThumbnail {
+  courseId  String   @id
+  mimeType  String
+  bytes     Bytes
+  updatedAt DateTime @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 }

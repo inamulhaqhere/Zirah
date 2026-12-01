@@ -113,18 +113,24 @@ export async function certificatesDispatch(method: string, req: NextRequest, pat
 }
 
 /** Public verification: confirms authenticity without exposing private academic records. */
-export async function verifyCertificate(certificateId: string) {
-  if (!/^ZA-\d{4}-[0-9A-Fa-f]{8}$/.test(certificateId)) throw notFound("Certificate not found.");
+export async function findCertificate(certificateId: string) {
+  if (!/^ZA-\d{4}-[0-9A-Fa-f]{8}$/.test(certificateId)) return null;
   const certificate = await prisma.certificate.findUnique({
     where: { certificateId },
     select: { certificateId: true, studentName: true, courseTitle: true, issueDate: true, status: true, division: { select: { name: true } } },
   });
-  if (!certificate) throw notFound("Certificate not found.");
+  if (!certificate) return null;
   return {
     certificateId: certificate.certificateId, studentName: certificate.studentName, courseTitle: certificate.courseTitle,
     issueDate: certificate.issueDate, status: certificate.status, division: certificate.division.name,
     valid: certificate.status === "ACTIVE",
   };
+}
+
+export async function verifyCertificate(certificateId: string) {
+  const certificate = await findCertificate(certificateId);
+  if (!certificate) throw notFound("Certificate not found.");
+  return certificate;
 }
 
 export async function renderCertificatePdf(input: { studentName: string; courseTitle: string; certificateId: string; issueDate: Date; issuer: string }) {

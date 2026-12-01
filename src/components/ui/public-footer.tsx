@@ -39,6 +39,7 @@ const DEFAULT_GROUPS: FooterLinkGroup[] = [
       { label: "About", href: "/about" },
       { label: "Learning Approach", href: "/approach" },
       { label: "Divisions", href: "/divisions" },
+      { label: "Verify a certificate", href: "/verify" },
       { label: "Contact", href: "/contact" },
     ],
   },

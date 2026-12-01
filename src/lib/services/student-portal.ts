@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { requireRole } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as Err } from "@/lib/api/handler";
+import { courseThumbnailUrl } from "@/lib/services/course-images";
 
 const LIVE = ["APPROVED", "ACTIVE", "COMPLETED"] as const;
 const COURSE_SELECT = {
@@ -18,7 +19,7 @@ type CourseRow = Prisma.CourseGetPayload<{ select: typeof COURSE_SELECT }>;
 export function courseOut(c: CourseRow | null | undefined) {
   if (!c) return null;
   const { thumbnailKey, division, ...rest } = c;
-  return { ...rest, divisionCode: division?.code ?? null, thumbnailUrl: thumbnailKey ? `/api/files/${thumbnailKey}` : null };
+  return { ...rest, divisionCode: division?.code ?? null, thumbnailUrl: courseThumbnailUrl(c.slug, thumbnailKey) };
 }
 
 export const userRef = { id: true, firstName: true, lastName: true } satisfies Prisma.UserSelect;

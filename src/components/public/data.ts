@@ -12,6 +12,7 @@
 import { cacheLife } from "next/cache";
 import type { CourseLevel, DivisionCode, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
+import { courseThumbnailUrl } from "@/lib/services/course-images";
 
 /* ------------------------------------------------------------------ */
 /*  Shapes                                                             */
@@ -41,6 +42,8 @@ export interface PublicCourseCard {
   durationWeeks: number | null;
   divisionCode: DivisionCode;
   divisionName: string;
+  /** Public cover image, or null while the course has none (cards fall back to the division mark). */
+  thumbnailUrl: string | null;
 }
 
 export interface PublicCourseOutlineLesson {
@@ -93,6 +96,7 @@ const cardSelect = {
   price: true,
   currency: true,
   durationWeeks: true,
+  thumbnailKey: true,
   division: { select: divisionSelect },
 } as const;
 
@@ -113,6 +117,7 @@ function toCard(c: CardRow): PublicCourseCard {
     durationWeeks: c.durationWeeks,
     divisionCode: c.division.code,
     divisionName: c.division.name,
+    thumbnailUrl: courseThumbnailUrl(c.slug, c.thumbnailKey),
   };
 }
 

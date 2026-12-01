@@ -89,11 +89,27 @@ function CourseHeader({ course }: { course: PublicCourseDetail }) {
           </ol>
         </nav>
 
-        <p className="mt-8 text-xs font-bold tracking-[0.14em] text-red-700">{course.code}</p>
-        <h1 id="course-title" className="mt-3 max-w-3xl text-balance">
-          {course.title}
-        </h1>
-        <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{course.shortDescription}</p>
+        <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div>
+            <p className="text-xs font-bold tracking-[0.14em] text-red-700">{course.code}</p>
+            <h1 id="course-title" className="mt-3 max-w-3xl text-balance">
+              {course.title}
+            </h1>
+            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{course.shortDescription}</p>
+          </div>
+          {course.thumbnailUrl && (
+            <div className="overflow-hidden rounded-card border border-line bg-white shadow-soft">
+              {/* eslint-disable-next-line @next/next/no-img-element -- served by our own image route at a fixed size */}
+              <img
+                src={course.thumbnailUrl}
+                alt={`${course.title} course cover`}
+                width={704}
+                height={440}
+                className="aspect-[16/10] w-full object-cover"
+              />
+            </div>
+          )}
+        </div>
 
         <div className="mt-6">
           <CourseFacts course={course} durationMinutes={lessonMinutes} />

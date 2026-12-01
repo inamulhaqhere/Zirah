@@ -262,6 +262,27 @@
   }
 }
 
+/* Raised paper surface for white cards that sit on a white page: one tight
+   contact shadow plus the soft token, so the card reads as a sheet instead of
+   a flat outline. Price and links inside stay flat by design. */
+@utility zirah-surface-raised {
+  box-shadow:
+    0 1px 2px rgb(23 27 41 / 0.1),
+    0 4px 10px -2px rgb(23 27 41 / 0.08),
+    var(--shadow-soft);
+  transition-property: box-shadow, border-color;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+
+  &:hover,
+  &:focus-within {
+    box-shadow:
+      0 1px 2px rgb(23 27 41 / 0.1),
+      0 4px 10px -2px rgb(23 27 41 / 0.08),
+      var(--shadow-card);
+  }
+}
+
 @utility zirah-accent {
   color: var(--color-red);
 }

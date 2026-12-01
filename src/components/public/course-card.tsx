@@ -27,7 +27,21 @@ export function CourseCard({ course }: { course: PublicCourseCard }) {
   const weeks = formatWeeks(course.durationWeeks);
 
   return (
-    <Card className="flex h-full flex-col">
+    <Card shadow="none" className="zirah-surface-raised flex h-full flex-col overflow-hidden">
+      {course.thumbnailUrl && (
+        <div className="aspect-[16/9] w-full overflow-hidden border-b border-line bg-mist">
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own image route at a fixed size */}
+          <img
+            src={course.thumbnailUrl}
+            alt=""
+            width={640}
+            height={360}
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover"
+          />
+        </div>
+      )}
       <CardBody className="flex flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold tracking-[0.14em] text-muted">{course.code}</span>
@@ -53,7 +67,7 @@ export function CourseCard({ course }: { course: PublicCourseCard }) {
         <Link
           href={href}
           aria-label={`View ${course.title}`}
-          className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-red-700 hover:text-red"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full text-sm font-semibold text-red-700 underline-offset-4 hover:text-red hover:underline focus-visible:outline-offset-4"
         >
           View course
           <ArrowRight className="size-4" strokeWidth={2} aria-hidden />

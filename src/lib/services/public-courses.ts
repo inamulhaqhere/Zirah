@@ -2,6 +2,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { notFound } from "@/lib/api/handler";
+import { courseThumbnailUrl } from "./course-images";
 import { contains, omit, paging, type ListQuery } from "@/lib/api/request";
 import type { publicCourseListShape } from "@/lib/validation/public";
 
@@ -29,8 +30,8 @@ const courseSelect = {
 const listSelect = omit(courseSelect, ["modules"]);
 type PublicListRow = Prisma.CourseGetPayload<{ select: typeof listSelect }>;
 
-/** Stored file keys are served through the protected file endpoint; null when the course has no image. */
-const thumbnailUrl = (key: string | null) => (key ? `/api/files/${encodeURIComponent(key)}` : null);
+/** Covers are served by the public image route; null when the course has no image. */
+const thumbnailUrl = (slug: string, key: string | null) => courseThumbnailUrl(slug, key);
 
 const outcomes = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 
@@ -50,7 +51,7 @@ function listFields(c: PublicListRow) {
     isPaid: Number(c.price) > 0,
     durationWeeks: c.durationWeeks,
     divisionCode: c.division.code,
-    thumbnailUrl: thumbnailUrl(c.thumbnailKey),
+    thumbnailUrl: thumbnailUrl(c.slug, c.thumbnailKey),
     learningOutcomes: outcomes(c.learningOutcomes),
   };
 }

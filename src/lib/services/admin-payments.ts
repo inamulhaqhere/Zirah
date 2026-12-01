@@ -1,10 +1,61 @@
-// Payment records (read-only list). Recording a payment lives in the enrollment/payment service.
+// Payment records: the read-only list and the staff review (verify / reject) of a recorded payment.
+import { z } from "zod";
+import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
-import { forbidden } from "@/lib/api/handler";
-import { divisionWhere, type SessionUser } from "@/lib/rbac/guard";
+import { forbidden, notFound, badRequest, conflict, parseBody } from "@/lib/api/handler";
+import { divisionWhere, assertDivisionAccess, type SessionUser } from "@/lib/rbac/guard";
 import { contains, omit, paging, type ListQuery } from "@/lib/api/request";
+import { audit } from "@/lib/audit";
 import type { paymentListShape } from "@/lib/validation/admin";
+import { activatePaidEnrollment } from "./academic-admin";
+
+export const paymentReviewSchema = z.object({
+  decision: z.enum(["VERIFY", "REJECT"]),
+  reason: z.string().trim().max(1000).optional(),
+});
+
+export async function reviewPayment(req: NextRequest, paymentId: string, actor: SessionUser) {
+  const input = await parseBody(req, paymentReviewSchema);
+  const payment = await prisma.paymentRecord.findUnique({
+    where: { id: paymentId },
+    include: { enrollment: { select: { id: true, divisionId: true, status: true } } },
+  });
+  if (!payment) throw notFound("Payment not found.");
+  assertDivisionAccess(actor, payment.enrollment.divisionId);
+  if (payment.status === "VERIFIED") throw conflict("This payment is already verified.");
+  if (payment.enrollment.status === "WITHDRAWN" || payment.enrollment.status === "REJECTED") throw conflict("This enrollment is closed; its payments cannot be reviewed.");
+  if (input.decision === "REJECT" && !input.reason) throw badRequest("A reason is required when a payment is rejected.");
+
+  const now = new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    if (input.decision === "VERIFY") {
+      const record = await tx.paymentRecord.update({
+        where: { id: payment.id },
+        data: { status: "VERIFIED", verifiedAt: now, notes: input.reason ? input.reason : payment.notes },
+      });
+      await activatePaidEnrollment(tx, payment.enrollmentId);
+      await audit(tx, {
+        actor, action: "payment.verify", entityType: "PaymentRecord", entityId: payment.id,
+        divisionId: payment.enrollment.divisionId, subjectUserId: payment.studentId,
+        before: { status: payment.status }, after: { status: "VERIFIED", amount: Number(payment.amount), provider: payment.provider }, request: req,
+      });
+      return record;
+    }
+    const record = await tx.paymentRecord.update({
+      where: { id: payment.id },
+      data: { status: "FAILED", notes: [payment.notes, `Rejected: ${input.reason}`].filter(Boolean).join("\n") },
+    });
+    await tx.enrollment.update({ where: { id: payment.enrollmentId }, data: { paymentStatus: "AWAITING_PAYMENT" } });
+    await audit(tx, {
+      actor, action: "payment.reject", entityType: "PaymentRecord", entityId: payment.id,
+      divisionId: payment.enrollment.divisionId, subjectUserId: payment.studentId,
+      before: { status: payment.status }, after: { status: "FAILED", reason: input.reason }, request: req,
+    });
+    return record;
+  });
+  return { ...omit(updated, ["studentId", "recordedById"]), amount: Number(updated.amount) };
+}
 
 export async function listPayments(actor: SessionUser, q: ListQuery<typeof paymentListShape>) {
   if (q.divisionId && actor.roleKey !== "SUPER_ADMIN" && !actor.divisionIds.includes(q.divisionId)) throw forbidden("This division is outside your scope.");
