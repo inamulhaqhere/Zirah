@@ -19,6 +19,7 @@ export const NOTIFICATION_TYPES = {
   payment: "PAYMENT",
   certificate: "CERTIFICATE",
   account: "ACCOUNT",
+  inquiry: "INQUIRY",
 } as const;
 
 /**

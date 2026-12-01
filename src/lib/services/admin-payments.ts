@@ -9,6 +9,7 @@ import { contains, omit, paging, type ListQuery } from "@/lib/api/request";
 import { audit } from "@/lib/audit";
 import type { paymentListShape } from "@/lib/validation/admin";
 import { activatePaidEnrollment } from "./academic-admin";
+import { NOTIFICATION_TYPES } from "./notifications";
 
 export const paymentReviewSchema = z.object({
   decision: z.enum(["VERIFY", "REJECT"]),
@@ -47,6 +48,15 @@ export async function reviewPayment(req: NextRequest, paymentId: string, actor: 
       data: { status: "FAILED", notes: [payment.notes, `Rejected: ${input.reason}`].filter(Boolean).join("\n") },
     });
     await tx.enrollment.update({ where: { id: payment.enrollmentId }, data: { paymentStatus: "AWAITING_PAYMENT" } });
+    await tx.notification.create({
+      data: {
+        userId: payment.studentId,
+        type: NOTIFICATION_TYPES.payment,
+        title: "Payment rejected",
+        body: `Your payment was not accepted. Reason: ${input.reason} You can submit another receipt from the payments page.`,
+        href: "/portal/student/payments",
+      },
+    });
     await audit(tx, {
       actor, action: "payment.reject", entityType: "PaymentRecord", entityId: payment.id,
       divisionId: payment.enrollment.divisionId, subjectUserId: payment.studentId,

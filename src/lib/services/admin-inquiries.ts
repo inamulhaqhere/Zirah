@@ -6,6 +6,7 @@ import type { SessionUser } from "@/lib/rbac/guard";
 import { audit } from "@/lib/audit/index";
 import { auditRequest, contains, paging, type ClientInfo, type ListQuery } from "@/lib/api/request";
 import type { inquiryListShape } from "@/lib/validation/admin";
+import { NOTIFICATION_TYPES, notifyMany } from "./notifications";
 
 export type InquiryInput = { name: string; email: string; phone?: string; subject: string; message: string; divisionInterest?: "NATIONAL" | "INTERNATIONAL" };
 
@@ -15,7 +16,50 @@ export async function createInquiry(input: InquiryInput): Promise<{ id: string }
     data: { name: input.name, email: input.email, phone: input.phone ?? null, subject: input.subject, message: input.message, divisionInterest: input.divisionInterest ?? null },
     select: { id: true },
   });
+  await notifyInquiryStaff(input);
   return { id: row.id };
+}
+
+/**
+ * Rings the bell of the staff who can act on the inquiry: SUPER_ADMIN always, plus holders of
+ * `inquiries.manage` (from their role or an explicit grant) inside the division the inquiry names.
+ * A general inquiry names no division, so only SUPER_ADMIN hears about it — the same scope the
+ * inquiry list applies.
+ */
+async function notifyInquiryStaff(input: InquiryInput): Promise<void> {
+  const division = input.divisionInterest ?? null;
+  const granted: Prisma.UserPermissionWhereInput = {
+    permission: { key: "inquiries.manage" },
+    OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+  };
+  const managers: Prisma.UserWhereInput[] = [
+    { role: { permissions: { some: { permission: { key: "inquiries.manage" } } } } },
+    { extraPermissions: { some: granted } },
+  ];
+  const where: Prisma.UserWhereInput = {
+    status: "ACTIVE",
+    OR: division
+      ? [
+          { role: { key: "SUPER_ADMIN" } },
+          ...managers.map((manager) => ({
+            AND: [
+              manager,
+              { OR: [{ division: { code: division } }, { divisionAccess: { some: { division: { code: division } } } }] },
+            ],
+          })),
+        ]
+      : [{ role: { key: "SUPER_ADMIN" } }],
+  };
+  const staff = await prisma.user.findMany({ where, select: { id: true } });
+  await notifyMany(
+    staff.map((user) => user.id),
+    {
+      type: NOTIFICATION_TYPES.inquiry,
+      title: "New inquiry",
+      body: `${input.name}: ${input.subject}`,
+      href: "/admin/inquiries",
+    },
+  );
 }
 
 /**
