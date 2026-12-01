@@ -7,7 +7,7 @@ import { requirePermission, divisionWhere, assertDivisionAccess, type SessionUse
 import { ok, notFound, badRequest, conflict, forbidden, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
 import { courseOut, enrollmentOut } from "./student-portal";
-import { saveCourseThumbnail, deleteCourseThumbnail } from "./course-images";
+import { saveCourseThumbnail, deleteCourseThumbnail, courseThumbnailUrl } from "./course-images";
 
 const id = z.string().min(1);
 const courseFields = {
@@ -203,7 +203,8 @@ export async function coursesDispatch(method: string, req: NextRequest, path: st
         resources: true,
       },
     });
-    return ok(detail);
+    if (!detail) throw notFound("Course not found.");
+    return ok({ ...detail, thumbnailUrl: courseThumbnailUrl(detail.slug, detail.thumbnailKey) });
   }
   if (method === "PATCH" && path.length === 1) {
     await requirePermission("courses.create");

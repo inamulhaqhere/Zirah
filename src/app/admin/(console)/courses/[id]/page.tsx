@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
+import { CourseCoverUploader } from "@/components/portal/course-cover";
 import { apiGet } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
 import type { Person } from "@/lib/client/admin-types";
@@ -13,6 +14,7 @@ type Lab = { id: string; title: string; deliveryType: string; order: number };
 type Milestone = { id: string; title: string; order: number };
 type Detail = {
   id: string; code: string; title: string; status: string; rejectionNote: string | null;
+  thumbnailUrl: string | null;
   division: { id: string; code: string; name: string };
   modules: Module[]; assignments: Assignment[]; quizzes: Quiz[]; labs: Lab[]; milestones: Milestone[];
   batches: { id: string; name: string; code: string; mentors: { mentor: Person }[] }[];
@@ -53,6 +55,12 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       }
     >
       {c.rejectionNote && <p className="mb-4 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Review note: {c.rejectionNote}</p>}
+      <Card className="mb-6">
+        <CardHeader as="h2" title="Cover image" description="Upload from your own files. Shown on the catalogue and the public course page." />
+        <CardBody>
+          <CourseCoverUploader courseId={c.id} title={c.title} initialUrl={c.thumbnailUrl} />
+        </CardBody>
+      </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Section
           title={`Modules & lessons (${c.modules.length})`}
