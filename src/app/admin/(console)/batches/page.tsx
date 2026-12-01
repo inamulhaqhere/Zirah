@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
@@ -14,6 +15,7 @@ type Batch = {
 };
 
 export default async function BatchesPage() {
+  await requireAdminPage("/admin/batches");
   const [batchList, courseList, mentorList] = await Promise.all([
     load<Batch[]>("/api/batches"),
     load<AdminCourse[]>("/api/courses"),

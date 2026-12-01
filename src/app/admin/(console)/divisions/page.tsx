@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { JsonForm } from "@/components/portal/actions";
 import { PageLoadError } from "@/components/portal";
@@ -9,6 +10,7 @@ type Division = {
 };
 
 export default async function DivisionsPage() {
+  await requireAdminPage("/admin/divisions");
   const loaded = await load<Division[]>("/api/admin/divisions");
   if (!loaded.ok) return <PageLoadError title="Divisions" error={loaded.error} />;
   const divisions = loaded.data;

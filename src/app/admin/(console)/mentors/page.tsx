@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { load } from "@/lib/client/server";
@@ -15,6 +16,7 @@ type MentorRow = {
 const show = (value: number | null, suffix = "") => (value === null || value === undefined ? "—" : `${value}${suffix}`);
 
 export default async function MentorsPage() {
+  await requireAdminPage("/admin/mentors");
   const loaded = await load<{ data: MentorRow[]; total: number }>("/api/admin/reports/mentors");
   if (!loaded.ok) return <PageLoadError title="Mentors" error={loaded.error} />;
   const rows = loaded.data.data;

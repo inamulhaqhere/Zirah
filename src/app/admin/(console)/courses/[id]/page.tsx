@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
 import { CourseCoverUploader } from "@/components/portal/course-cover";
@@ -36,6 +37,7 @@ function Section({ title, children, form }: { title: string; children: React.Rea
 }
 
 export default async function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage("/admin/courses");
   const { id } = await params;
   const course = await apiGet<Detail | null>(`/api/courses/${id}`).catch(() => null);
   if (!course) notFound();

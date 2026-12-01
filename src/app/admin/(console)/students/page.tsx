@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Badge, Progress } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { load } from "@/lib/client/server";
@@ -11,6 +12,7 @@ type EnrollmentRow = {
 };
 
 export default async function StudentsPage() {
+  await requireAdminPage("/admin/students");
   const loaded = await load<EnrollmentRow[]>("/api/enrollments");
   if (!loaded.ok) return <PageLoadError title="Students" error={loaded.error} />;
   const enrollments = loaded.data;

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
 import { PageLoadError } from "@/components/portal";
 import { load } from "@/lib/client/server";
@@ -18,6 +19,7 @@ function permissionKeys(value: unknown): string[] {
 }
 
 export default async function RolesPage() {
+  await requireAdminPage("/admin/roles");
   const loaded = await load<RoleRow[]>("/api/admin/roles");
   if (!loaded.ok) return <PageLoadError title="Roles & Permissions" error={loaded.error} />;
   const roles = loaded.data;

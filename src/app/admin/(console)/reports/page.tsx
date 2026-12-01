@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { BarChart3 } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader, Badge, Progress } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
@@ -31,6 +32,7 @@ type CourseRow = { id: string; code: string; title: string; status: string; enro
 type Courses = { data: CourseRow[]; summary: { enrollments: number; completed: number; revenueRecorded: number } };
 
 export default async function AdminReportsPage() {
+  await requireAdminPage("/admin/reports");
   const [overviewLoad, interventionsLoad, mentorsLoad, coursesLoad] = await Promise.all([
     load<Overview>("/api/admin/reports/overview"),
     load<Intervention>("/api/admin/reports/interventions"),

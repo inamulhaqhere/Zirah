@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Progress, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { load } from "@/lib/client/server";
@@ -11,6 +12,7 @@ type Enrollment = {
 };
 
 export default async function ProgressPage() {
+  await requireAdminPage("/admin/progress");
   const loaded = await load<Enrollment[]>("/api/mentor/students");
   if (!loaded.ok) return <PageLoadError title="Progress" error={loaded.error} />;
   const enrollments = loaded.data;

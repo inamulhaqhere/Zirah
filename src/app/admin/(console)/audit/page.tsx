@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { ScrollText } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
@@ -15,6 +16,7 @@ type Entry = {
 type Page = { data: Entry[]; total: number; page: number; pageSize: number };
 
 export default async function AdminAuditPage({ searchParams }: { searchParams: Promise<{ q?: string; action?: string; entityType?: string }> }) {
+  await requireAdminPage("/admin/audit");
   const params = await searchParams;
   const query = new URLSearchParams();
   if (params.q) query.set("q", params.q);

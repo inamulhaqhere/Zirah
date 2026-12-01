@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
@@ -11,6 +12,7 @@ type UserRow = {
 type Division = { id: string; name: string; code: string };
 
 export default async function UsersPage() {
+  await requireAdminPage("/admin/users");
   const [userList, divisionList] = await Promise.all([
     load<UserRow[]>("/api/admin/users", { pageSize: 100 }),
     load<Division[]>("/api/admin/divisions"),

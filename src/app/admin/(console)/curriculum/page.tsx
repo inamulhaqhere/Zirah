@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton } from "@/components/portal/actions";
@@ -6,6 +7,7 @@ import { load } from "@/lib/client/server";
 import type { AdminCourse } from "@/lib/client/admin-types";
 
 export default async function CurriculumPage() {
+  await requireAdminPage("/admin/curriculum");
   const loaded = await load<AdminCourse[]>("/api/courses", { status: "PENDING_APPROVAL" });
   if (!loaded.ok) return <PageLoadError title="Curriculum" error={loaded.error} />;
   const courses = loaded.data;

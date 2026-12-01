@@ -47,12 +47,13 @@ export function homeFor(role: RoleKey): string {
  * (wrong role) or /forbidden (missing permission) instead of throwing JSON errors.
  */
 export async function requirePage(
-  opts: { roles?: RoleKey[]; permission?: string; loginPath?: string } = {}
+  opts: { roles?: RoleKey[]; permission?: string; anyPermission?: readonly string[]; loginPath?: string } = {}
 ): Promise<AuthSession> {
   const s = await getCurrentSession();
   if (!s) redirect(opts.loginPath ?? "/login");
   if (opts.roles && !opts.roles.includes(s.user.roleKey)) redirect(homeFor(s.user.roleKey));
   if (opts.permission && !hasPermission(s.user, opts.permission)) redirect("/forbidden");
+  if (opts.anyPermission?.length && !opts.anyPermission.some((key) => hasPermission(s.user, key))) redirect("/forbidden");
   return s;
 }
 

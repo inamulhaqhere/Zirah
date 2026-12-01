@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Badge, Card, CardBody } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
@@ -14,6 +15,7 @@ type Attendance = {
 const statuses = ["PRESENT", "LATE", "PARTIAL", "ABSENT", "EXCUSED"].map((value) => ({ value, label: value }));
 
 export default async function AdminAttendancePage() {
+  await requireAdminPage("/admin/attendance");
   const [recordsLoad, sessionsLoad] = await Promise.all([load<Attendance[]>("/api/attendance"), load<Session[]>("/api/sessions")]);
   if (!recordsLoad.ok) return <PageLoadError title="Attendance" error={recordsLoad.error} />;
   if (!sessionsLoad.ok) return <PageLoadError title="Attendance" error={sessionsLoad.error} />;

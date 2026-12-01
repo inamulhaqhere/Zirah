@@ -1,0 +1,37 @@
+// Page-level guards for the admin console.
+// The sidebar (ADMIN_NAV in components/portal/portal-frame.tsx) only decides what a user
+// *sees*; these guards decide what a page may *render*, so a URL typed directly is refused
+// before the page body runs. Each entry lists the permissions that open the page (any of).
+import { requirePage, type AuthSession } from "./guard";
+import type { PermissionKey } from "./permissions";
+
+export const ADMIN_PAGE_GUARDS = {
+  "/admin": ["reports.view"],
+  "/admin/divisions": ["divisions.view"],
+  "/admin/users": ["users.view"],
+  "/admin/staff": ["staff.invite"],
+  "/admin/roles": ["roles.view"],
+  "/admin/mentors": ["mentors.assign"],
+  "/admin/students": ["students.view"],
+  "/admin/admissions": ["students.enroll", "crossdivision.approve"],
+  "/admin/courses": ["courses.view"],
+  "/admin/curriculum": ["curriculum.approve"],
+  "/admin/batches": ["batches.view"],
+  "/admin/attendance": ["attendance.view", "attendance.overview"],
+  "/admin/progress": ["progress.view", "progress.overview"],
+  "/admin/interventions": ["alerts.overview", "alerts.review"],
+  "/admin/certificates": ["certificates.view"],
+  "/admin/payments": ["payments.record"],
+  "/admin/inquiries": ["inquiries.manage"],
+  "/admin/audit": ["audit.view"],
+  "/admin/settings": ["settings.manage"],
+  "/admin/ai": ["ai.manage"],
+  "/admin/reports": ["reports.view"],
+} as const satisfies Record<string, readonly PermissionKey[]>;
+
+export type AdminPagePath = keyof typeof ADMIN_PAGE_GUARDS;
+
+/** Called as the first statement of every admin console page. */
+export function requireAdminPage(path: AdminPagePath): Promise<AuthSession> {
+  return requirePage({ anyPermission: ADMIN_PAGE_GUARDS[path], loginPath: "/admin/login" });
+}

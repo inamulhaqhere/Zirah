@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Badge, Card, CardBody } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
@@ -14,6 +15,7 @@ type Alert = {
 const messageOf = (details: unknown) => typeof details === "object" && details && "message" in details ? String(details.message) : "—";
 
 export default async function InterventionsPage() {
+  await requireAdminPage("/admin/interventions");
   const [alertsLoad, enrollmentsLoad] = await Promise.all([load<Alert[]>("/api/mentor/alerts"), load<Enrollment[]>("/api/mentor/students")]);
   if (!alertsLoad.ok) return <PageLoadError title="Interventions" error={alertsLoad.error} />;
   if (!enrollmentsLoad.ok) return <PageLoadError title="Interventions" error={enrollmentsLoad.error} />;

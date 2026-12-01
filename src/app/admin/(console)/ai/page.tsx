@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { Sparkles } from "lucide-react";
 import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
@@ -14,6 +15,7 @@ type AiSetting = {
 };
 
 export default async function AdminAiPage() {
+  await requireAdminPage("/admin/ai");
   const loaded = await load<AiSetting[]>("/api/admin/ai");
   if (!loaded.ok) return <PageLoadError title="AI settings" error={loaded.error} />;
   const data = loaded.data;

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Badge, Card, CardBody, ButtonLink } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
@@ -10,6 +11,7 @@ type Certificate = {
 };
 
 export default async function CertificatesPage() {
+  await requireAdminPage("/admin/certificates");
   const loaded = await load<Certificate[]>("/api/certificates");
   if (!loaded.ok) return <PageLoadError title="Certificates" error={loaded.error} />;
   const certificates = loaded.data;

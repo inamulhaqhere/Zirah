@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardBody, Badge, ButtonLink } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
@@ -6,6 +7,7 @@ import { load } from "@/lib/client/server";
 import { AdminCourse, LEVELS } from "@/lib/client/admin-types";
 
 export default async function CoursesPage() {
+  await requireAdminPage("/admin/courses");
   const [courseList, divisionList] = await Promise.all([
     load<AdminCourse[]>("/api/courses"),
     load<{ id: string; name: string }[]>("/api/admin/divisions"),

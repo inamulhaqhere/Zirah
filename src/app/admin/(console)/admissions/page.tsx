@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
@@ -21,6 +22,7 @@ type CrossRequest = {
 type Course = { id: string; title: string; code: string; price: string; currency: string; status: string };
 
 export default async function AdmissionsPage() {
+  await requireAdminPage("/admin/admissions");
   const [enrollmentsLoad, requestsLoad, coursesLoad] = await Promise.all([
     load<EnrollmentRow[]>("/api/enrollments"),
     load<CrossRequest[]>("/api/enrollments/cross-division"),

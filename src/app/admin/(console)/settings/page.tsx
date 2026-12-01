@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { Settings } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
 import { JsonForm } from "@/components/portal/actions";
@@ -14,6 +15,7 @@ type Setting = {
 };
 
 export default async function AdminSettingsPage() {
+  await requireAdminPage("/admin/settings");
   const loaded = await load<Setting[]>("/api/admin/settings");
   if (!loaded.ok) return <PageLoadError title="Settings" error={loaded.error} />;
   const data = loaded.data;

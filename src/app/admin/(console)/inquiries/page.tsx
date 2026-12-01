@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { Inbox } from "lucide-react";
 import { PortalPage, Badge } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
@@ -16,6 +17,7 @@ type Inquiry = {
 type Page = { data: Inquiry[]; total: number; page: number; pageSize: number };
 
 export default async function AdminInquiriesPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+  await requireAdminPage("/admin/inquiries");
   const params = await searchParams;
   const query = new URLSearchParams({ pageSize: "50" });
   if (params.status) query.set("status", params.status);

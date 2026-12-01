@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, StatCard, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { load } from "@/lib/client/server";
@@ -14,6 +15,7 @@ type Overview = {
 };
 
 export default async function AdminOverviewPage() {
+  await requireAdminPage("/admin");
   const result = await load<Overview>("/api/admin/reports/overview");
   if (!result.ok) return <PageLoadError title="Overview" error={result.error} />;
   const report = result.data;
