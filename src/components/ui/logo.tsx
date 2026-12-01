@@ -17,13 +17,8 @@ export type LogoTone = "dark" | "light";
  */
 const MARK_FONT = '"Inter Variable", "Helvetica Neue", Arial, sans-serif';
 
-/** Red of the Z and the stacked rule, for light surfaces. */
+/** Red of the Z and the stacked rule, in every tone. */
 const RED = "#D80018";
-/**
- * The same red, lifted for charcoal surfaces: #D80018 is 2.7:1 on `bg-ink`
- * (#262A31) and reads as a muddy smudge there; this one is 4.6:1.
- */
-const RED_ON_DARK = "#FF5566";
 /** Ink of the lettering in the dark artwork. */
 const INK = "#171B29";
 /** Lettering of the light artwork. */
@@ -65,7 +60,7 @@ const LOCKUP_DARK: Mark = {
 /* ── public/brand/zirah-academy-logo-white.svg ── */
 const LOCKUP_LIGHT: Mark = {
   ...LOCKUP_DARK,
-  z: RED_ON_DARK,
+  z: RED,
   art: (z) => (
     <>
       <text x={6} y={98} fontFamily={MARK_FONT} fontSize={100} fontWeight={750} letterSpacing={-3}>
@@ -98,7 +93,7 @@ const WORDMARK_DARK: Mark = {
 /* ── public/brand/zirah-logo-white.svg ── */
 const WORDMARK_LIGHT: Mark = {
   ...WORDMARK_DARK,
-  z: RED_ON_DARK,
+  z: RED,
   art: (z) => (
     <text x={8} y={112} fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={3}>
       <tspan fill={z}>Z</tspan>
@@ -132,7 +127,7 @@ const STACKED_DARK: Mark = {
    stacked mark, with only the ink fills switched to white. */
 const STACKED_LIGHT: Mark = {
   ...STACKED_DARK,
-  z: RED_ON_DARK,
+  z: RED,
   art: (z) => (
     <>
       <text x={240} y={126} textAnchor="middle" fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={-4}>
@@ -180,12 +175,6 @@ export interface LogoProps {
   /** `lockup` = Zirah | ACADEMY (the only mark allowed in headers); `symbol` = the red Z. */
   variant?: LogoVariant;
   tone?: LogoTone;
-  /**
-   * Draw the Z in the lettering colour instead of red. For app chrome (the
-   * portal rails), where the red Z reads as a stray letter; the public site
-   * keeps the red Z.
-   */
-  mono?: boolean;
   /** Height in px; width follows the official aspect ratio. */
   height?: number;
   /** Link target; pass `null` to render the mark without a link. Defaults to `/`. */
@@ -199,11 +188,11 @@ export interface LogoProps {
  * and sizes are unchanged; only the font-family name follows the page stack.
  * Never redraw or reshape it.
  */
-export function Logo({ variant = "lockup", tone = "dark", mono = false, height, href = "/", className }: LogoProps) {
+export function Logo({ variant = "lockup", tone = "dark", height, href = "/", className }: LogoProps) {
   const h = height ?? DEFAULT_HEIGHT[variant];
   const mark = MARKS[variant][tone];
   const w = Math.round((mark.width / mark.height) * h);
-  const z = mono ? (tone === "dark" ? INK : WHITE) : mark.z;
+  const z = mark.z;
   // Inside its link the mark is decorative (the link carries the name);
   // standalone it is an image with its own name.
   const standalone = href === null;

@@ -152,12 +152,10 @@ function ActiveSidebarNav(props: Omit<NavProps, "pathname">) {
 function BrandBlock({ homeHref, tone, collapsed }: { homeHref: string; tone: LogoTone; collapsed: boolean }) {
   return (
     <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
-      {/* Collapsed: the Z mark. Expanded: the Zirah | ACADEMY lockup. Both are
-          drawn single-colour here, so no letter stands out as a stray accent. */}
+      {/* Collapsed: the official red Z mark. Expanded: the Zirah | ACADEMY lockup. */}
       <Logo
         variant={collapsed ? "symbol" : "lockup"}
         tone={tone}
-        mono
         height={30}
         href={homeHref}
       />
@@ -426,7 +424,7 @@ export function PortalShell({
             className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-drawer flex-col border-r border-line bg-white shadow-lift outline-none"
           >
             <div className="flex h-16 items-center justify-between pl-4 pr-2">
-              <Logo variant="lockup" tone="dark" mono height={28} href={homeHref} />
+              <Logo variant="lockup" tone="dark" height={28} href={homeHref} />
               <button
                 type="button"
                 onClick={closeDrawer}
