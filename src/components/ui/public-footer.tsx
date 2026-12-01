@@ -3,7 +3,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
-import { useLocale } from "@/components/i18n/locale-provider";
 
 export interface FooterLink {
   label: string;
@@ -69,27 +68,26 @@ export function PublicFooter({
   year,
   className,
 }: PublicFooterProps) {
-  const { t } = useLocale();
   return (
     <footer className={className}>
       <div className="border-t-4 border-red bg-ink text-white">
         <div className="mx-auto grid max-w-7xl gap-x-8 gap-y-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:px-8 lg:py-16">
           <div className="max-w-sm">
             <Logo variant="stacked" tone="light" height={84} />
-            <p className="mt-5 font-sans text-sm font-bold tracking-[0.14em] text-white">{t("MASTERY. ORIGINALITY. BELONGING.")}</p>
+            <p className="mt-5 font-sans text-sm font-bold tracking-[0.14em] text-white">MASTERY. ORIGINALITY. BELONGING.</p>
             <p className="mt-3 text-sm leading-relaxed text-white/70">
-              {t("Your starting point does not determine how far you can go.")}
+              Your starting point does not determine how far you can go.
             </p>
           </div>
 
           {groups.map((group) => (
-            <nav key={group.title} aria-label={t(group.title)}>
-              <h3 className="font-sans text-xs font-semibold tracking-[0.18em] text-white/60 uppercase">{t(group.title)}</h3>
+            <nav key={group.title} aria-label={group.title}>
+              <h3 className="font-sans text-xs font-semibold tracking-[0.18em] text-white/60 uppercase">{group.title}</h3>
               <ul className="mt-4 flex flex-col items-start gap-2.5">
                 {group.links.map((link) => (
                   <li key={link.href}>
                     <Link href={link.href} className={`${FOOTER_LINK} focus-visible:outline-white`}>
-                      {t(link.label)}
+                      {link.label}
                     </Link>
                   </li>
                 ))}
@@ -119,7 +117,7 @@ export function PublicFooter({
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <p className="text-sm text-white/60">
               © {year ? `${year} ` : ""}
-              Zirah Academy. {t("All rights reserved.")}
+              Zirah Academy. All rights reserved.
             </p>
             {legalLinks.length > 0 && (
               <ul className="flex items-center gap-5">

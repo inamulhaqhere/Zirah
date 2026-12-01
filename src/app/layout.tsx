@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
 import "./globals.css";
 import { SITE_NAME, organizationJsonLd, siteUrl } from "@/lib/seo";
-import { LocaleProvider } from "@/components/i18n/locale-provider";
 
 const MISSION =
   "To make cybersecurity education an experience of discovery, mastery and innovation, while building a community where people uplift one another.";
@@ -43,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           // Static, build-time markup describing the organisation.
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }}
         />
-        <LocaleProvider>{children}</LocaleProvider>
+        {children}
       </body>
     </html>
   );
