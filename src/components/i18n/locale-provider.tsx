@@ -37,24 +37,45 @@ function writeCookie(name: string, value: string): void {
  * and exposes the dictionary. The server always renders English, so the switch happens in
  * an effect after mount: no hydration mismatch, and a `dir="rtl"` page for Urdu.
  */
+/**
+ * Only the public website is translated. The admin console and the student portal are
+ * staff/student tools written in English, so a region cookie must never flip them to
+ * right-to-left — that alone would mirror every form and misplace punctuation.
+ */
+const NON_LOCALISED_PREFIXES = ["/admin", "/portal", "/login", "/register", "/forgot-password", "/reset-password", "/setup", "/verify", "/forbidden"];
+
+export function isLocalisedPath(pathname: string | null): boolean {
+  if (!pathname) return true;
+  return !NON_LOCALISED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
+  const [stored, setStored] = useState<Locale>(DEFAULT_LOCALE);
 
   useEffect(() => {
-    const stored = readCookie(LOCALE_COOKIE);
-    if (isLocale(stored)) setLocaleState(stored);
+    const cookie = readCookie(LOCALE_COOKIE);
+    if (isLocale(cookie)) setStored(cookie);
   }, []);
 
+  // The document language is set here rather than from a hook: this provider wraps every
+  // route, and `usePathname()` would force each cached page to stream behind a Suspense
+  // boundary. Effect-time `window.location` answers the same question without that cost.
   useEffect(() => {
+    const localised = isLocalisedPath(window.location.pathname);
     const root = document.documentElement;
-    root.lang = locale;
-    root.dir = dirFor(locale);
-  }, [locale]);
+    root.lang = localised ? stored : "en";
+    root.dir = localised ? dirFor(stored) : "ltr";
+  }, [stored]);
 
   const setLocale = useCallback((next: Locale) => {
     writeCookie(LOCALE_COOKIE, next);
-    setLocaleState(next);
+    setStored(next);
   }, []);
+
+  // The document language is set here rather than from the path hook: the hook would force
+  // every cached page to stream behind a Suspense boundary.
+  const localised = useState(() => (typeof window === "undefined" ? true : isLocalisedPath(window.location.pathname)))[0];
+  const locale: Locale = localised ? stored : DEFAULT_LOCALE;
 
   const value = useMemo<LocaleContextValue>(
     () => ({ locale, dir: dirFor(locale), t: (text: string) => translate(locale, text), setLocale }),
