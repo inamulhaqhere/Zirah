@@ -7,6 +7,8 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { buttonClasses } from "./button";
 import { cn } from "./cn";
 import { Logo } from "./logo";
+import { useLocale } from "@/components/i18n/locale-provider";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
 export interface PublicNavLink {
   href: string;
@@ -60,6 +62,7 @@ function NavList({
   onNavigate?: () => void;
   vertical?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <ul className={cn("flex items-center", vertical ? "flex-col items-stretch gap-1" : "gap-1")}>
       {links.map((link) => {
@@ -80,7 +83,7 @@ function NavList({
                     : "text-ink-700 hover:bg-white/70 hover:text-red"
               )}
             >
-              {link.label}
+              {t(link.label)}
               {vertical && active && <span className="size-1.5 rounded-full bg-red" aria-hidden />}
             </Link>
           </li>
@@ -104,6 +107,7 @@ const ICON_BUTTON =
  * and nothing else as a brand mark.
  */
 export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProps) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -133,7 +137,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-18 lg:gap-6 lg:px-8">
         <Logo variant="lockup" tone="dark" height={32} />
 
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label={t("Main")} className="hidden lg:block">
           <div className="rounded-full border border-line/70 bg-white/70 p-1">
             <Suspense fallback={<NavList links={links} pathname={null} />}>
               <ActiveNav links={links} />
@@ -142,15 +146,16 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Link href={PUBLIC_HEADER_LINKS.search} aria-label="Search courses" className={ICON_BUTTON}>
+          <LanguageSwitcher />
+          <Link href={PUBLIC_HEADER_LINKS.search} aria-label={t("Search courses")} className={ICON_BUTTON}>
             <Search className="size-5" strokeWidth={1.75} aria-hidden />
           </Link>
           <span className="hidden items-center gap-1 sm:inline-flex sm:gap-2">
             <Link href={PUBLIC_HEADER_LINKS.login} className={buttonClasses({ variant: "ghost", size: "sm" })}>
-              Log in
+              {t("Log in")}
             </Link>
             <Link href={PUBLIC_HEADER_LINKS.register} className={buttonClasses({ variant: "primary", size: "sm" })}>
-              Join the Academy
+              {t("Join the Academy")}
               <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
             </Link>
           </span>
@@ -163,7 +168,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
             onClick={() => setOpen((value) => !value)}
           >
             {open ? <X className="size-5" strokeWidth={1.75} aria-hidden /> : <Menu className="size-5" strokeWidth={1.75} aria-hidden />}
-            <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
+            <span className="sr-only">{open ? t("Close menu") : t("Open menu")}</span>
           </button>
         </div>
       </div>
@@ -173,7 +178,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
         hidden={!open}
         className="border-t border-line/70 bg-white/95 backdrop-blur-lg lg:hidden"
       >
-        <nav aria-label="Main" className="px-3 py-3">
+        <nav aria-label={t("Main")} className="px-3 py-3">
           <Suspense fallback={<NavList links={links} pathname={null} vertical />}>
             <ActiveNav links={links} vertical onNavigate={() => setOpen(false)} />
           </Suspense>
@@ -184,14 +189,14 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
             className={cn(buttonClasses({ variant: "secondary", size: "md" }), "flex-1")}
             onClick={() => setOpen(false)}
           >
-            Log in
+            {t("Log in")}
           </Link>
           <Link
             href={PUBLIC_HEADER_LINKS.register}
             className={cn(buttonClasses({ variant: "primary", size: "md" }), "flex-1")}
             onClick={() => setOpen(false)}
           >
-            Join the Academy
+            {t("Join the Academy")}
             <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
           </Link>
         </div>

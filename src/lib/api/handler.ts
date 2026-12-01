@@ -3,6 +3,7 @@ import { NextResponse, connection, type NextRequest } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import { Prisma } from "@prisma/client";
 import { rateLimit, type RateLimitPolicy } from "@/lib/security/rate-limit";
+import { reportError } from "@/lib/observability/logger";
 
 export class ApiError extends Error {
   status: number;
@@ -64,7 +65,7 @@ export function withApi<Ctx>(handler: Handler<Ctx>, opts: Options = {}): Handler
     try {
       if (opts.rateLimit) {
         const key = opts.rateLimit.key(req);
-        const r = rateLimit(`${key}:${clientIp(req)}`, opts.rateLimit);
+        const r = await rateLimit(`${key}:${clientIp(req)}`, opts.rateLimit);
         if (!r.allowed) {
           return NextResponse.json(
             { error: { code: "rate_limited", message: "Too many requests. Try again later." } },
@@ -74,12 +75,12 @@ export function withApi<Ctx>(handler: Handler<Ctx>, opts: Options = {}): Handler
       }
       return await handler(req, ctx);
     } catch (err) {
-      return toErrorResponse(err);
+      return toErrorResponse(err, req);
     }
   };
 }
 
-export function toErrorResponse(err: unknown): NextResponse {
+export function toErrorResponse(err: unknown, req?: NextRequest): NextResponse {
   if (err instanceof ApiError) {
     return NextResponse.json({ error: { code: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) } }, { status: err.status });
   }
@@ -90,8 +91,14 @@ export function toErrorResponse(err: unknown): NextResponse {
     if (err.code === "P2002") return NextResponse.json({ error: { code: "conflict", message: "A record with these unique values already exists." } }, { status: 409 });
     if (err.code === "P2025") return NextResponse.json({ error: { code: "not_found", message: "Not found." } }, { status: 404 });
   }
-  console.error("[api] unhandled error:", err instanceof Error ? err.stack : err);
-  return NextResponse.json({ error: { code: "internal_error", message: "Something went wrong. Please try again." } }, { status: 500 });
+  const requestId = reportError("api.unhandled", err, {
+    method: req?.method,
+    path: req?.nextUrl?.pathname,
+  });
+  return NextResponse.json(
+    { error: { code: "internal_error", message: "Something went wrong. Please try again.", details: { requestId } } },
+    { status: 500 },
+  );
 }
 
 /** Parses a JSON body; throws ApiError(400) for invalid JSON and ApiError(422) for schema failures. */

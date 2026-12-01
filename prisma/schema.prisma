@@ -1409,3 +1409,12 @@ model Notification {
   @@index([userId, readAt])
   @@index([userId, createdAt])
 }
+
+/// Fixed-window rate-limit counter, shared by every instance so a limit holds across serverless invocations.
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+}

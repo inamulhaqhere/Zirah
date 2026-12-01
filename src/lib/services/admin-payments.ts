@@ -10,6 +10,7 @@ import { audit } from "@/lib/audit";
 import type { paymentListShape } from "@/lib/validation/admin";
 import { activatePaidEnrollment } from "./academic-admin";
 import { NOTIFICATION_TYPES } from "./notifications";
+import { sendPaymentReceivedEmail } from "@/lib/email/messages";
 
 export const paymentReviewSchema = z.object({
   decision: z.enum(["VERIFY", "REJECT"]),
@@ -20,7 +21,15 @@ export async function reviewPayment(req: NextRequest, paymentId: string, actor: 
   const input = await parseBody(req, paymentReviewSchema);
   const payment = await prisma.paymentRecord.findUnique({
     where: { id: paymentId },
-    include: { enrollment: { select: { id: true, divisionId: true, status: true } } },
+    include: {
+      enrollment: {
+        select: {
+          id: true, divisionId: true, status: true,
+          course: { select: { title: true } },
+        },
+      },
+      student: { select: { email: true, firstName: true } },
+    },
   });
   if (!payment) throw notFound("Payment not found.");
   assertDivisionAccess(actor, payment.enrollment.divisionId);
@@ -64,6 +73,14 @@ export async function reviewPayment(req: NextRequest, paymentId: string, actor: 
     });
     return record;
   });
+  if (input.decision === "VERIFY") {
+    await sendPaymentReceivedEmail({
+      to: payment.student.email,
+      firstName: payment.student.firstName,
+      courseTitle: payment.enrollment.course.title,
+      amount: `${payment.currency} ${Number(payment.amount).toFixed(2)}`,
+    });
+  }
   return { ...omit(updated, ["studentId", "recordedById"]), amount: Number(updated.amount) };
 }
 

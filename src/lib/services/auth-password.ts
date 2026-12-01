@@ -79,7 +79,7 @@ export async function changePassword(
   input: { currentPassword: string; newPassword: string },
   info: ClientInfo,
 ): Promise<{ token: string; expiresAt: Date }> {
-  const limit = authRateLimit(`pw:${user.id}`, info.ip ?? "unknown");
+  const limit = await authRateLimit(`pw:${user.id}`, info.ip ?? "unknown");
   if (!limit.allowed) throw new ApiError(429, "rate_limited", "Too many attempts. Try again later.", { retryAfterSeconds: Math.ceil((limit.resetAt - Date.now()) / 1000) });
   const request = auditRequest(info);
   const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });

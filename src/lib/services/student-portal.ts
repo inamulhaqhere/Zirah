@@ -7,6 +7,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import { requireRole } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as Err } from "@/lib/api/handler";
 import { courseThumbnailUrl } from "@/lib/services/course-images";
+import { sendEnrollmentEmail } from "@/lib/email/messages";
 import { NOTIFICATION_TYPES } from "./notifications";
 
 const LIVE = ["APPROVED", "ACTIVE", "COMPLETED"] as const;
@@ -628,6 +629,13 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
         },
       });
       return created;
+    });
+    await sendEnrollmentEmail({
+      to: user.email,
+      firstName: user.firstName,
+      courseTitle: course.title,
+      paid,
+      amount: paid ? `${course.currency} ${Number(course.price).toFixed(2)}` : undefined,
     });
     return ok(enrollmentOut(enrollment), 201);
   }

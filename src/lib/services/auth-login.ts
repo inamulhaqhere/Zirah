@@ -15,7 +15,7 @@ const DUMMY_HASH = hashPassword("timing-equaliser-not-a-real-password");
 export async function login(input: { email: string; password: string }, info: ClientInfo): Promise<{ user: PublicUser; token: string; expiresAt: Date }> {
   await ensureBaseData();
   const email = input.email.trim().toLowerCase();
-  const limit = authRateLimit(email, info.ip ?? "unknown");
+  const limit = await authRateLimit(email, info.ip ?? "unknown");
   if (!limit.allowed) {
     throw new ApiError(429, "rate_limited", "Too many sign-in attempts. Try again later.", { retryAfterSeconds: Math.ceil((limit.resetAt - Date.now()) / 1000) });
   }

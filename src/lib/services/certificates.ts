@@ -8,6 +8,7 @@ import { requirePermission, requireSession, divisionWhere, assertDivisionAccess 
 import { ok, notFound, conflict, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
 import { NOTIFICATION_TYPES } from "./notifications";
+import { sendCertificateEmail } from "@/lib/email/messages";
 
 const INCLUDE = {
   course: { select: { id: true, title: true, code: true } },
@@ -62,6 +63,12 @@ export async function certificatesDispatch(method: string, req: NextRequest, pat
       });
       await audit(tx, { actor: user, action: "certificate.issue", entityType: "Certificate", entityId: created.id, divisionId: enrollment.divisionId, subjectUserId: enrollment.studentId, after: { certificateId }, request: req });
       return created;
+    });
+    await sendCertificateEmail({
+      to: enrollment.student.email,
+      firstName: enrollment.student.firstName,
+      courseTitle: enrollment.course.title,
+      certificateId,
     });
     return ok(certificate, 201);
   }
