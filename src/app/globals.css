@@ -475,6 +475,9 @@
     background-color: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-sans);
+    /* Decorative art and full-bleed bands never create a sideways scroll on
+       phones; `clip` (unlike `hidden`) keeps position: sticky working. */
+    overflow-x: clip;
   }
 
   /* ---- Focus ring: 2px red, 2px offset. Dark surfaces set
