@@ -21,7 +21,7 @@ export async function getCourseThumbnail(slug: string) {
 }
 
 export async function saveCourseThumbnail(req: NextRequest, courseId: string) {
-  const { user } = await requirePermission("courses.update");
+  const { user } = await requirePermission("courses.create");
   const course = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true, slug: true, divisionId: true } });
   if (!course) throw notFound("Course not found.");
   assertDivisionAccess(user, course.divisionId);
@@ -47,7 +47,7 @@ export async function saveCourseThumbnail(req: NextRequest, courseId: string) {
 }
 
 export async function deleteCourseThumbnail(req: NextRequest, courseId: string) {
-  const { user } = await requirePermission("courses.update");
+  const { user } = await requirePermission("courses.create");
   const course = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true, divisionId: true } });
   if (!course) throw notFound("Course not found.");
   assertDivisionAccess(user, course.divisionId);

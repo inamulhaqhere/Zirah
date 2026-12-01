@@ -7,12 +7,20 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/lib/rbac/guard";
 import { errorOf } from "@/test/fixtures";
 
-const auth = vi.hoisted(() => ({ user: null as unknown as SessionUser }));
+const auth = vi.hoisted(() => ({ user: null as unknown as SessionUser, requestedKeys: [] as string[] }));
 
 vi.mock("@/lib/rbac/guard", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/rbac/guard")>();
-  return { ...actual, requirePermission: async () => ({ token: "cover-test-session", user: auth.user }) };
+  return {
+    ...actual,
+    requirePermission: async (key: string) => {
+      auth.requestedKeys.push(key);
+      return { token: "cover-test-session", user: auth.user };
+    },
+  };
 });
+
+const { ALL_PERMISSION_KEYS, roleHasPermission } = await import("@/lib/rbac/permissions");
 
 const { saveCourseThumbnail, deleteCourseThumbnail, courseThumbnailUrl } = await import("@/lib/services/course-images");
 const { coursesDispatch } = await import("@/lib/services/academic-admin");
@@ -73,6 +81,8 @@ describe("course cover images", () => {
     const body = (await created.json()) as { data: { thumbnailUrl: string; thumbnailKey: string } };
 
     expect(created.status).toBe(200);
+    expect(ALL_PERMISSION_KEYS).toContain(auth.requestedKeys[0]);
+    expect(roleHasPermission("ACADEMIC_MANAGER", auth.requestedKeys[0] as never)).toBe(true);
     expect(body.data.thumbnailUrl).toBe(courseThumbnailUrl(slug, body.data.thumbnailKey));
 
     const row = await prisma.courseThumbnail.findUniqueOrThrow({ where: { courseId } });

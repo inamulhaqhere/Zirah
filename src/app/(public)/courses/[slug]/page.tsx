@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { Alert, Badge, ButtonLink, Skeleton } from "@/components/ui";
 import { CourseFacts } from "@/components/public/course-meta";
 import { EnrollCta } from "@/components/public/enroll-cta";
+import { CourseEnrollBar } from "@/components/public/course-enroll-bar";
 import { getCourse, type PublicCourseDetail } from "@/components/public/data";
 import { LESSON_TYPE_LABEL, LEVEL_LABEL, formatMinutes, formatPrice, formatWeeks, paragraphs, totalMinutes } from "@/components/public/format";
 import { Container } from "@/components/public/section";
@@ -55,6 +56,9 @@ async function CourseDetail({ params }: { params: Params }) {
     <>
       <CourseHeader course={course} />
       <CourseBody course={course} />
+      <Suspense fallback={null}>
+        <CourseEnrollBar course={course} />
+      </Suspense>
     </>
   );
 }

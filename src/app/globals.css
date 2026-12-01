@@ -302,3 +302,13 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/*  Phone-only course enroll bar                                       */
+/* ------------------------------------------------------------------ */
+/* The bar is fixed to the viewport, so the footer needs room to stay readable. */
+@media (width < 64rem) {
+  body:has([data-course-enroll-bar]) footer {
+    padding-bottom: 5.5rem;
+  }
+}

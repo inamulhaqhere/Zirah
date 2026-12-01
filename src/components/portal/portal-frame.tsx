@@ -85,8 +85,12 @@ const keysOf = (keys: string | string[] | undefined): string[] => (keys === unde
 /** Every permission that opens at least one admin navigation entry. */
 const ADMIN_KEYS = ADMIN_NAV.flatMap((item) => keysOf(item.permission));
 
-const canSee = (keys: string | string[] | undefined, user: Parameters<typeof hasPermission>[0]) =>
-  keysOf(keys).some((key) => hasPermission(user, key));
+// An entry without a permission key (every STUDENT_NAV and MENTOR_NAV item) is open to
+// anyone the role check already let in; only entries that name permissions are filtered.
+const canSee = (keys: string | string[] | undefined, user: Parameters<typeof hasPermission>[0]) => {
+  const required = keysOf(keys);
+  return required.length === 0 || required.some((key) => hasPermission(user, key));
+};
 
 /**
  * Session-checked dashboard shell: the page shows a skeleton while the session

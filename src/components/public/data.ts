@@ -42,8 +42,14 @@ export interface PublicCourseCard {
   durationWeeks: number | null;
   divisionCode: DivisionCode;
   divisionName: string;
-  /** Public cover image, or null while the course has none (cards fall back to the division mark). */
+  /** Public cover image, or null while the course has none (cards render a designed division cover). */
   thumbnailUrl: string | null;
+  /** Learning outcomes stored on the course; the card shows the first few. */
+  learningOutcomes: string[];
+  /** Modules that have at least one published lesson. */
+  moduleCount: number;
+  /** Published lessons across all modules. */
+  lessonCount: number;
 }
 
 export interface PublicCourseOutlineLesson {
@@ -97,12 +103,15 @@ const cardSelect = {
   currency: true,
   durationWeeks: true,
   thumbnailKey: true,
+  learningOutcomes: true,
   division: { select: divisionSelect },
+  modules: { select: { id: true, lessons: { where: { isPublished: true }, select: { id: true } } } },
 } as const;
 
 type CardRow = Prisma.CourseGetPayload<{ select: typeof cardSelect }>;
 
 function toCard(c: CardRow): PublicCourseCard {
+  const lessonCount = c.modules.reduce((sum, m) => sum + m.lessons.length, 0);
   return {
     id: c.id,
     slug: c.slug,
@@ -118,6 +127,9 @@ function toCard(c: CardRow): PublicCourseCard {
     divisionCode: c.division.code,
     divisionName: c.division.name,
     thumbnailUrl: courseThumbnailUrl(c.slug, c.thumbnailKey),
+    learningOutcomes: stringList(c.learningOutcomes),
+    moduleCount: c.modules.filter((m) => m.lessons.length > 0).length,
+    lessonCount,
   };
 }
 
