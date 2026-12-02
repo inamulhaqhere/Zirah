@@ -6,7 +6,7 @@ import path from "node:path";
 import type { NextRequest } from "next/server";
 import type { EnrollmentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
-import { requireSession, assertDivisionAccess } from "@/lib/rbac/guard";
+import { requireSession, assertDivisionAccess, hasPermission } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, forbidden } from "@/lib/api/handler";
 import type { SessionUser } from "@/lib/auth/session";
 
@@ -25,7 +25,12 @@ export type UploadInput = { name: string; type: string; size: number; arrayBuffe
 const ACTIVE_ENROLLMENT_STATUSES: EnrollmentStatus[] = ["ACTIVE", "APPROVED", "COMPLETED"];
 
 /** Validates and stores one upload. The bytes go into the FileAsset row, never onto the local disk. */
-export async function storeUpload(owner: { id: string; divisionId?: string | null }, category: string, file: UploadInput) {
+export async function storeUpload(
+  owner: { id: string; divisionId?: string | null },
+  category: string,
+  file: UploadInput,
+  options: { isPublic?: boolean } = {},
+) {
   if (file.size > MAX_UPLOAD_BYTES) throw badRequest("Files are limited to 10 MB.");
   if (!ALLOWED.has(file.type)) throw badRequest("This file type is not allowed.");
   const cleanCategory = category.replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "general";
@@ -37,8 +42,16 @@ export async function storeUpload(owner: { id: string; divisionId?: string | nul
       ownerId: owner.id, divisionId: owner.divisionId ?? null, category: cleanCategory, fileKey,
       fileName: file.name.slice(0, 255), mimeType: file.type, sizeBytes: buffer.length,
       sha256: createHash("sha256").update(buffer).digest("hex"), bytes: buffer,
+      isPublic: options.isPublic === true,
     },
   });
+}
+
+/** One openly readable asset (tutorial covers and inline images). */
+export async function publicAsset(id: string) {
+  const asset = await prisma.fileAsset.findFirst({ where: { id, isPublic: true } });
+  if (!asset) throw notFound("File not found.");
+  return asset;
 }
 
 /** The stored bytes for one asset, with a disk fallback for rows uploaded before the move to Postgres. */
@@ -60,7 +73,9 @@ export async function filesDispatch(method: string, req: NextRequest, pathParts:
     const file = form.get("file");
     if (!(file instanceof File)) throw badRequest("Attach a file.");
     if (file.size > MAX_UPLOAD_BYTES) throw badRequest("Files are limited to 10 MB.");
-    const asset = await storeUpload(user, String(form.get("category") ?? "general"), file);
+    const asset = await storeUpload(user, String(form.get("category") ?? "general"), file, {
+      isPublic: form.get("public") === "true" && hasPermission(user, "settings.manage"),
+    });
     return ok({ id: asset.id, fileName: asset.fileName, sizeBytes: asset.sizeBytes, mimeType: asset.mimeType, category: asset.category }, 201);
   }
 

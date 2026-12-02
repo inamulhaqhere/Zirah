@@ -78,6 +78,52 @@ export const testimonialCreateSchema = z
 
 export const testimonialUpdateSchema = testimonialCreateSchema.partial();
 
+// ---------- Tutorials ----------
+
+export const tutorialSlugField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Slug must be at least 3 characters.")
+  .max(80, "Slug must be 80 characters or fewer.")
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens.");
+
+const tutorialText = (max: number, message: string) => z.string().trim().min(1, message).max(max);
+
+export const tutorialBlockSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("heading"), text: tutorialText(200, "A heading needs text.") }).strict(),
+  z.object({ type: z.literal("paragraph"), text: tutorialText(4000, "A paragraph needs text.") }).strict(),
+  z.object({
+    type: z.literal("code"),
+    language: z.string().trim().max(40).default("text"),
+    code: z.string().min(1, "A code block needs code.").max(20000),
+    caption: z.string().trim().max(200).optional(),
+  }).strict(),
+  z.object({
+    type: z.literal("image"),
+    assetId: z.string().trim().min(1, "Choose an image."),
+    alt: z.string().trim().min(3, "Describe the image for screen readers.").max(300),
+    caption: z.string().trim().max(200).optional(),
+  }).strict(),
+  z.object({ type: z.literal("callout"), text: tutorialText(1000, "A callout needs text.") }).strict(),
+  z.object({ type: z.literal("list"), items: z.array(tutorialText(500, "Every list item needs text.")).min(1, "Add at least one item.").max(30) }).strict(),
+]);
+
+export const tutorialCreateSchema = z
+  .object({
+    title: z.string().trim().min(4, "Title must be at least 4 characters.").max(160, "Title must be 160 characters or fewer."),
+    slug: tutorialSlugField,
+    excerpt: z.string().trim().min(10, "Write a one-line summary.").max(300, "Excerpt must be 300 characters or fewer."),
+    coverAssetId: z.string().trim().min(1).nullable().optional(),
+    division: z.enum(["NATIONAL", "INTERNATIONAL"]).nullable().optional(),
+    tags: z.array(z.string().trim().min(1).max(30)).max(8).optional(),
+    body: z.array(tutorialBlockSchema).min(1, "Add at least one block.").max(200),
+    status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
+  })
+  .strict();
+
+export const tutorialUpdateSchema = tutorialCreateSchema.partial();
+
 // ---------- System settings ----------
 
 export const attendancePolicySchema = z

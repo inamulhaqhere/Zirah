@@ -18,6 +18,7 @@ export interface PublicNavLink {
 export const PUBLIC_NAV: readonly PublicNavLink[] = [
   { href: "/", label: "Home" },
   { href: "/courses", label: "Courses" },
+  { href: "/tutorials", label: "Tutorials" },
   { href: "/approach", label: "Learning Approach" },
   { href: "/divisions", label: "Divisions" },
   { href: "/about", label: "About" },

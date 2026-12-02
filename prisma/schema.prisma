@@ -545,6 +545,8 @@ model FileAsset {
   sizeBytes  Int
   sha256     String
   bytes      Bytes?
+  /// Public assets (tutorial covers and inline images) are served to anonymous visitors.
+  isPublic   Boolean  @default(false)
   createdAt  DateTime @default(now())
 
   owner    User      @relation(fields: [ownerId], references: [id])
@@ -1438,4 +1440,26 @@ model Testimonial {
   updatedAt   DateTime @updatedAt
 
   @@index([isPublished, sortOrder])
+}
+
+/// Tutorial written in the admin console and published on the public /tutorials pages.
+/// The body is an ordered block list (heading, paragraph, code, image, callout, list),
+/// so code keeps its language and every image keeps its alt text.
+model Tutorial {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  excerpt     String
+  coverAssetId String?
+  division    String?
+  tags        String[]  @default([])
+  body        Json
+  status      String    @default("DRAFT")
+  authorId    String?
+  authorName  String
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, publishedAt])
 }

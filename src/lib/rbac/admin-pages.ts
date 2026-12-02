@@ -27,6 +27,7 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/payments": ["payments.record"],
   "/admin/inquiries": ["inquiries.manage"],
   "/admin/testimonials": ["settings.manage"],
+  "/admin/blog": ["settings.manage"],
   "/admin/audit": ["audit.view"],
   "/admin/settings": ["settings.manage"],
   "/admin/ai": ["ai.manage"],

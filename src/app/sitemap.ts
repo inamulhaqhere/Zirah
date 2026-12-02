@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getCourseList } from "@/components/public/data";
 import { absoluteUrl } from "@/lib/seo";
 
-const STATIC_PATHS = ["/", "/courses", "/divisions", "/about", "/approach", "/contact", "/verify"];
+const STATIC_PATHS = ["/", "/courses", "/tutorials", "/divisions", "/about", "/approach", "/contact", "/verify"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
