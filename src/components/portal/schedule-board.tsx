@@ -105,7 +105,9 @@ export function ScheduleBoard({ sessions, timeZone, canManage = false, batches =
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
-          {upcoming.length === 0 ? "Nothing scheduled yet." : `${upcoming.length} upcoming ${upcoming.length === 1 ? "class" : "classes"}`}
+          {upcoming.length === 0
+            ? "Nothing on the calendar yet."
+            : `${upcoming.length} upcoming ${upcoming.length === 1 ? "class" : "classes"} across ${upcoming.length} ${upcoming.length === 1 ? "day" : "days"}`}
         </p>
         {canManage && batches.length > 0 && (
           <Button size="sm" leftIcon={<CalendarPlus />} onClick={() => { setError(null); setCreating(true); }}>
@@ -135,7 +137,7 @@ export function ScheduleBoard({ sessions, timeZone, canManage = false, batches =
       ) : (
         <div className="flex flex-col gap-6">
           {upcoming.map((group, index) => (
-            <section key={group.key} aria-label={`${formatWeekday(group.startsAt, timeZone)} ${formatDay(group.startsAt, timeZone)}`} className="animate-rise" style={{ animationDelay: `${Math.min(index, 5) * 40}ms` }}>
+            <section key={group.key} id={`day-${group.key}`} aria-label={`${formatWeekday(group.startsAt, timeZone)} ${formatDay(group.startsAt, timeZone)}`} className="animate-rise scroll-mt-24" style={{ animationDelay: `${Math.min(index, 5) * 40}ms` }}>
               <DayHeading date={group.startsAt} timeZone={timeZone} count={group.items.length} />
               <ol className="mt-3 flex flex-col gap-3">
                 {group.items.map((session) => (
@@ -253,29 +255,61 @@ function groupSessions(sessions: BoardSession[], timeZone: string | null | undef
 }
 
 function WeekStrip({ days, timeZone }: { days: { key: string; date: Date; count: number; today: boolean }[]; timeZone?: string | null }) {
+  const total = days.reduce((sum, day) => sum + day.count, 0);
   return (
-    <ol className="grid grid-cols-7 gap-1.5 sm:gap-2">
-      {days.map((day) => (
-        <li
-          key={day.key}
-          className={
-            "flex flex-col items-center gap-1 rounded-control border px-1 py-2 text-center " +
-            (day.today ? "border-accent bg-accent-soft" : "border-line bg-white")
-          }
-        >
-          <span className={"text-[11px] font-semibold uppercase tracking-wide " + (day.today ? "text-accent" : "text-muted")}>
-            {new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: timeZone ?? undefined }).format(day.date)}
-          </span>
-          <span className={"text-sm font-bold " + (day.today ? "text-accent" : "text-ink")}>
-            {new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: timeZone ?? undefined }).format(day.date)}
-          </span>
-          <span
-            aria-label={day.count ? `${day.count} classes` : "No classes"}
-            className={"size-1.5 rounded-full " + (day.count ? "bg-red" : "bg-transparent")}
-          />
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="desk-section-label">Next seven days</p>
+        <p className="text-xs font-medium text-muted">
+          {total === 0 ? "No classes booked" : `${total} ${total === 1 ? "class" : "classes"} booked`}
+        </p>
+      </div>
+      <ol className="grid grid-cols-7 gap-1.5 sm:gap-2">
+        {days.map((day) => {
+          const label = new Intl.DateTimeFormat("en-US", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            timeZone: timeZone ?? undefined,
+          }).format(day.date);
+          const body = (
+            <>
+              <span className={"text-[11px] font-semibold uppercase tracking-wide " + (day.today ? "text-accent" : "text-muted")}>
+                {new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: timeZone ?? undefined }).format(day.date)}
+              </span>
+              <span className={"desk-figure text-sm font-bold " + (day.today ? "text-accent" : "text-ink")}>
+                {new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: timeZone ?? undefined }).format(day.date)}
+              </span>
+              {/* The count, not a dot: a busy day reads at a glance. */}
+              <span
+                className={
+                  "desk-figure inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold " +
+                  (day.count === 0 ? "text-muted/70" : "bg-accent text-white")
+                }
+              >
+                <span aria-hidden>{day.count}</span>
+              </span>
+            </>
+          );
+          const classes =
+            "flex min-h-11 flex-col items-center gap-1 rounded-control border px-1 py-2 text-center transition-colors " +
+            (day.today ? "border-accent bg-accent-soft" : "border-line bg-white hover:border-ink-300");
+          return (
+            <li key={day.key}>
+              {day.count > 0 ? (
+                <a href={`#day-${day.key}`} aria-label={`${label}, ${day.count} ${day.count === 1 ? "class" : "classes"}`} className={classes}>
+                  {body}
+                </a>
+              ) : (
+                <div aria-label={`${label}, no classes`} className={classes + " opacity-70"}>
+                  {body}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

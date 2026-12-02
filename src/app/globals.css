@@ -449,6 +449,46 @@
 }
 
 /* ------------------------------------------------------------------ */
+/*  Sepia theme                                                        */
+/*  A warm, lower-blue reading mode for long sessions and shared        */
+/*  screens. Contrast is checked against the sepia paper: body text      */
+/*  #2a2419 on #f7efdd is 13:1, muted #61543c is 5.6:1.                 */
+/* ------------------------------------------------------------------ */
+:root[data-theme="sepia"] {
+  color-scheme: light;
+
+  --z-bg: #f6eedc;
+  --z-surface: #fbf5e8;
+  --z-surface-2: #f1e6ce;
+  --z-text: #2a2419;
+  --z-border: #ddcdaa;
+  --z-accent: #1f6f5c;
+  --z-accent-fg: #ffffff;
+  --z-accent-soft: #e2ecdf;
+  --z-brand: #c4122b;
+  --z-brand-fg: #ffffff;
+
+  --color-bg: #f6eedc;
+  --color-white: #fbf5e8;
+  --color-ink: #2a2419;
+  --color-ink-50: #f4ead7;
+  --color-ink-100: #ece0c8;
+  --color-ink-200: #ddcdaa;
+  --color-ink-300: #c6b490;
+  --color-ink-400: #8a7c62;
+  --color-ink-500: #736448;
+  --color-ink-600: #61543c;
+  --color-ink-700: #4a4030;
+  --color-ink-800: #352d20;
+  --color-ink-900: #241e14;
+  --color-ink-950: #161208;
+  --color-mist: #f1e6ce;
+  --color-line: #ddcdaa;
+  --color-muted: #61543c;
+  --color-text: #2a2419;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Desk scope (portals only)                                          */
 /*  The signed-in app sits on warm paper and warm ink so a mentor can   */
 /*  read it between back-to-back sessions. Public pages keep the cool    */
@@ -833,4 +873,132 @@
   body:has([data-course-enroll-bar]) footer {
     padding-bottom: 5.5rem;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Desk: sepia                                                       */
+/*  The desk keeps its own sheet values, so sepia needs the warm set    */
+/*  declared against the scope as well as the root.                    */
+/* ------------------------------------------------------------------ */
+:root[data-theme="sepia"] .zirah-desk {
+  --color-white: #fbf5e8;
+  --color-mist: #f1e6ce;
+  --color-line: #e0d0ad;
+  --color-ink: #2a2419;
+  --color-ink-50: #f4ead7;
+  --color-ink-100: #ece0c8;
+  --color-ink-200: #ddcdaa;
+  --color-ink-300: #c0ad87;
+  --color-ink-400: #8a7c62;
+  --color-ink-500: #736448;
+  --color-ink-600: #61543c;
+  --color-ink-700: #4a4030;
+  --color-muted: #61543c;
+  --desk-band: #ecdfc4;
+  --desk-band-line: #d9c8a3;
+  --desk-band-glow: #dfe9d8;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Desk: paper surface                                               */
+/*  A 3.5% grain keeps large warm areas from looking like a flat fill   */
+/*  without reading as a texture. It is a background layer only, so    */
+/*  nothing inside the desk changes contrast.                          */
+/* ------------------------------------------------------------------ */
+.zirah-desk {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)' opacity='0.035'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* A hairline and a quiet label introduce each section of a desk page. */
+.desk-rule {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  height: 0;
+}
+
+.desk-section-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* Anchored sections and the skip target should not hide under a sticky bar. */
+.zirah-desk :is(section, [id]:not(body)) {
+  scroll-margin-top: 5.5rem;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Touch targets                                                     */
+/*  A pointer-coarse device gets a 44px minimum on every control. The  */
+/*  visual height on a desktop stays as designed.                      */
+/* ------------------------------------------------------------------ */
+@media (pointer: coarse) {
+  .zirah-desk
+    :is(
+      button,
+      [data-slot="button"],
+      [role="button"],
+      a[data-touch-target],
+      select,
+      input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+      textarea
+    ) {
+    min-height: 44px;
+  }
+  .zirah-desk :is(button, [data-slot="button"], [role="button"]) {
+    min-width: 44px;
+  }
+  /* Checkbox and radio get the hit area, not the painted box. */
+  .zirah-desk :is([role="checkbox"], [role="radio"], [role="switch"]) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Print                                                             */
+/*  Receipts, certificates and schedules are the things people print.  */
+/*  Chrome, the rail and interactive-only controls drop out.           */
+/* ------------------------------------------------------------------ */
+@media print {
+  .print-hide,
+  .zirah-desk nav,
+  .zirah-desk [data-rail] {
+    display: none !important;
+  }
+  .zirah-desk {
+    background-image: none !important;
+    background-color: #ffffff !important;
+  }
+  .desk-hero,
+  .zirah-desk :is(.desk-sheet, article, section) {
+    box-shadow: none !important;
+  }
+  .zirah-desk :is(a[href], button) {
+    color: #000 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  @page {
+    margin: 14mm;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+/* Inside the desk the brand red resolves to green, so the hard-coded red
+   glow on primary buttons would tint a green action. */
+.zirah-desk [data-slot="button"][data-variant="primary"],
+.zirah-desk [data-slot="button"][data-variant="accent"] {
+  box-shadow: 0 6px 16px rgb(31 111 92 / 0.18);
+}
+.zirah-desk [data-slot="button"][data-variant="primary"]:hover,
+.zirah-desk [data-slot="button"][data-variant="accent"]:hover {
+  box-shadow: 0 8px 20px rgb(31 111 92 / 0.24);
 }

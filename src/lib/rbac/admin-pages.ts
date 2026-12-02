@@ -30,6 +30,8 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/ai": ["ai.manage"],
   "/admin/reports": ["reports.view"],
   "/admin/profile": ["profile.own"],
+  // Personal inbox: every signed-in staff member may read their own messages.
+  "/admin/notifications": ["profile.own"],
 } as const satisfies Record<string, readonly PermissionKey[]>;
 
 export type AdminPagePath = keyof typeof ADMIN_PAGE_GUARDS;

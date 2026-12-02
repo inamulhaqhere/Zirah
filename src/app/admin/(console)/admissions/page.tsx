@@ -1,7 +1,8 @@
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
-import { ActionButton, JsonForm } from "@/components/portal/actions";
+import { ActionButton } from "@/components/portal/actions";
+import { EnrollStudentForm } from "@/components/portal/admin/enroll-student-form";
 import { PaymentRecordForm } from "@/components/portal/payment-form";
 import { load } from "@/lib/client/server";
 import { formatDate } from "@/lib/client/format";
@@ -65,17 +66,13 @@ export default async function AdmissionsPage() {
         </Card>
 
         <Card>
+          <CardHeader
+            as="h2"
+            title="Enroll a student"
+            description="Search the student by name or email, check the fee, then review before creating. Free courses activate immediately; paid courses stay payment-pending until a verified manual payment record exists."
+          />
           <CardBody>
-            <JsonForm
-              path="/api/enrollments"
-              submitLabel="Create enrollment"
-              title="Enroll a student"
-              intro="Free courses activate immediately. Paid courses stay payment-pending until a verified manual payment record exists."
-              fields={[
-                { name: "studentId", label: "Student account ID", required: true, help: "Copy the ID from the user directory (API) until inline search is added." },
-                { name: "courseId", label: "Course", type: "select", required: true, options: courses.map((c) => ({ value: c.id, label: `${c.code} — ${c.title}${Number(c.price) > 0 ? ` (${c.price} ${c.currency})` : " (free)"}` })) },
-              ]}
-            />
+            <EnrollStudentForm courses={courses} />
           </CardBody>
         </Card>
 

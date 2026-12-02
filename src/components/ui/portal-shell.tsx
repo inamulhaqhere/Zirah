@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { NAV_ICONS, type NavIconName } from "./nav-icons";
-import { CommandMenu, type CommandItem } from "./command-menu";
+import { CommandMenu, type CommandAction, type CommandItem } from "./command-menu";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { Badge } from "./badge";
@@ -22,6 +22,7 @@ import { Logo, type LogoTone } from "./logo";
 import { NotificationBell } from "@/components/portal/notification-bell";
 import { useStudentChrome } from "@/components/portal/student-context";
 import { ThemeToggle } from "./theme-toggle";
+import { apiSend } from "@/lib/client/api";
 
 export interface PortalNavItem {
   href: string;
@@ -57,6 +58,8 @@ export interface PortalShellProps {
   actions?: ReactNode;
   /** Label for the navigation landmark. */
   navLabel?: string;
+  /** "See all notifications" destination; the row is hidden when omitted. */
+  notificationsHref?: string;
   /**
    * Portal whose live context the shell reads for the top bar and rail counts.
    * Only the student portal exposes one today; other portals render as before.
@@ -125,10 +128,12 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
                       NAV_ITEM,
                       "relative",
                       collapsed && "justify-center px-0",
+                      active &&
+                        "font-semibold before:absolute before:top-1/2 before:left-0 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-accent",
                       dark
                         ? cn(
                             "text-white/75 hover:bg-white/10 hover:text-white",
-                            active && "bg-white/10 text-white"
+                            active && "bg-white/10 text-white before:bg-white"
                           )
                         : cn(
                             "text-ink-700 hover:bg-mist hover:text-ink",
@@ -144,9 +149,7 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
                           <span className="desk-figure shrink-0 rounded-control bg-white px-1.5 text-[11px] font-semibold text-accent ring-1 ring-accent/25">
                             {item.badge}
                           </span>
-                        ) : (
-                          active && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
-                        )}
+                        ) : null}
                       </>
                     )}
                     {collapsed && item.badge ? (
@@ -323,6 +326,7 @@ function useMediaQuery(query: string): boolean {
  */
 export function PortalShell({
   nav,
+  notificationsHref,
   user,
   divisionLabel,
   homeHref,
@@ -392,6 +396,26 @@ export function PortalShell({
     ? nav.map((item) => ({ ...item, badge: student.badges[item.href] }))
     : nav;
   const commandItems: CommandItem[] = nav.map((item) => ({ href: item.href, label: item.label, section: item.section }));
+  const paymentsHref = nav.find((item) => item.href.endsWith("/payments"))?.href;
+  const scheduleHref = nav.find((item) => item.href.endsWith("/schedule"))?.href;
+  const commandActions: CommandAction[] = [
+    {
+      id: "mark-notifications-read",
+      label: "Mark all notifications read",
+      section: "Notifications",
+      run: async () => {
+        await apiSend("/api/notifications", "POST", {});
+        router.refresh();
+      },
+    },
+    ...(scheduleHref
+      ? [{ id: "join-class", label: "Join next class", section: "Classes", run: () => router.push(scheduleHref) }]
+      : []),
+    ...(paymentsHref
+      ? [{ id: "pay-fees", label: "Pay fees or see receipts", section: "Payments", run: () => router.push(paymentsHref) }]
+      : []),
+    { id: "refresh-page", label: "Refresh this page", section: "Page", run: () => router.refresh() },
+  ];
   const sidebarSurface = sidebarDark
     ? "zirah-on-dark border-white/10 bg-ink text-white"
     : "border-line bg-white text-ink";
@@ -510,7 +534,7 @@ export function PortalShell({
       <div className={cn("flex min-h-dvh flex-col transition-[padding] duration-200", railCollapsed ? MAIN_NARROW : MAIN_WIDE)}>
         <header
           className={cn(
-            "portal-topbar sticky top-0 z-20 border-b border-line",
+            "portal-topbar print-hide sticky top-0 z-20 border-b border-line",
             scrolled ? "bg-white/80 shadow-soft backdrop-blur-md" : "bg-white/95"
           )}
         >
@@ -535,7 +559,7 @@ export function PortalShell({
             )}
             {actions && <div className="ml-2 flex min-w-0 items-center gap-2">{actions}</div>}
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
-              {student.context && <CommandMenu items={commandItems} />}
+              <CommandMenu items={commandItems} actions={commandActions} />
               {divisionLabel && (
                 <Badge variant="neutral" className="hidden sm:inline-flex" dot>
                   <span className="sr-only">Division: </span>
@@ -543,13 +567,13 @@ export function PortalShell({
                 </Badge>
               )}
               <ThemeToggle className="hover:bg-mist hover:text-ink" />
-              <NotificationBell />
+              <NotificationBell seeAllHref={notificationsHref} />
               <UserMenu user={user} profileHref={profileHref} onLogout={logout} />
             </div>
           </div>
         </header>
 
-        <main id="portal-content" className="flex-1 py-6 lg:py-8">
+        <main id="portal-content" tabIndex={-1} className="flex-1 py-6 outline-none lg:py-8">
           {children}
         </main>
       </div>

@@ -70,6 +70,7 @@ export function PaymentClaimForm({ enrollmentId, courseTitle, balance }: Payment
           category="payment-receipt"
           accept="image/png,image/jpeg,image/webp,application/pdf"
           label={receipt ? "Replace receipt" : "Attach receipt"}
+          dropzone="Drag your receipt here, or choose a file (PNG, JPG, WebP or PDF)."
           onUploaded={(file) => setReceipt(file)}
         />
         {receipt && (

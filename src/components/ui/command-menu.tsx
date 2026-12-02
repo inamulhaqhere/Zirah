@@ -13,6 +13,14 @@ export interface CommandItem {
   section?: string;
 }
 
+/** An in-place command (no navigation) offered beside the page jump list. */
+export interface CommandAction {
+  id: string;
+  label: string;
+  section?: string;
+  run: () => void | Promise<void>;
+}
+
 /** Small typo-tolerant match: every letter of the query appears in order. */
 function fuzzy(haystack: string, needle: string): boolean {
   if (!needle) return true;
@@ -45,16 +53,37 @@ export function filterCommands(items: CommandItem[], query: string): CommandItem
  * The dialog traps focus, restores it to the trigger on close, and navigates
  * with the keyboard alone.
  */
-export function CommandMenu({ items, label = "Search pages" }: { items: CommandItem[]; label?: string }) {
+export function CommandMenu({
+  items,
+  actions = [],
+  label = "Search pages",
+}: {
+  items: CommandItem[];
+  actions?: CommandAction[];
+  label?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [running, setRunning] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const results = useMemo(() => filterCommands(items, query), [items, query]);
+
+  const entries = useMemo(() => {
+    const actionHits = filterCommands(
+      actions.map((action) => ({ href: action.id, label: action.label, section: action.section ?? "Action" })),
+      query
+    );
+    const pageHits = filterCommands(items, query);
+    return [
+      ...actionHits.map((hit) => ({ ...hit, kind: "action" as const })),
+      ...pageHits.map((hit) => ({ ...hit, kind: "page" as const })),
+    ];
+  }, [actions, items, query]);
+  const results = entries;
 
   const close = () => {
     setOpen(false);
@@ -89,6 +118,25 @@ export function CommandMenu({ items, label = "Search pages" }: { items: CommandI
     router.push(href);
   };
 
+  const runAction = async (id: string) => {
+    const action = actions.find((entry) => entry.id === id);
+    if (!action) return;
+    setRunning(id);
+    try {
+      await action.run();
+    } finally {
+      setRunning(null);
+      close();
+    }
+  };
+
+  const choose = (index: number) => {
+    const entry = entries[index];
+    if (!entry) return;
+    if (entry.kind === "action") void runAction(entry.href);
+    else go(entry.href);
+  };
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -103,10 +151,9 @@ export function CommandMenu({ items, label = "Search pages" }: { items: CommandI
       return;
     }
     if (event.key === "Enter") {
-      const chosen = results[active];
-      if (chosen) {
+      if (entries[active]) {
         event.preventDefault();
-        go(chosen.href);
+        choose(active);
       }
     }
   };
@@ -172,26 +219,43 @@ export function CommandMenu({ items, label = "Search pages" }: { items: CommandI
               )}
               {results.map((item, index) => (
                 <li
-                  key={item.href}
+                  key={`${item.kind}-${item.href}`}
                   id={`command-option-${index}`}
                   role="option"
                   aria-selected={index === active}
                   data-active={index === active}
                 >
-                  <Link
-                    href={item.href}
-                    tabIndex={-1}
-                    onClick={close}
-                    onPointerEnter={() => setActive(index)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-control px-3 py-2.5 text-sm",
-                      index === active ? "bg-accent-soft text-ink" : "text-ink-700"
-                    )}
-                  >
-                    <span className="flex-1 truncate font-medium">{item.label}</span>
-                    {item.section && <span className="shrink-0 text-xs text-muted">{item.section}</span>}
-                    {index === active && <CornerDownLeft className="size-3.5 shrink-0 text-muted" aria-hidden />}
-                  </Link>
+                  {item.kind === "action" ? (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => choose(index)}
+                      onPointerEnter={() => setActive(index)}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left text-sm",
+                        index === active ? "bg-accent-soft text-ink" : "text-ink-700"
+                      )}
+                    >
+                      <span className="flex-1 truncate font-medium">{item.label}</span>
+                      <span className="shrink-0 text-xs text-muted">{running === item.href ? "Working…" : item.section}</span>
+                      {index === active && <CornerDownLeft className="size-3.5 shrink-0 text-muted" aria-hidden />}
+                    </button>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      tabIndex={-1}
+                      onClick={close}
+                      onPointerEnter={() => setActive(index)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-control px-3 py-2.5 text-sm",
+                        index === active ? "bg-accent-soft text-ink" : "text-ink-700"
+                      )}
+                    >
+                      <span className="flex-1 truncate font-medium">{item.label}</span>
+                      {item.section && <span className="shrink-0 text-xs text-muted">{item.section}</span>}
+                      {index === active && <CornerDownLeft className="size-3.5 shrink-0 text-muted" aria-hidden />}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

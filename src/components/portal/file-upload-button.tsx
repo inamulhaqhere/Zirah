@@ -21,13 +21,16 @@ export interface FileUploadButtonProps {
   label?: string;
   disabled?: boolean;
   id?: string;
+  /** Wrap the button in a drop area ("Drag a file here, or choose one"). */
+  dropzone?: string;
 }
 
 /** Uploads one file through `POST /api/files` and hands the stored file asset back. */
-export function FileUploadButton({ category, onUploaded, accept, label = "Upload file", disabled = false, id }: FileUploadButtonProps) {
+export function FileUploadButton({ category, onUploaded, accept, label = "Upload file", disabled = false, id, dropzone }: FileUploadButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const pick = () => inputRef.current?.click();
 
@@ -64,10 +67,32 @@ export function FileUploadButton({ category, onUploaded, accept, label = "Upload
           if (file) void upload(file);
         }}
       />
-      <div>
+      <div
+        onDragOver={(event) => {
+          if (disabled) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          if (disabled) return;
+          event.preventDefault();
+          setDragging(false);
+          const file = event.dataTransfer.files?.[0];
+          if (file) void upload(file);
+        }}
+        className={
+          dropzone
+            ? `rounded-card border border-dashed px-4 py-4 text-center text-sm transition-colors ${
+                dragging ? "border-ink-500 bg-mist" : "border-line bg-surface"
+              }`
+            : undefined
+        }
+      >
         <Button type="button" variant="secondary" size="sm" onClick={pick} loading={pending} disabled={disabled}>
           {label}
         </Button>
+        {dropzone && <p className="mt-2 text-muted">{dropzone}</p>}
       </div>
       {error && <FormMessage type="error">{error}</FormMessage>}
     </div>

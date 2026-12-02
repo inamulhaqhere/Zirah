@@ -24,7 +24,7 @@ const SIZES: Record<ButtonSize, string> = {
 };
 
 const BASE =
-  "inline-flex select-none items-center justify-center gap-2 rounded-full text-center font-semibold transition-[background-color,border-color,color,box-shadow] duration-200 disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex select-none items-center justify-center gap-2 rounded-full text-center font-semibold transition-[background-color,border-color,color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-60 disabled:shadow-none";
 
 export interface ButtonStyleOptions {
   variant?: ButtonVariant;
@@ -88,6 +88,8 @@ export function Button({
   return (
     <button
       type={type}
+      data-slot="button"
+      data-variant={variant}
       className={buttonClasses({ variant, size, className })}
       aria-busy={loading || undefined}
       disabled={disabled || loading}
@@ -136,6 +138,8 @@ export function ButtonLink({ href, variant, size, leftIcon, rightIcon, newTab, c
         href={href}
         className={classes}
         {...props}
+        data-slot="button"
+        data-variant={variant ?? "primary"}
         target={newTab ? "_blank" : props.target}
         rel={newTab ? "noopener noreferrer" : props.rel}
       >
@@ -145,7 +149,7 @@ export function ButtonLink({ href, variant, size, leftIcon, rightIcon, newTab, c
   }
 
   return (
-    <Link href={href} className={classes} {...props}>
+    <Link href={href} className={classes} data-slot="button" data-variant={variant ?? "primary"} {...props}>
       {content}
     </Link>
   );

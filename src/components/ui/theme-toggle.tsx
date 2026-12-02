@@ -1,19 +1,29 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Sunrise } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "./cn";
 
-type Theme = "light" | "dark";
+type Theme = "light" | "sepia" | "dark";
 
 /** Must match the key read by `ThemeScript`. */
 const STORAGE_KEY = "zirah-theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
+const THEMES: Array<{ id: Theme; label: string; Icon: typeof Sun }> = [
+  { id: "light", label: "Light theme", Icon: Sun },
+  { id: "sepia", label: "Sepia theme", Icon: Sunrise },
+  { id: "dark", label: "Dark theme", Icon: Moon },
+];
+
+function isTheme(value: string | null | undefined): value is Theme {
+  return value === "light" || value === "sepia" || value === "dark";
+}
+
 function readStoredTheme(): Theme | null {
   try {
     const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === "light" || value === "dark" ? value : null;
+    return isTheme(value) ? value : null;
   } catch {
     // Safari private mode: storage is unavailable, so behave as unset.
     return null;
@@ -22,11 +32,12 @@ function readStoredTheme(): Theme | null {
 
 function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
-  document.documentElement.style.colorScheme = theme;
+  document.documentElement.style.colorScheme = theme === "dark" ? "dark" : "light";
 }
 
 function currentTheme(): Theme {
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const value = document.documentElement.dataset.theme;
+  return isTheme(value) ? value : "light";
 }
 
 export interface ThemeToggleProps {
@@ -34,9 +45,11 @@ export interface ThemeToggleProps {
 }
 
 /**
- * Light/dark switch. The icon is only rendered after mount so the server and
- * client markup agree; the placeholder keeps the 40px hit area from shifting
- * the header.
+ * Three-way theme switch: light paper, sepia reading mode and dark.
+ * Segments are real buttons carrying `aria-pressed`, so the current theme is
+ * announced instead of being conveyed by the icon alone. Icons mount after the
+ * first paint so server and client markup agree; the empty hit areas reserve
+ * the width so the header never shifts.
  */
 export function ThemeToggle({ className }: ThemeToggleProps) {
   const [theme, setTheme] = useState<Theme | null>(null);
@@ -56,8 +69,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
     return () => query.removeEventListener("change", onChange);
   }, []);
 
-  const toggle = () => {
-    const next: Theme = currentTheme() === "dark" ? "light" : "dark";
+  const choose = (next: Theme) => {
     applyTheme(next);
     setTheme(next);
     try {
@@ -67,27 +79,34 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
     }
   };
 
-  const dark = theme === "dark";
-
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label="Dark theme"
-      aria-pressed={dark}
-      title={dark ? "Switch to light theme" : "Switch to dark theme"}
+    <div
+      role="group"
+      aria-label="Colour theme"
       className={cn(
-        "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-700 transition-colors",
+        "inline-flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-white/60 p-0.5",
         className
       )}
     >
-      {theme === null ? (
-        <span aria-hidden className="size-5" />
-      ) : dark ? (
-        <Sun className="size-5" strokeWidth={1.75} aria-hidden />
-      ) : (
-        <Moon className="size-5" strokeWidth={1.75} aria-hidden />
-      )}
-    </button>
+      {THEMES.map(({ id, label, Icon }) => {
+        const active = theme === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => choose(id)}
+            aria-label={label}
+            aria-pressed={active}
+            title={label}
+            className={cn(
+              "inline-flex size-8 items-center justify-center rounded-full transition-colors",
+              active ? "bg-ink text-white" : "text-ink-500 hover:bg-mist hover:text-ink"
+            )}
+          >
+            {theme === null ? <span aria-hidden className="size-4" /> : <Icon className="size-4" strokeWidth={1.9} aria-hidden />}
+          </button>
+        );
+      })}
+    </div>
   );
 }

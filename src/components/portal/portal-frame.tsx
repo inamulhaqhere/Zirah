@@ -147,6 +147,7 @@ async function PortalChrome({ roles, nav, homeHref, title, navLabel, profileHref
       profileHref={profileHref ?? `${homeHref}/profile`}
       title={title}
       navLabel={navLabel ?? title}
+      notificationsHref={`${homeHref}/notifications`}
     >
       {children}
     </PortalShell>

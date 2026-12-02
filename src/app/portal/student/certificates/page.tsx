@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Award, Download, ShieldCheck } from "lucide-react";
 import { ButtonLink, PortalPage, buttonClasses } from "@/components/ui";
 import { DataTable, Deferred, LoadError, StatusBadge, type Column } from "@/components/portal";
+import { CertificatePreview } from "@/components/portal/certificate-preview";
 import { dateAttributes, formatDate, formatNumber } from "@/lib/client/format";
 import { rowsOf } from "@/lib/client/api";
 import { load, sessionUser } from "@/lib/client/server";
@@ -23,22 +24,38 @@ async function Certificates() {
   const timeZone = user?.timezone ?? null;
   const result = await load<unknown[]>("/api/student/certificates");
 
+  const rows = result.ok ? rowsOf<CertificateItem>(result.data) : [];
+  const featured = rows.find((row) => (row.status ?? "ACTIVE") === "ACTIVE") ?? null;
+
   return (
     <PortalPage title="Certificates" description="Certificates you have earned. Each one can be checked by its certificate ID.">
       {!result.ok ? (
         <LoadError error={result.error} />
       ) : (
-        <DataTable
-          caption="Your certificates"
-          rows={rowsOf<CertificateItem>(result.data)}
-          rowKey={(row, index) => row.id ?? row.certificateId ?? String(index)}
-          columns={columns(timeZone)}
-          empty={{
-            icon: Award,
-            title: "No certificates yet",
-            description: "A certificate is issued when you complete a course.",
-          }}
-        />
+        <div className="flex flex-col gap-5">
+          {featured && (
+            <CertificatePreview
+              studentName={featured.studentName || "Zirah Academy graduate"}
+              courseTitle={featured.courseTitle || featured.course?.title || "Course"}
+              certificateId={featured.certificateId ?? featured.id ?? "—"}
+              issuedAt={featured.issueDate ?? null}
+              grade={featured.finalGrade ?? null}
+              timeZone={timeZone}
+            />
+          )}
+          <DataTable
+            caption="Your certificates"
+            rows={rows}
+            rowKey={(row, index) => row.id ?? row.certificateId ?? String(index)}
+            columns={columns(timeZone)}
+            empty={{
+              icon: Award,
+              art: "courses",
+              title: "No certificates yet",
+              description: "A certificate is issued when you complete a course.",
+            }}
+          />
+        </div>
       )}
     </PortalPage>
   );
