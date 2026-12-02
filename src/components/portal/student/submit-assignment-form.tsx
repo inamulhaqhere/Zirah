@@ -29,6 +29,9 @@ export function SubmitAssignmentForm({ assignmentId, type }: { assignmentId: str
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [done, setDone] = useState(false);
+  // Validation messages only appear after the first submit attempt: showing them while the
+  // form is still empty paints every field red before the student types anything.
+  const [attempted, setAttempted] = useState(false);
 
   const { submit, pending, error } = useSubmit<{ ok?: boolean }>(() =>
     apiSend(`/api/student/assignments/${encodeURIComponent(assignmentId)}/submit`, "POST",
@@ -53,6 +56,7 @@ export function SubmitAssignmentForm({ assignmentId, type }: { assignmentId: str
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
+        setAttempted(true);
         if (!problem) void submit();
       }}
     >
@@ -74,17 +78,17 @@ export function SubmitAssignmentForm({ assignmentId, type }: { assignmentId: str
       </div>
 
       {mode === "text" && (
-        <Field label="Your answer" required htmlFor="submission-text" error={problem}>
+        <Field label="Your answer" required htmlFor="submission-text" error={attempted ? problem : undefined}>
           <Textarea id="submission-text" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
       )}
       {mode === "url" && (
-        <Field label="Link to your work" required htmlFor="submission-url" hint="Paste a link to a document, repository or shared drive." error={problem}>
+        <Field label="Link to your work" required htmlFor="submission-url" hint="Paste a link to a document, repository or shared drive." error={attempted ? problem : undefined}>
           <Input id="submission-url" type="url" inputMode="url" placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />
         </Field>
       )}
       {mode === "file" && (
-        <Field label="Your file" required hint="PDF, documents, archives or images." error={problem}>
+        <Field label="Your file" required hint="PDF, documents, archives or images." error={attempted ? problem : undefined}>
           <FileUploadButton category="submission" onUploaded={setFile} />
           {file && (
             <p className="text-sm text-ink" role="status">
@@ -97,7 +101,7 @@ export function SubmitAssignmentForm({ assignmentId, type }: { assignmentId: str
 
       <FormError error={error} />
       <div>
-        <Button type="submit" loading={pending} disabled={!!problem}>
+        <Button type="submit" loading={pending} disabled={pending}>
           Submit assignment
         </Button>
       </div>

@@ -121,9 +121,9 @@ export default async function MentorOverviewPage() {
             <ul className="flex flex-col">
               {[
                 { href: "/portal/mentor/grading", label: "Submissions to grade", value: data.pendingSubmissions },
-                { href: "/portal/mentor/library", label: "Labs to review", value: data.pendingLabs },
+                { href: "/portal/mentor/grading", label: "Labs to review", value: data.pendingLabs },
                 { href: "/portal/mentor/alerts", label: "Open student alerts", value: data.openAlerts },
-                { href: "/portal/mentor/attendance", label: "Attendance exceptions", value: 0, optional: true },
+                { href: "/portal/mentor/attendance", label: "Attendance to verify", value: 0, optional: true },
               ]
                 .filter((row) => !row.optional || row.value > 0)
                 .map((row) => (
@@ -153,7 +153,7 @@ export default async function MentorOverviewPage() {
         </Card>
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat icon={CalendarDays} label="Sessions ahead" value={active.length} />
         <Stat icon={Users} label="Learners in my batches" value={learners} />
         <Stat icon={ClipboardCheck} label="Submissions to grade" value={data.pendingSubmissions} />
@@ -250,7 +250,7 @@ export default async function MentorOverviewPage() {
                 key: "name",
                 header: "Batch",
                 cell: (b) => (
-                  <Link href={`/portal/mentor/batches/${b.id}`} className="font-medium text-ink hover:text-accent hover:underline">
+                  <Link href={`/portal/mentor/students?batch=${b.id}`} className="font-medium text-ink hover:text-accent hover:underline">
                     {b.name}
                     <span className="block text-xs font-normal text-muted">{b.code}</span>
                   </Link>

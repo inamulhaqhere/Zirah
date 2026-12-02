@@ -62,7 +62,7 @@ async function Payments() {
               <CardHeader className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-ink">
-                    <Link href={`/courses/${row.course.slug}`} className="underline-offset-4 hover:underline">
+                    <Link href={`/portal/student/courses/${row.course.id}`} className="underline-offset-4 hover:underline">
                       {row.course.title}
                     </Link>
                   </h2>
@@ -106,7 +106,16 @@ async function Payments() {
                             <StatusBadge status={payment.status} size="sm" />
                           </div>
                           <p className="mt-1 text-xs text-muted">
-                            {payment.receipt ? `Receipt attached: ${payment.receipt.fileName}` : "No receipt attached"}
+                            {payment.receipt ? (
+                              <>
+                                Receipt:{" "}
+                                <a href={`/api/files/${payment.receipt.id}`} className="font-semibold text-accent underline underline-offset-4" target="_blank" rel="noopener noreferrer">
+                                  {payment.receipt.fileName}
+                                </a>
+                              </>
+                            ) : (
+                              "No receipt attached"
+                            )}
                             {" · "}
                             {payment.verifiedAt ? `verified ${formatDate(payment.verifiedAt, timeZone)}` : "waiting for the academic team"}
                           </p>

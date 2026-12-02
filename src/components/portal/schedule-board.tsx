@@ -342,7 +342,7 @@ function SessionCard({
               href={join}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-1.5 text-sm font-semibold text-accent-fg hover:bg-red-700"
+              className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-1.5 text-sm font-semibold text-accent-fg hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Video className="size-4" strokeWidth={1.75} aria-hidden />
               Join
@@ -358,12 +358,12 @@ function SessionCard({
               End
             </Button>
           )}
-          {canManage && onReschedule && (
+          {canManage && onReschedule && session.status !== "ENDED" && session.status !== "CANCELLED" && (
             <Button size="sm" variant="ghost" leftIcon={<Pencil />} onClick={onReschedule}>
               Reschedule
             </Button>
           )}
-          {canManage && onCancel && session.status !== "CANCELLED" && (
+          {canManage && onCancel && session.status !== "ENDED" && session.status !== "CANCELLED" && (
             <Button size="sm" variant="ghost" leftIcon={<X />} onClick={onCancel}>
               Cancel
             </Button>

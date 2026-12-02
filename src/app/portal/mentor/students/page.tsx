@@ -14,15 +14,34 @@ type Enrollment = {
   batch: { id: string; name: string; code: string } | null;
 };
 
-export default async function MentorStudentsPage() {
-  const enrollments = await apiGet<Enrollment[]>("/api/mentor/students");
+export default async function MentorStudentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const batchParam = params.batch;
+  const batchId = Array.isArray(batchParam) ? batchParam[0] : batchParam;
+  const all = await apiGet<Enrollment[]>("/api/mentor/students");
+  const enrollments = batchId ? all.filter((row) => row.batch?.id === batchId) : all;
+  const rosterOf = batchId ? all.find((row) => row.batch?.id === batchId)?.batch?.name : null;
   return (
-    <PortalPage title="Students" description="Everyone enrolled in your batches, newest first.">
+    <PortalPage
+      title="Students"
+      description={rosterOf ? `Roster for ${rosterOf}.` : "Everyone enrolled in your batches, newest first."}
+      actions={
+        batchId ? (
+          <Link href="/portal/mentor/students" className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-soft">
+            Show all students
+          </Link>
+        ) : null
+      }
+    >
       <DataTable<Enrollment>
         caption="Students in my batches"
         rows={enrollments}
         rowKey={(e) => e.id}
-        empty={{ icon: Users, title: "No students yet", description: "Students appear here when they enroll in your batches." }}
+        empty={{ icon: Users, title: batchId ? "Nobody enrolled in this batch yet" : "No students yet", description: batchId ? "Enrollments appear here once students join this batch." : "Students appear here when they enroll in your batches." }}
         columns={[
           {
             key: "student", header: "Student",

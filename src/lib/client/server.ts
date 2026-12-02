@@ -2,6 +2,7 @@
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getCurrentSession } from "@/lib/auth/session";
 import { readJson, unwrapData, withQuery, type QueryValue } from "./api";
 import { ApiFetchError, apiErrorFromResponse, networkError } from "./api-error";
@@ -90,7 +91,12 @@ export async function loadRaw<T>(path: string, query?: Record<string, QueryValue
  * The signed-in user (or null), read once per request: the layout and every
  * page on it share the same session lookup. Must run inside a Suspense boundary.
  */
-export const sessionUser = cache(async () => (await getCurrentSession())?.user ?? null);
+export const sessionUser = cache(async () => {
+  // Session lookups read the clock (permission and session expiry), so the render
+  // must be per request: prerendering would freeze "now" and Next rejects the value.
+  await connection();
+  return (await getCurrentSession())?.user ?? null;
+});
 
 /** Signed-in user, or a redirect to the login page. */
 export async function requireUser(): Promise<NonNullable<Awaited<ReturnType<typeof sessionUser>>>> {

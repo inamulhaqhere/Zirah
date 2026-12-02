@@ -485,7 +485,7 @@ export function PortalShell({
               <Menu className="size-5" strokeWidth={1.75} aria-hidden />
             </button>
             {title && (
-              <p className="min-w-0 truncate text-base font-semibold text-ink">{title}</p>
+              <p className="hidden min-w-0 truncate text-base font-semibold text-ink sm:block">{title}</p>
             )}
             {actions && <div className="ml-2 flex min-w-0 items-center gap-2">{actions}</div>}
             <div className="ml-auto flex items-center gap-2 sm:gap-3">

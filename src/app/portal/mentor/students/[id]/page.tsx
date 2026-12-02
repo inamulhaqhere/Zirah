@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
-import { DataTable, StatusBadge } from "@/components/portal";
+import { DataTable, StatusBadge, PageLoadError } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
-import { apiGet } from "@/lib/client/server";
+import { load } from "@/lib/client/server";
 import { formatDate, formatPercent, formatScore } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "Student" };
@@ -20,12 +20,14 @@ type Detail = {
 
 export default async function MentorStudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  let data: Detail;
-  try {
-    data = await apiGet<Detail>(`/api/mentor/students/${id}`);
-  } catch {
-    notFound();
+  const result = await load<Detail>(`/api/mentor/students/${id}`);
+  // Only a genuine 404 is "student not found"; a 403, 500 or network error must say so
+  // instead of blaming the record.
+  if (!result.ok) {
+    if (result.error.status === 404) notFound();
+    return <PageLoadError title="Student" error={result.error} />;
   }
+  const data = result.data;
   return (
     <PortalPage
       title={`${data.profile.firstName} ${data.profile.lastName}`}
@@ -66,7 +68,7 @@ export default async function MentorStudentPage({ params }: { params: Promise<{ 
             columns={[
               { key: "assignment", header: "Assignment", cell: (s) => s.assignment.title },
               { key: "submitted", header: "Submitted", cell: (s) => formatDate(s.submittedAt) },
-              { key: "score", header: "Score", cell: (s) => (s.score ? formatScore(s.score, s.assignment.maxScore) : <Badge variant="amber">Pending</Badge>) },
+              { key: "score", header: "Score", cell: (s) => (s.score === null || s.score === undefined ? <Badge variant="amber">Pending</Badge> : formatScore(s.score, s.assignment.maxScore)) },
             ]}
           />
         </CardBody>

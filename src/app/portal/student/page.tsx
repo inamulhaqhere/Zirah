@@ -111,7 +111,7 @@ function OverviewContent({
 
       <ContinueLearning enrollments={active} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard className="animate-rise stagger-1" label="Active courses" value={active.length} icon={BookOpen} />
         <StatCard className="animate-rise stagger-2" label="Attendance" value={data.attendanceRate == null ? "—" : formatPercent(data.attendanceRate)} icon={CalendarDays} />
         <StatCard className="animate-rise stagger-3" label="Assignments to do" value={pending} icon={ClipboardList} hint={pending > 0 ? "Across your courses" : "Nothing pending"} />

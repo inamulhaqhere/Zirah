@@ -59,7 +59,7 @@ export function AttendanceHeatmap({ rows, weeks = 12, timeZone }: { rows: Heatma
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-1 overflow-x-auto pb-1" role="img" aria-label={`Attendance for the last ${weeks} weeks: ${Object.entries(counts).map(([status, n]) => `${n} ${LABEL[status] ?? status}`).join(", ")}`}>
+      <div className="grid max-w-md grid-cols-12 gap-1" role="img" aria-label={`Attendance for the last ${weeks} weeks: ${Object.entries(counts).map(([status, n]) => `${n} ${LABEL[status] ?? status}`).join(", ")}`}>
         {columns.map((week, index) => (
           <div key={index} className="flex flex-col gap-1">
             {week.map((cell) => {
@@ -73,7 +73,7 @@ export function AttendanceHeatmap({ rows, weeks = 12, timeZone }: { rows: Heatma
                 <span
                   key={cell.key}
                   title={title}
-                  className={`size-2.5 rounded-[3px] sm:size-3 ${tone}`}
+                  className={`aspect-square w-full rounded-[3px] ${tone}`}
                   {...(bucket ? { "aria-label": title } : {})}
                 />
               );

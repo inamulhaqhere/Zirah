@@ -230,7 +230,9 @@ export default async function ClassesPage({
                 sortable: true,
                 cell: (row) => `${row.mentor.firstName} ${row.mentor.lastName}`,
               },
-              { key: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
+              { key: "status", header: "Status", cell: (row) => (
+                <StatusBadge status={row.status}>{row.status === "CANCELLED" ? "Revoked" : undefined}</StatusBadge>
+              ) },
               {
                 key: "actions",
                 header: <span className="sr-only">Actions</span>,
