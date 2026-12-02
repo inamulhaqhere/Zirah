@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, CalendarPlus, Pencil, Video, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, Pencil, Play, Square, Video, X } from "lucide-react";
 import { Avatar, Button, Card, CardBody, Field, Input, Modal, Select } from "@/components/ui";
 import { ConfirmDialog } from "@/components/portal/confirm-dialog";
 import { StatusBadge } from "@/components/portal/status-badge";
@@ -76,6 +76,20 @@ export function ScheduleBoard({ sessions, timeZone, canManage = false, batches =
   const [editing, setEditing] = useState<BoardSession | null>(null);
   const [cancelling, setCancelling] = useState<BoardSession | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function conduct(session: BoardSession, action: "start" | "end") {
+    setError(null);
+    setBusyId(session.id);
+    try {
+      await apiSend(`/api/sessions/${session.id}/${action}`, "POST");
+      refresh();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const now = Date.now();
   const { upcoming, past, days } = useMemo(() => groupSessions(sessions, timeZone, now), [sessions, timeZone, now]);
@@ -129,6 +143,9 @@ export function ScheduleBoard({ sessions, timeZone, canManage = false, batches =
                       session={session}
                       timeZone={timeZone}
                       canManage={canManage}
+                      busy={busyId === session.id}
+                      onStart={() => conduct(session, "start")}
+                      onEnd={() => conduct(session, "end")}
                       onReschedule={() => { setError(null); setEditing(session); }}
                       onCancel={() => { setError(null); setCancelling(session); }}
                     />
@@ -276,14 +293,20 @@ function SessionCard({
   session,
   timeZone,
   canManage = false,
+  busy = false,
   onReschedule,
   onCancel,
+  onStart,
+  onEnd,
 }: {
   session: BoardSession;
   timeZone?: string | null;
   canManage?: boolean;
+  busy?: boolean;
   onReschedule?: () => void;
   onCancel?: () => void;
+  onStart?: () => void;
+  onEnd?: () => void;
 }) {
   const live = session.status === "LIVE";
   const join = safeUrl(session.meetingUrl);
@@ -324,6 +347,16 @@ function SessionCard({
               <Video className="size-4" strokeWidth={1.75} aria-hidden />
               Join
             </a>
+          )}
+          {canManage && onStart && session.status === "SCHEDULED" && (
+            <Button size="sm" variant="secondary" leftIcon={<Play />} onClick={onStart} loading={busy} disabled={busy}>
+              Start
+            </Button>
+          )}
+          {canManage && onEnd && session.status === "LIVE" && (
+            <Button size="sm" variant="secondary" leftIcon={<Square />} onClick={onEnd} loading={busy} disabled={busy}>
+              End
+            </Button>
           )}
           {canManage && onReschedule && (
             <Button size="sm" variant="ghost" leftIcon={<Pencil />} onClick={onReschedule}>

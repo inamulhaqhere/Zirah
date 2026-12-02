@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, ClipboardCheck, FlaskConical, TriangleAlert, Users } from "lucide-react";
-import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
-import { DataTable, StatusBadge, type Column } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
+import { ArrowRight, CalendarDays, ClipboardCheck, Clock3, TriangleAlert, Users, Video } from "lucide-react";
+import { PortalPage, Card, CardBody, CardHeader, Badge, ButtonLink } from "@/components/ui";
+import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
+import { load } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "Overview" };
 
-type Session = { id: string; title: string; startsAt: string; endsAt: string; status: string; batch: { id: string; name: string }; course: { id: string; title: string } };
+type Session = {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  status: string;
+  meetingUrl?: string | null;
+  batch: { id: string; name: string };
+  course: { id: string; title: string };
+};
 type Overview = {
   batches: { id: string; name: string; code: string; status: string; course: { title: string; code: string }; _count: { enrollments: number }; myRole: string }[];
   upcomingSessions: Session[];
@@ -17,90 +26,215 @@ type Overview = {
   openAlerts: number;
 };
 
+const DAY_MS = 86_400_000;
+
+/** "Today", "Tomorrow" or a weekday — the label a mentor scans for first. */
+function dayLabel(value: string, today: string, tomorrow: string): string {
+  const key = value.slice(0, 10);
+  if (key === today) return "Today";
+  if (key === tomorrow) return "Tomorrow";
+  return formatDate(value);
+}
+
+function shortDate(offsetDays = 0): string {
+  return new Date(Date.now() + offsetDays * DAY_MS).toISOString().slice(0, 10);
+}
+
 export default async function MentorOverviewPage() {
-  const data = await apiGet<Overview>("/api/mentor/overview");
-  const next = data.upcomingSessions.find((s) => s.status !== "CANCELLED");
+  const result = await load<Overview>("/api/mentor/overview");
+  if (!result.ok) return <PageLoadError title="Mentor overview" error={result.error} />;
+  const data = result.data;
+  const active = data.upcomingSessions.filter((s) => s.status !== "CANCELLED");
+  const next = active[0];
+  const later = active.slice(1);
+  const today = shortDate();
+  const tomorrow = shortDate(1);
+  const todaySessions = active.filter((s) => s.startsAt.slice(0, 10) === today);
+  const learners = data.batches.reduce((sum, batch) => sum + batch._count.enrollments, 0);
+
   return (
-    <PortalPage title="Mentor overview" description="Your batches, today's teaching and what needs attention.">
-      <div className="mb-6 grid gap-4 lg:grid-cols-3">
-        <Card className="animate-rise lg:col-span-2">
-          <CardBody>
-            <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">Next class</p>
+    <PortalPage
+      eyebrow="Mentor desk"
+      title="Your day, in the order it happens"
+      description="Sessions, attendance and mentee notes in one calm column. Open a name to read the full record before you walk into the room."
+      actions={
+        <ButtonLink href="/portal/mentor/schedule" variant="accent" leftIcon={<CalendarDays />}>
+          Open the schedule
+        </ButtonLink>
+      }
+    >
+      <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Card className="overflow-hidden border-ink/10">
+          <CardBody className="flex h-full flex-col gap-5 p-5 sm:p-7">
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-accent uppercase">
+                <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+                {next ? "Next session" : "Nothing booked"}
+              </span>
+              {next ? <StatusBadge status={next.status} /> : null}
+            </div>
+
             {next ? (
               <>
-                <h2 className="mt-3 font-display text-2xl leading-tight text-text">{next.title}</h2>
-                <p className="mt-2 text-sm text-muted">
-                  {next.batch.name} · {next.course.title}
-                </p>
-                <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text">
-                  <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    <CalendarDays aria-hidden className="size-4 text-muted" strokeWidth={1.75} />
-                    {formatDate(next.startsAt)}
+                <div className="flex items-end gap-4">
+                  <span className="font-display text-4xl leading-none tracking-tight text-text tabular-nums sm:text-5xl">
+                    {formatTime(next.startsAt)}
                   </span>
-                  <span className="tabular-nums text-muted">
-                    {formatTime(next.startsAt)}–{formatTime(next.endsAt)}
-                  </span>
-                  <StatusBadge status={next.status} />
-                </p>
-                <p className="mt-4 text-sm text-muted">
-                  Attendance settles automatically from verified presence, so there is nothing to mark by hand unless an
-                  exception is documented.
-                </p>
+                  <span className="pb-1 text-sm text-muted tabular-nums">to {formatTime(next.endsAt)}</span>
+                </div>
+                <div>
+                  <h2 className="font-display text-xl leading-snug text-text sm:text-2xl">{next.title}</h2>
+                  <p className="mt-1 text-sm text-muted">
+                    {next.batch.name} · {next.course.title} · {dayLabel(next.startsAt, today, tomorrow)}
+                  </p>
+                </div>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  {next.status === "LIVE" || next.meetingUrl ? (
+                    <ButtonLink href={next.meetingUrl || `/portal/mentor/schedule`} variant="accent" size="sm" leftIcon={<Video />}>
+                      {next.status === "LIVE" ? "Rejoin the room" : "Open the room"}
+                    </ButtonLink>
+                  ) : null}
+                  <ButtonLink href="/portal/mentor/students" variant="secondary" size="sm" leftIcon={<Users />}>
+                    Open the roster
+                  </ButtonLink>
+                </div>
               </>
             ) : (
               <>
-                <h2 className="mt-3 font-display text-2xl leading-tight text-text">No class scheduled</h2>
-                <p className="mt-2 text-sm text-muted">
-                  Nothing on the calendar across your batches. Batch schedules are set by the academic office.
+                <h2 className="font-display text-xl leading-snug text-text sm:text-2xl">No session on the calendar</h2>
+                <p className="max-w-prose text-sm text-muted">
+                  Nothing is booked across your batches. When your next class needs a slot you can add it yourself — pick the
+                  batch, the day and the time, and it lands in every enrolled student&apos;s schedule.
                 </p>
+                <div className="mt-auto">
+                  <ButtonLink href="/portal/mentor/schedule" variant="accent" size="sm" leftIcon={<CalendarDays />}>
+                    Schedule a class
+                  </ButtonLink>
+                </div>
               </>
             )}
           </CardBody>
         </Card>
 
-        <Card className="animate-rise stagger-1">
-          <CardHeader title="Needs attention" description="Sorted by what blocks a student." />
+        <Card>
+          <CardHeader title="Needs you" description="Sorted by what blocks a student." />
           <CardBody>
-            <ul className="flex flex-col gap-1 text-sm">
+            <ul className="flex flex-col">
               {[
                 { href: "/portal/mentor/grading", label: "Submissions to grade", value: data.pendingSubmissions },
                 { href: "/portal/mentor/library", label: "Labs to review", value: data.pendingLabs },
                 { href: "/portal/mentor/alerts", label: "Open student alerts", value: data.openAlerts },
-              ].map((row) => (
-                <li key={row.label}>
-                  <Link
-                    href={row.href}
-                    className="flex min-h-11 items-center justify-between gap-3 rounded-control px-2 -mx-2 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  >
-                    <span className="text-text">{row.label}</span>
-                    <span className={row.value > 0 ? "font-semibold tabular-nums text-accent" : "tabular-nums text-muted"}>
-                      {row.value}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+                { href: "/portal/mentor/attendance", label: "Attendance exceptions", value: 0, optional: true },
+              ]
+                .filter((row) => !row.optional || row.value > 0)
+                .map((row) => (
+                  <li key={row.label}>
+                    <Link
+                      href={row.href}
+                      className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-control px-2 transition-colors hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      <span className="flex items-center gap-2 text-sm text-text">
+                        {row.label}
+                        <ArrowRight className="size-3.5 text-muted" aria-hidden />
+                      </span>
+                      <span
+                        className={
+                          row.value > 0
+                            ? "rounded-full bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent tabular-nums"
+                            : "text-sm text-muted tabular-nums"
+                        }
+                      >
+                        {row.value}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
             </ul>
           </CardBody>
         </Card>
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon={Users} label="My batches" value={data.batches.length} />
+        <Stat icon={CalendarDays} label="Sessions ahead" value={active.length} />
+        <Stat icon={Users} label="Learners in my batches" value={learners} />
         <Stat icon={ClipboardCheck} label="Submissions to grade" value={data.pendingSubmissions} />
-        <Stat icon={FlaskConical} label="Labs to review" value={data.pendingLabs} />
         <Stat icon={TriangleAlert} label="Open alerts" value={data.openAlerts} tone="danger" />
       </div>
 
       <Card className="mb-6">
-        <CardHeader title="Upcoming sessions" description="Next classes across your batches." />
+        <CardHeader
+          title="Your agenda"
+          description={
+            todaySessions.length > 0
+              ? `${todaySessions.length} ${todaySessions.length === 1 ? "class" : "classes"} today, then the rest of the week.`
+              : "Nothing left today — here is what is coming."
+          }
+          actions={
+            <Link href="/portal/mentor/schedule" className="text-sm font-semibold text-accent hover:underline">
+              Full schedule
+            </Link>
+          }
+        />
         <CardBody>
-          <DataTable<Session>
-            caption="Upcoming sessions"
-            rows={data.upcomingSessions}
-            rowKey={(s) => s.id}
-            empty={{ icon: CalendarDays, title: "No sessions scheduled" }}
-            columns={sessionColumns}
-          />
+          {active.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-8 text-center">
+              <Clock3 className="size-6 text-muted" strokeWidth={1.75} aria-hidden />
+              <p className="font-semibold text-text">The calendar is clear</p>
+              <p className="max-w-sm text-sm text-muted">Book your first class and it appears here for you and your students.</p>
+              <ButtonLink href="/portal/mentor/schedule" size="sm" variant="accent" className="mt-2">
+                Schedule a class
+              </ButtonLink>
+            </div>
+          ) : (
+            <ol className="desk-agenda">
+              {active.slice(0, 8).map((session, index) => {
+                const isToday = session.startsAt.slice(0, 10) === today;
+                const showDay = index === 0 || active[index - 1].startsAt.slice(0, 10) !== session.startsAt.slice(0, 10);
+                return (
+                  <li key={session.id} className="contents">
+                    {showDay ? (
+                      <div className="col-span-2 flex items-center gap-3 pt-1 pb-2 first:pt-0">
+                        <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
+                          {dayLabel(session.startsAt, today, tomorrow)}
+                        </span>
+                        <span className="h-px flex-1 bg-ink-200" aria-hidden />
+                      </div>
+                    ) : null}
+                    <div className="py-3 text-right">
+                      <span className={isToday ? "text-sm font-semibold text-text tabular-nums" : "text-sm text-muted tabular-nums"}>
+                        {formatTime(session.startsAt)}
+                      </span>
+                      <span className="block text-[11px] text-muted tabular-nums">{formatTime(session.endsAt)}</span>
+                    </div>
+                    <div className="relative border-l border-ink-200 py-3 pl-4">
+                      <span
+                        aria-hidden
+                        className={
+                          isToday
+                            ? "absolute -left-[4.5px] top-5 size-2 rounded-full bg-accent ring-4 ring-accent-soft"
+                            : "absolute -left-[4.5px] top-5 size-2 rounded-full bg-ink-300"
+                        }
+                      />
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link
+                            href={`/portal/mentor/schedule`}
+                            className="font-medium text-text hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          >
+                            {session.title}
+                          </Link>
+                          <p className="truncate text-sm text-muted">
+                            {session.batch.name} · {session.course.title}
+                          </p>
+                        </div>
+                        <StatusBadge status={session.status} />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </CardBody>
       </Card>
 
@@ -113,11 +247,24 @@ export default async function MentorOverviewPage() {
             rowKey={(b) => b.id}
             empty={{ title: "You are not assigned to a batch yet" }}
             columns={[
-              { key: "name", header: "Batch", cell: (b) => <span className="font-medium text-ink">{b.name}<span className="block text-xs font-normal text-muted">{b.code}</span></span> },
+              {
+                key: "name",
+                header: "Batch",
+                cell: (b) => (
+                  <Link href={`/portal/mentor/batches/${b.id}`} className="font-medium text-ink hover:text-accent hover:underline">
+                    {b.name}
+                    <span className="block text-xs font-normal text-muted">{b.code}</span>
+                  </Link>
+                ),
+              },
               { key: "course", header: "Course", cell: (b) => b.course.title },
-              { key: "students", header: "Students", cell: (b) => b._count.enrollments },
+              { key: "students", header: "Students", cell: (b) => <span className="tabular-nums">{b._count.enrollments}</span> },
               { key: "role", header: "Role", cell: (b) => <Badge variant="neutral">{b.myRole}</Badge> },
-              { key: "status", header: "Status", cell: (b) => <Badge variant={b.status === "ACTIVE" ? "green" : "neutral"}>{b.status}</Badge> },
+              {
+                key: "status",
+                header: "Status",
+                cell: (b) => <Badge variant={b.status === "ACTIVE" ? "green" : "neutral"}>{b.status}</Badge>,
+              },
             ]}
           />
         </CardBody>
@@ -126,22 +273,21 @@ export default async function MentorOverviewPage() {
   );
 }
 
-const sessionColumns: Column<Session>[] = [
-  { key: "when", header: "When", cell: (s) => <span className="font-medium text-ink">{formatDate(s.startsAt)}<span className="block text-xs font-normal text-muted">{formatTime(s.startsAt)}–{formatTime(s.endsAt)}</span></span> },
-  { key: "class", header: "Class", cell: (s) => s.title },
-  { key: "batch", header: "Batch", hideOnMobile: true, cell: (s) => s.batch.name },
-  { key: "status", header: "Status", cell: (s) => <StatusBadge status={s.status} /> },
-];
-
 function Stat({ icon: Icon, label, value, tone }: { icon: typeof Users; label: string; value: number; tone?: "danger" }) {
   return (
     <Card>
       <CardBody className="flex items-center gap-4">
-        <span className={tone === "danger" ? "flex size-11 items-center justify-center rounded-full bg-rose-50 text-rose-600" : "flex size-11 items-center justify-center rounded-full bg-mist text-brand"}>
+        <span
+          className={
+            tone === "danger"
+              ? "flex size-11 items-center justify-center rounded-full bg-rose-50 text-rose-600"
+              : "flex size-11 items-center justify-center rounded-full bg-accent-soft text-accent"
+          }
+        >
           <Icon className="size-5" aria-hidden />
         </span>
         <span className="flex flex-col">
-          <span className="text-2xl font-semibold text-ink">{value}</span>
+          <span className="text-2xl font-semibold text-ink tabular-nums">{value}</span>
           <span className="text-sm text-muted">{label}</span>
         </span>
       </CardBody>

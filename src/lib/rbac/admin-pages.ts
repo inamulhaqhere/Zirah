@@ -17,6 +17,7 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/courses": ["courses.view"],
   "/admin/curriculum": ["curriculum.approve"],
   "/admin/batches": ["batches.view"],
+  "/admin/classes": ["classes.schedule", "batches.view"],
   "/admin/attendance": ["attendance.view", "attendance.overview"],
   "/admin/progress": ["progress.view", "progress.overview"],
   "/admin/interventions": ["alerts.overview", "alerts.review"],

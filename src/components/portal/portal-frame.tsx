@@ -69,6 +69,7 @@ export const ADMIN_NAV: PortalNavItemDef[] = [
   { href: "/admin/courses", label: "Courses", icon: "BookOpen", permission: "courses.view", section: "Learning" },
   { href: "/admin/curriculum", label: "Curriculum", icon: "ScrollText", permission: "curriculum.approve", section: "Learning" },
   { href: "/admin/batches", label: "Batches", icon: "Layers", permission: "batches.view", section: "Learning" },
+  { href: "/admin/classes", label: "Classes", icon: "Video", permission: ["classes.schedule", "batches.view"], section: "Learning" },
   { href: "/admin/attendance", label: "Attendance", icon: "CalendarCheck", permission: ["attendance.view", "attendance.overview"], section: "Learning" },
   { href: "/admin/progress", label: "Progress", icon: "TrendingUp", permission: ["progress.view", "progress.overview"], section: "Learning" },
   { href: "/admin/interventions", label: "Interventions", icon: "TriangleAlert", permission: ["alerts.overview", "alerts.review"], section: "Learning" },

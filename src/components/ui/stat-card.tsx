@@ -41,7 +41,7 @@ export function StatCard({ label, value, delta, icon: Icon, hint, className }: S
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-muted">{label}</p>
         {Icon && (
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
             <Icon className="size-5" strokeWidth={1.75} aria-hidden />
           </span>
         )}

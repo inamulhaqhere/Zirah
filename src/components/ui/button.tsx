@@ -3,7 +3,7 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "reac
 import { cn } from "./cn";
 import { Spinner } from "./spinner";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -11,6 +11,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
     "bg-red text-white shadow-[0_6px_16px_rgba(216,0,24,0.22)] hover:bg-red-800 hover:shadow-[0_8px_20px_rgba(216,0,24,0.28)] active:bg-red-900",
   secondary:
     "border border-ink bg-transparent text-ink hover:bg-ink hover:text-white active:bg-ink-800",
+  accent:
+    "bg-accent text-accent-fg shadow-[0_6px_16px_rgba(31,111,92,0.22)] hover:bg-accent/90 active:bg-accent/80",
   ghost: "text-ink hover:bg-ink/5 hover:text-red active:bg-ink/10",
   danger: "border border-red-600 bg-white text-red-700 hover:bg-red hover:text-white active:bg-red-800",
 };
