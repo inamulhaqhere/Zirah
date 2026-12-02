@@ -489,13 +489,19 @@
 /* The agenda's time gutter: one quiet column that keeps a day readable. */
 .desk-agenda {
   display: grid;
-  grid-template-columns: 3.5rem 1fr;
+  /* minmax(0,1fr) lets the text column shrink; a bare 1fr floors at max-content
+     and pushes the whole page into horizontal scroll on a phone. */
+  grid-template-columns: 4rem minmax(0, 1fr);
   column-gap: 0.75rem;
+}
+
+.desk-agenda > li > * {
+  min-width: 0;
 }
 
 @media (min-width: 40rem) {
   .desk-agenda {
-    grid-template-columns: 4.5rem 1fr;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
     column-gap: 1rem;
   }
 }

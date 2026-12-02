@@ -199,11 +199,11 @@ export default async function MentorOverviewPage() {
                         <span className="h-px flex-1 bg-ink-200" aria-hidden />
                       </div>
                     ) : null}
-                    <div className="py-3 text-right">
-                      <span className={isToday ? "text-sm font-semibold text-text tabular-nums" : "text-sm text-muted tabular-nums"}>
+                    <div className="py-3 pr-1 text-right">
+                      <span className={isToday ? "text-xs font-semibold text-text tabular-nums whitespace-nowrap sm:text-sm" : "text-xs text-muted tabular-nums whitespace-nowrap sm:text-sm"}>
                         {formatTime(session.startsAt)}
                       </span>
-                      <span className="block text-[11px] text-muted tabular-nums">{formatTime(session.endsAt)}</span>
+                      <span className="block text-[11px] text-muted tabular-nums whitespace-nowrap">{formatTime(session.endsAt)}</span>
                     </div>
                     <div className="relative border-l border-ink-200 py-3 pl-4">
                       <span

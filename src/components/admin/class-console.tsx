@@ -88,10 +88,10 @@ export function ClassRowActions({ session }: { session: SessionRow }) {
   const ended = session.status === "ENDED" || session.status === "CANCELLED";
 
   return (
-    <div className="flex flex-col items-stretch gap-2 md:flex-row md:flex-wrap md:items-center">
+    <div className="flex flex-row flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
       {session.status === "SCHEDULED" ? (
-        <Button size="sm" variant="secondary" leftIcon={<Play />} onClick={() => run("start")} loading={busy === "start"} disabled={pending || busy !== null}>
-          Start
+        <Button size="sm" variant="secondary" leftIcon={<Play />} onClick={() => run("start")} loading={busy === "start"} disabled={pending || busy !== null} className="whitespace-nowrap">
+          <span className="hidden sm:inline">Start</span>
         </Button>
       ) : null}
       {session.status === "LIVE" ? (
@@ -104,10 +104,11 @@ export function ClassRowActions({ session }: { session: SessionRow }) {
           href={session.meetingUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-control px-2.5 text-sm font-semibold text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          title="Join the meeting"
+          className="inline-flex size-9 items-center justify-center rounded-control text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <Video className="size-4" aria-hidden />
-          Join
+          <span className="sr-only">Join the meeting</span>
         </a>
       ) : null}
       {!ended ? (
@@ -121,11 +122,13 @@ export function ClassRowActions({ session }: { session: SessionRow }) {
               setEditing(true);
             }}
             disabled={busy !== null}
+            title="Move this class"
+            className="size-9 px-0"
           >
-            Move
+            <span className="sr-only">Move</span>
           </Button>
-          <Button size="sm" variant="ghost" leftIcon={<Ban />} onClick={() => setRevoking(true)} disabled={busy !== null}>
-            Revoke
+          <Button size="sm" variant="ghost" leftIcon={<Ban />} onClick={() => setRevoking(true)} disabled={busy !== null} title="Revoke this class" className="size-9 px-0">
+            <span className="sr-only">Revoke</span>
           </Button>
         </>
       ) : null}

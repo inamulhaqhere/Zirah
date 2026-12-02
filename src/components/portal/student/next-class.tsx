@@ -44,7 +44,7 @@ export function NextClassHero({ session, timeZone }: { session: SessionItem; tim
             <span className={"size-1.5 rounded-full " + (live ? "animate-pulse bg-red-400" : "bg-red-500")} aria-hidden />
             {live ? "Happening now" : "Next class"}
           </p>
-          <h2 className="mt-2 font-display text-2xl font-bold leading-tight sm:text-3xl">{session.title || courseLabel(session)}</h2>
+          <h2 className="mt-2 font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{session.title || courseLabel(session)}</h2>
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/70">
             <span>{courseLabel(session)}</span>
             {session.batch?.code && <span className="rounded bg-white/10 px-1.5 py-0.5 text-xs font-semibold text-white/80">{session.batch.code}</span>}
