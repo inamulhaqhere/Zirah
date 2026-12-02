@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { PortalShell, Skeleton, type LogoTone, type PortalNavItem } from "@/components/ui";
 import { hasPermission, requirePage } from "@/lib/rbac/guard";
 import { divisionLabel, homeFor, type RoleKey } from "@/lib/client/types";
@@ -119,6 +120,9 @@ export function PortalFrame({ roles, nav, homeHref, title, navLabel, profileHref
 }
 
 async function PortalChrome({ roles, nav, homeHref, title, navLabel, profileHref, brandTone, loginHref, children }: PortalFrameProps) {
+  // Portal chrome is per-user: the session lookup reads the clock (permission expiry) and
+  // cookies, so it must never be prerendered at build time.
+  await connection();
   // No session → the portal's own sign-in (or /login); wrong role → the role's home page.
   const session = await requirePage({ roles, loginPath: loginHref });
   const user = session.user;

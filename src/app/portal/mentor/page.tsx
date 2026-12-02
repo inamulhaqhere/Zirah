@@ -46,7 +46,6 @@ export default async function MentorOverviewPage() {
   const data = result.data;
   const active = data.upcomingSessions.filter((s) => s.status !== "CANCELLED");
   const next = active[0];
-  const later = active.slice(1);
   const today = shortDate();
   const tomorrow = shortDate(1);
   const todaySessions = active.filter((s) => s.startsAt.slice(0, 10) === today);
