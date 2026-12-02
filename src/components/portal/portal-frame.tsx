@@ -27,19 +27,19 @@ export interface PortalFrameProps {
 const STUDENT_HOME = "/portal/student";
 
 export const STUDENT_NAV: PortalNavItemDef[] = [
-  { href: STUDENT_HOME, label: "Overview", icon: "LayoutDashboard" },
-  { href: `${STUDENT_HOME}/courses`, label: "My Courses", icon: "BookOpen" },
-  { href: `${STUDENT_HOME}/payments`, label: "Payments", icon: "CreditCard" },
-  { href: `${STUDENT_HOME}/schedule`, label: "Schedule", icon: "CalendarDays" },
-  { href: `${STUDENT_HOME}/attendance`, label: "Attendance", icon: "CalendarCheck" },
-  { href: `${STUDENT_HOME}/assignments`, label: "Assignments", icon: "NotebookPen" },
-  { href: `${STUDENT_HOME}/quizzes`, label: "Quizzes", icon: "ListChecks" },
-  { href: `${STUDENT_HOME}/labs`, label: "Labs", icon: "FlaskConical" },
-  { href: `${STUDENT_HOME}/timeline`, label: "Timeline", icon: "Milestone" },
-  { href: `${STUDENT_HOME}/certificates`, label: "Certificates", icon: "Award" },
-  { href: `${STUDENT_HOME}/feedback`, label: "Feedback", icon: "Megaphone" },
-  { href: `${STUDENT_HOME}/discover`, label: "Discover", icon: "Compass" },
-  { href: `${STUDENT_HOME}/profile`, label: "Profile", icon: "UserRound" },
+  { href: STUDENT_HOME, label: "Overview", icon: "LayoutDashboard", section: "Learn" },
+  { href: `${STUDENT_HOME}/courses`, label: "My Courses", icon: "BookOpen", section: "Learn" },
+  { href: `${STUDENT_HOME}/schedule`, label: "Schedule", icon: "CalendarDays", section: "Learn" },
+  { href: `${STUDENT_HOME}/assignments`, label: "Assignments", icon: "NotebookPen", section: "Learn" },
+  { href: `${STUDENT_HOME}/quizzes`, label: "Quizzes", icon: "ListChecks", section: "Learn" },
+  { href: `${STUDENT_HOME}/labs`, label: "Labs", icon: "FlaskConical", section: "Learn" },
+  { href: `${STUDENT_HOME}/discover`, label: "Discover", icon: "Compass", section: "Learn" },
+  { href: `${STUDENT_HOME}/attendance`, label: "Attendance", icon: "CalendarCheck", section: "Record" },
+  { href: `${STUDENT_HOME}/timeline`, label: "Timeline", icon: "Milestone", section: "Record" },
+  { href: `${STUDENT_HOME}/certificates`, label: "Certificates", icon: "Award", section: "Record" },
+  { href: `${STUDENT_HOME}/payments`, label: "Payments", icon: "CreditCard", section: "Account" },
+  { href: `${STUDENT_HOME}/feedback`, label: "Feedback", icon: "Megaphone", section: "Account" },
+  { href: `${STUDENT_HOME}/profile`, label: "Profile", icon: "UserRound", section: "Account" },
 ];
 
 export const MENTOR_NAV: PortalNavItemDef[] = [
