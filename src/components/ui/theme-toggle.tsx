@@ -92,34 +92,53 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
     }
   };
 
+  const nextMode: Mode = mode === "system" ? "light" : mode === "light" ? "sepia" : mode === "sepia" ? "dark" : "system";
+  const CurrentIcon = mode === "sepia" ? Sunrise : mode === "dark" ? Moon : mode === "light" ? Sun : Monitor;
+
   return (
-    <div
-      role="group"
-      aria-label="Colour theme"
-      className={cn(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-white/60 p-0.5",
-        className
-      )}
-    >
-      {MODES.map(({ id, label, Icon }) => {
-        const active = mode === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            onClick={() => choose(id)}
-            aria-label={label}
-            aria-pressed={active}
-            title={label}
-            className={cn(
-              "inline-flex size-8 items-center justify-center rounded-full transition-colors",
-              active ? "bg-ink text-white" : "text-ink-500 hover:bg-mist hover:text-ink"
-            )}
-          >
-            {mode === null ? <Sun className="size-4 opacity-60" strokeWidth={1.9} aria-hidden /> : <Icon className="size-4" strokeWidth={1.9} aria-hidden />}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      {/* Phones get one button that cycles: four segments beside the avatar push
+          the page sideways at 390. */}
+      <button
+        type="button"
+        onClick={() => choose(nextMode)}
+        aria-label={`Colour theme: ${mode ?? "system"}. Switch to ${nextMode}.`}
+        title={`Colour theme: ${mode ?? "system"}`}
+        className={cn(
+          "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-mist hover:text-ink sm:hidden",
+          className
+        )}
+      >
+        <CurrentIcon className="size-[18px]" strokeWidth={1.9} aria-hidden />
+      </button>
+      <div
+        role="group"
+        aria-label="Colour theme"
+        className={cn(
+          "hidden shrink-0 items-center gap-0.5 rounded-full border border-line bg-white/60 p-0.5 sm:inline-flex",
+          className
+        )}
+      >
+        {MODES.map(({ id, label, Icon }) => {
+          const active = mode === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => choose(id)}
+              aria-label={label}
+              aria-pressed={active}
+              title={label}
+              className={cn(
+                "inline-flex size-8 items-center justify-center rounded-full transition-colors",
+                active ? "bg-ink text-white" : "text-ink-500 hover:bg-mist hover:text-ink"
+              )}
+            >
+              {mode === null ? <Sun className="size-4 opacity-60" strokeWidth={1.9} aria-hidden /> : <Icon className="size-4" strokeWidth={1.9} aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }

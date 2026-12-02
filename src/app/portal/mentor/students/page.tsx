@@ -93,7 +93,11 @@ export default async function MentorStudentsPage({
         caption="Students in my batches"
         rows={enrollments}
         rowKey={(e) => e.id}
-        empty={{ icon: Users, title: batchId ? "Nobody enrolled in this batch yet" : "No students yet", description: batchId ? "Enrollments appear here once students join this batch." : "Students appear here when they enroll in your batches." }}
+        empty={
+          attentionOnly
+            ? { icon: Users, title: "Nobody needs attention", description: "Every student in this view is active and past the first quarter. Switch to All to see the full roster." }
+            : { icon: Users, title: batchId ? "Nobody enrolled in this batch yet" : "No students yet", description: batchId ? "Enrollments appear here once students join this batch." : "Students appear here when they enroll in your batches." }
+        }
         columns={[
           {
             key: "student", header: "Student",

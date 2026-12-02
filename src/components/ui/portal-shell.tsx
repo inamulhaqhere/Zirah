@@ -737,7 +737,7 @@ export function PortalShell({
           </div>
         </header>
 
-        <main id="portal-content" tabIndex={-1} className="flex-1 py-6 outline-none lg:py-8">
+        <main id="portal-content" tabIndex={-1} className="flex-1 py-6 pb-24 outline-none md:pb-8 lg:py-8">
           {children}
         </main>
       </div>
