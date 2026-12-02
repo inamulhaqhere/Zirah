@@ -3,6 +3,7 @@ import { ClipboardCheck } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
 import { DataTable, StatusBadge } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
+import { GradingQueue } from "@/components/portal/mentor/grading-queue";
 import { apiGet } from "@/lib/client/server";
 import { formatDate, formatScore } from "@/lib/client/format";
 
@@ -23,6 +24,7 @@ export default async function MentorGradingPage() {
   const data = await apiGet<Grading>("/api/mentor/grading");
   return (
     <PortalPage title="Grading" description="Assignment submissions, lab reviews and quiz attempts waiting on you.">
+      <GradingQueue submissions={data.submissions} />
       <Card className="mb-6">
         <CardHeader title="Assignment submissions" description={`${data.submissions.length} submission(s), oldest first.`} />
         <CardBody>

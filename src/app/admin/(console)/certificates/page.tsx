@@ -17,6 +17,9 @@ export default async function CertificatesPage() {
   const certificates = loaded.data;
   return (
     <PortalPage title="Certificates" description="Issue only for completed enrollments; every revocation and reinstatement is recorded.">
+      <div className="mb-5 flex flex-wrap gap-2">
+        <ButtonLink href="/admin/certificates/template" variant="secondary" size="sm">Certificate template</ButtonLink>
+      </div>
       <Card className="mb-6"><CardBody><details><summary className="cursor-pointer font-semibold text-ink">Issue a certificate</summary><div className="mt-4"><JsonForm path="/api/certificates/issue" submitLabel="Issue certificate" fields={[{ name: "enrollmentId", label: "Completed enrollment ID", required: true, help: "The server rejects incomplete enrollments and duplicate certificates." }]} /></div></details></CardBody></Card>
       <DataTable<Certificate> caption="Issued certificates" rows={certificates} rowKey={(c) => c.id} empty={{ title: "No certificates issued", description: "Complete an enrollment before issuing its certificate." }} columns={[
         { key: "id", header: "Certificate", cell: (c) => <span className="font-medium text-ink">{c.certificateId}<span className="block text-xs font-normal text-muted">{c.division.name}</span></span> },

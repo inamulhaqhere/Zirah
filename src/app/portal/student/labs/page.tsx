@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { CircleCheck, Download, ExternalLink, FlaskConical } from "lucide-react";
+import { Download, ExternalLink, FlaskConical } from "lucide-react";
 import { Alert, Badge, ButtonLink, Card, CardBody, CardHeader, EmptyState, PortalPage } from "@/components/ui";
 import { Deferred, LoadError } from "@/components/portal";
 import { LabActions } from "@/components/portal/student/lab-actions";
+import { LabChecklist } from "@/components/portal/student/lab-checklist";
 import { formatMinutes } from "@/lib/client/format";
 import { aiFlagLabels, checklist, completionOf, detailPart, safeUrl, stringList, type LabItem } from "@/lib/client/student";
 import { loadCourseContent } from "@/lib/client/student-data";
@@ -101,31 +102,7 @@ function LabCard({ lab, courseTitle }: LabRow) {
               </ul>
             </section>
           )}
-          {ready.length > 0 && (
-            <section aria-labelledby={`lab-${lab.id}-ready`}>
-              <h3 id={`lab-${lab.id}-ready`} className="text-sm font-semibold text-ink">
-                Before you start
-              </h3>
-              <ul className="mt-2 flex flex-col gap-1.5 text-sm text-ink-700">
-                {ready.map((item, index) => (
-                  <li key={index} className="flex items-start gap-2">
-                    <CircleCheck className="mt-0.5 size-4 shrink-0 text-success-600" strokeWidth={1.75} aria-hidden />
-                    <span>
-                      {item.label}
-                      {item.url && safeUrl(item.url) && (
-                        <>
-                          {" "}
-                          <a href={safeUrl(item.url)} target="_blank" rel="noopener noreferrer" className="font-medium text-red-700 underline-offset-4 hover:underline">
-                            Open link
-                          </a>
-                        </>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {ready.length > 0 && <LabChecklist labId={lab.id} items={ready} />}
         </div>
 
         <div className="flex flex-wrap gap-3">

@@ -5,6 +5,8 @@ import type { NextRequest } from "next/server";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { prisma } from "@/lib/db/client";
 import { requirePermission, requireSession, divisionWhere, assertDivisionAccess } from "@/lib/rbac/guard";
+import { readSetting } from "@/lib/services/admin-settings";
+import { certificateTemplateSchema, DEFAULT_CERTIFICATE_TEMPLATE } from "@/lib/validation/admin";
 import { ok, notFound, conflict, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
 import { NOTIFICATION_TYPES } from "./notifications";
@@ -150,40 +152,76 @@ export async function verifyCertificate(certificateId: string) {
   return certificate;
 }
 
+function hex(value: string) {
+  return rgb(parseInt(value.slice(1, 3), 16) / 255, parseInt(value.slice(3, 5), 16) / 255, parseInt(value.slice(5, 7), 16) / 255);
+}
+
+/** Reads the admin's certificate template; a malformed stored value falls back to the default. */
+async function readCertificateTemplate() {
+  try {
+    const parsed = certificateTemplateSchema.safeParse(await readSetting("certificate_template"));
+    return parsed.success ? parsed.data : DEFAULT_CERTIFICATE_TEMPLATE;
+  } catch {
+    return DEFAULT_CERTIFICATE_TEMPLATE;
+  }
+}
+
 export async function renderCertificatePdf(input: { studentName: string; courseTitle: string; certificateId: string; issueDate: Date; issuer: string }) {
+  const template = await readCertificateTemplate();
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([842, 595]); // A4 landscape
   const ink = rgb(0x17 / 255, 0x1b / 255, 0x29 / 255);
-  const red = rgb(0xd8 / 255, 0, 0x18 / 255);
+  const accent = hex(template.accent);
   const muted = rgb(0x66 / 255, 0x70 / 255, 0x85 / 255);
   const helv = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const serif = await pdf.embedFont(StandardFonts.TimesRoman);
 
-  page.drawRectangle({ x: 24, y: 24, width: 794, height: 547, borderColor: ink, borderWidth: 1.4 });
-  page.drawRectangle({ x: 30, y: 30, width: 782, height: 535, borderColor: red, borderWidth: 2 });
-  page.drawText("Z", { x: 60, y: 505, size: 42, font: bold, color: red });
-  page.drawText("irah", { x: 88, y: 505, size: 42, font: bold, color: ink });
-  page.drawText("A C A D E M Y", { x: 62, y: 484, size: 10, font: bold, color: ink });
-  page.drawText("CERTIFICATE OF COMPLETION", { x: 150, y: 420, size: 30, font: serif, color: ink });
-  page.drawRectangle({ x: 351, y: 400, width: 140, height: 3, color: red });
+  if (template.layout === "modern") {
+    page.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0xfa / 255, 0xf9 / 255, 0xf6 / 255) });
+    page.drawRectangle({ x: 0, y: 0, width: 18, height: 595, color: accent });
+    page.drawRectangle({ x: 18, y: 0, width: 5, height: 595, color: ink });
+    page.drawRectangle({ x: 52, y: 500, width: 90, height: 3, color: accent });
+  } else if (template.layout === "minimal") {
+    page.drawRectangle({ x: 24, y: 24, width: 794, height: 547, borderColor: ink, borderWidth: 0.8 });
+    page.drawRectangle({ x: 40, y: 460, width: 120, height: 2, color: accent });
+  } else {
+    page.drawRectangle({ x: 24, y: 24, width: 794, height: 547, borderColor: ink, borderWidth: 1.4 });
+    page.drawRectangle({ x: 30, y: 30, width: 782, height: 535, borderColor: accent, borderWidth: 2 });
+  }
+
+  if (template.layout !== "modern") {
+    page.drawText("Z", { x: 60, y: 505, size: 42, font: bold, color: accent });
+    page.drawText("irah", { x: 88, y: 505, size: 42, font: bold, color: ink });
+  } else {
+    page.drawText("ZIRAH", { x: 56, y: 505, size: 42, font: bold, color: ink });
+  }
+  page.drawText("A C A D E M Y", { x: template.layout === "modern" ? 58 : 62, y: 484, size: 10, font: bold, color: template.layout === "modern" ? accent : ink });
+  page.drawText(template.heading.toUpperCase(), { x: 150, y: 420, size: template.heading.length > 30 ? 22 : 28, font: serif, color: ink });
+  page.drawRectangle({ x: 351, y: 400, width: 140, height: 3, color: accent });
   const center = (text: string, y: number, size: number, font: typeof helv, color = ink) => {
     const width = font.widthOfTextAtSize(text, size);
     page.drawText(text, { x: (842 - width) / 2, y, size, font, color });
   };
-  center("This certificate is proudly presented to", 355, 12, helv, muted);
+  center(template.presentation, 355, 12, helv, muted);
   center(input.studentName, 305, 30, bold);
   page.drawLine({ start: { x: 180, y: 292 }, end: { x: 662, y: 292 }, thickness: 0.8, color: ink });
-  center("for successfully completing", 265, 11, helv, muted);
+  center(template.completion, 265, 11, helv, muted);
   center(input.courseTitle, 225, 20, bold);
   page.drawLine({ start: { x: 200, y: 212 }, end: { x: 642, y: 212 }, thickness: 0.8, color: ink });
   center(`Issued on: ${input.issueDate.toISOString().slice(0, 10)}`, 180, 11, helv, muted);
   page.drawLine({ start: { x: 80, y: 110 }, end: { x: 260, y: 110 }, thickness: 0.8, color: ink });
   page.drawText(input.issuer, { x: 80, y: 96, size: 10, font: helv, color: ink });
-  page.drawText("Mentor / Authorized Signatory", { x: 80, y: 82, size: 8, font: helv, color: muted });
+  page.drawText(template.signatureLabel, { x: 80, y: 82, size: 8, font: helv, color: muted });
   page.drawLine({ start: { x: 580, y: 110 }, end: { x: 762, y: 110 }, thickness: 0.8, color: ink });
   page.drawText(`Certificate ID: ${input.certificateId}`, { x: 580, y: 96, size: 10, font: helv, color: ink });
   page.drawText("Verify at /verify/" + input.certificateId, { x: 580, y: 82, size: 8, font: helv, color: muted });
-  center("MASTERY. ORIGINALITY. BELONGING.", 52, 8, helv, muted);
+  if (template.showSeal) {
+    page.drawCircle({ x: 700, y: 455, size: 34, borderColor: accent, borderWidth: 1.6 });
+    page.drawCircle({ x: 700, y: 455, size: 26, borderColor: accent, borderWidth: 0.7 });
+    center("ZIRAH", 458, 9, bold, accent);
+    page.drawText("VERIFIED", { x: 681, y: 442, size: 6, font: helv, color: accent });
+  }
+  center(template.footerNote.toUpperCase(), 52, 8, helv, muted);
   return pdf.save();
 }

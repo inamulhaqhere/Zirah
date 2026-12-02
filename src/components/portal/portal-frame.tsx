@@ -2,6 +2,10 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PortalShell, Skeleton, type LogoTone, type PortalNavItem } from "@/components/ui";
+import { ToastProvider } from "@/components/ui/toast";
+import { MobileTabBar } from "@/components/ui/mobile-tab-bar";
+
+type DeskKey = "student" | "mentor" | "admin";
 import { hasPermission, requirePage } from "@/lib/rbac/guard";
 import { divisionLabel, homeFor, type RoleKey } from "@/lib/client/types";
 
@@ -75,6 +79,7 @@ export const ADMIN_NAV: PortalNavItemDef[] = [
   { href: "/admin/attendance", label: "Attendance", icon: "CalendarCheck", permission: ["attendance.view", "attendance.overview"], section: "Learning" },
   { href: "/admin/progress", label: "Progress", icon: "TrendingUp", permission: ["progress.view", "progress.overview"], section: "Learning" },
   { href: "/admin/interventions", label: "Interventions", icon: "TriangleAlert", permission: ["alerts.overview", "alerts.review"], section: "Learning" },
+  { href: "/admin/approvals", label: "Approvals", icon: "FileCheck2", permission: ["payments.record", "students.enroll", "alerts.review", "inquiries.manage"], section: "Operations" },
   { href: "/admin/certificates", label: "Certificates", icon: "Award", permission: "certificates.view", section: "Learning" },
   { href: "/admin/payments", label: "Payments", icon: "Wallet", permission: "payments.record", section: "Operations" },
   { href: "/admin/inquiries", label: "Inquiries", icon: "MailOpen", permission: "inquiries.manage", section: "Operations" },
@@ -137,20 +142,29 @@ async function PortalChrome({ roles, nav, homeHref, title, navLabel, profileHref
   const items = nav.filter((item) => canSee(item.permission, user));
   if (items.length === 0) redirect("/forbidden");
 
+  const desk: DeskKey | undefined =
+    homeHref === STUDENT_HOME ? "student" : homeHref.includes("/mentor") ? "mentor" : homeHref.includes("admin") ? "admin" : undefined;
+  const tabs = items.slice(0, 5).map(({ href, label, icon }) => ({ href, label, icon }));
+
   return (
-    <PortalShell
-      nav={items}
-      user={{ name: [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || "Unnamed", email: user.email }}
-      divisionLabel={user.roleKey === "SUPER_ADMIN" ? "All divisions" : divisionLabel(user.divisionCode) ?? undefined}
-      homeHref={homeHref}
-      brandTone={brandTone}
-      profileHref={profileHref ?? `${homeHref}/profile`}
-      title={title}
-      navLabel={navLabel ?? title}
-      notificationsHref={`${homeHref}/notifications`}
-    >
-      {children}
-    </PortalShell>
+    <div data-desk={desk} className="contents">
+      <ToastProvider>
+        <PortalShell
+          nav={items}
+          user={{ name: [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || "Unnamed", email: user.email }}
+          divisionLabel={user.roleKey === "SUPER_ADMIN" ? "All divisions" : divisionLabel(user.divisionCode) ?? undefined}
+          homeHref={homeHref}
+          brandTone={brandTone}
+          profileHref={profileHref ?? `${homeHref}/profile`}
+          title={title}
+          navLabel={navLabel ?? title}
+          notificationsHref={`${homeHref}/notifications`}
+        >
+          {children}
+        </PortalShell>
+        <MobileTabBar items={tabs} />
+      </ToastProvider>
+    </div>
   );
 }
 

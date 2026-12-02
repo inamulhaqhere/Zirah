@@ -545,6 +545,40 @@
   --desk-band-glow: #17342c;
 }
 
+/* One accent per portal, so a mentor never confuses their desk with the
+   admin console. The values keep AA contrast on the warm paper surface. */
+[data-desk="student"] .zirah-desk {
+  --z-accent: #0f6470;
+  --z-accent-fg: #ffffff;
+  --z-accent-soft: #e2efef;
+  --zirah-focus: #0f6470;
+}
+[data-desk="admin"] .zirah-desk {
+  --z-accent: #2c3444;
+  --z-accent-fg: #ffffff;
+  --z-accent-soft: #e8ebef;
+  --zirah-focus: #2c3444;
+}
+:root[data-theme="dark"] [data-desk="student"] .zirah-desk {
+  --z-accent: #63c4ce;
+  --z-accent-fg: #0a1518;
+  --z-accent-soft: #16313a;
+  --zirah-focus: #63c4ce;
+}
+:root[data-theme="dark"] [data-desk="admin"] .zirah-desk {
+  --z-accent: #c9ceda;
+  --z-accent-fg: #12151b;
+  --z-accent-soft: #262a33;
+  --zirah-focus: #c9ceda;
+}
+
+/* The phone tab bar is fixed; content must not hide behind it. */
+@media (max-width: 767px) {
+  .zirah-desk main {
+    padding-bottom: 4.5rem;
+  }
+}
+
 /* Every control takes the small radius, including the pill buttons the desk
    inherited; the hero below is the one place with the large face. */
 .zirah-desk :is(button, input, select, textarea, [data-slot="button"]) {

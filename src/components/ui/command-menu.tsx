@@ -21,6 +21,40 @@ export interface CommandAction {
   run: () => void | Promise<void>;
 }
 
+interface RemoteHit {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+}
+
+interface RemoteGroup {
+  id: string;
+  label: string;
+  items: RemoteHit[];
+}
+
+const RECENTS_KEY = "zirah-command-recents";
+
+function readRecents(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENTS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string").slice(0, 4) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecent(href: string) {
+  try {
+    const next = [href, ...readRecents().filter((value) => value !== href)].slice(0, 4);
+    window.localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode: recents are a convenience, not a promise */
+  }
+}
+
 /** Small typo-tolerant match: every letter of the query appears in order. */
 function fuzzy(haystack: string, needle: string): boolean {
   if (!needle) return true;
@@ -49,24 +83,29 @@ export function filterCommands(items: CommandItem[], query: string): CommandItem
 }
 
 /**
- * ⌘K destination jump for portals with more destinations than a rail can hold.
- * The dialog traps focus, restores it to the trigger on close, and navigates
- * with the keyboard alone.
+ * ⌘K jump list. Destinations and in-place actions filter locally; when a
+ * `recordsEndpoint` is given, students, courses, payments and certificates are
+ * searched server-side and grouped under their own headings.
  */
 export function CommandMenu({
   items,
   actions = [],
   label = "Search pages",
+  recordsEndpoint = "/api/search",
 }: {
   items: CommandItem[];
   actions?: CommandAction[];
   label?: string;
+  recordsEndpoint?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [running, setRunning] = useState<string | null>(null);
+  const [groups, setGroups] = useState<RemoteGroup[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [recents, setRecents] = useState<string[]>([]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -78,11 +117,28 @@ export function CommandMenu({
       query
     );
     const pageHits = filterCommands(items, query);
+    const recordHits = groups.flatMap((group) =>
+      group.items.map((item) => ({
+        href: item.href,
+        label: item.title,
+        subtitle: item.subtitle,
+        section: group.label,
+        kind: "record" as const,
+      }))
+    );
+    const recentHits = query.trim()
+      ? []
+      : recents
+          .map((href) => items.find((item) => item.href === href))
+          .filter((item): item is CommandItem => Boolean(item))
+          .map((item) => ({ ...item, section: "Recent" }));
     return [
+      ...recentHits.map((hit) => ({ ...hit, kind: "page" as const })),
       ...actionHits.map((hit) => ({ ...hit, kind: "action" as const })),
+      ...recordHits,
       ...pageHits.map((hit) => ({ ...hit, kind: "page" as const })),
     ];
-  }, [actions, items, query]);
+  }, [actions, items, query, groups, recents]);
   const results = entries;
 
   const close = () => {
@@ -104,8 +160,42 @@ export function CommandMenu({
   }, []);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open) {
+      setRecents(readRecents());
+      inputRef.current?.focus();
+    }
   }, [open]);
+
+  useEffect(() => {
+    const needle = query.trim();
+    if (!open || !recordsEndpoint || needle.length < 2) {
+      setGroups([]);
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`${recordsEndpoint}?q=${encodeURIComponent(needle)}`, {
+          signal: controller.signal,
+          headers: { accept: "application/json" },
+        });
+        if (!response.ok) return;
+        const body: { data?: { groups?: RemoteGroup[] } } = await response.json();
+        setGroups(body.data?.groups ?? []);
+      } catch {
+        /* aborted or offline: keep the page list usable */
+      } finally {
+        setSearching(false);
+      }
+    }, 180);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      setSearching(false);
+    };
+  }, [open, query, recordsEndpoint]);
 
   useEffect(() => {
     if (!open) return;
@@ -114,6 +204,7 @@ export function CommandMenu({
   }, [active, open]);
 
   const go = (href: string) => {
+    writeRecent(href);
     close();
     router.push(href);
   };
@@ -206,8 +297,8 @@ export function CommandMenu({
                 aria-controls="command-results"
                 aria-autocomplete="list"
                 aria-activedescendant={results[active] ? `command-option-${active}` : undefined}
-                aria-label="Go to page"
-                placeholder="Go to a page…"
+                aria-label="Search pages and records"
+                placeholder="Search pages, students, courses…"
                 className="h-12 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
               />
               <kbd className="shrink-0 rounded-control border border-line px-1.5 py-0.5 text-[11px] text-muted">esc</kbd>
@@ -215,11 +306,13 @@ export function CommandMenu({
 
             <ul ref={listRef} id="command-results" role="listbox" aria-label="Destinations" className="max-h-[52vh] overflow-y-auto p-1.5">
               {results.length === 0 && (
-                <li className="px-3 py-6 text-center text-sm text-muted">Nothing matches “{query}”.</li>
+                <li className="px-3 py-6 text-center text-sm text-muted">
+                  {searching ? "Searching records…" : `Nothing matches “${query}”.`}
+                </li>
               )}
               {results.map((item, index) => (
                 <li
-                  key={`${item.kind}-${item.href}`}
+                  key={`${item.kind}-${item.href}-${index}`}
                   id={`command-option-${index}`}
                   role="option"
                   aria-selected={index === active}
@@ -251,7 +344,12 @@ export function CommandMenu({
                         index === active ? "bg-accent-soft text-ink" : "text-ink-700"
                       )}
                     >
-                      <span className="flex-1 truncate font-medium">{item.label}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{item.label}</span>
+                        {"subtitle" in item && item.subtitle && (
+                          <span className="block truncate text-xs text-muted">{item.subtitle}</span>
+                        )}
+                      </span>
                       {item.section && <span className="shrink-0 text-xs text-muted">{item.section}</span>}
                       {index === active && <CornerDownLeft className="size-3.5 shrink-0 text-muted" aria-hidden />}
                     </Link>

@@ -7,7 +7,7 @@ import type { SessionUser } from "@/lib/rbac/guard";
 import { audit } from "@/lib/audit/index";
 import { auditRequest, type ClientInfo } from "@/lib/api/request";
 import { ATTENDANCE_POLICY_KEY, DEFAULT_ATTENDANCE_POLICY } from "@/lib/db/seed-base";
-import { attendancePolicySchema, platformSettingSchema } from "@/lib/validation/admin";
+import { attendancePolicySchema, certificateTemplateSchema, DEFAULT_CERTIFICATE_TEMPLATE, platformSettingSchema } from "@/lib/validation/admin";
 
 const SETTING_DEFINITIONS: Record<string, { description: string; schema: z.ZodType; defaultValue: unknown }> = {
   [ATTENDANCE_POLICY_KEY]: {
@@ -19,6 +19,11 @@ const SETTING_DEFINITIONS: Record<string, { description: string; schema: z.ZodTy
     description: "Public-facing platform details (application name, support email).",
     schema: platformSettingSchema,
     defaultValue: { appName: "ZIRAH Academy", supportEmail: null },
+  },
+  certificate_template: {
+    description: "Heading, wording, accent colour and layout of every issued certificate PDF.",
+    schema: certificateTemplateSchema,
+    defaultValue: DEFAULT_CERTIFICATE_TEMPLATE,
   },
 };
 

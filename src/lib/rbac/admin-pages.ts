@@ -22,6 +22,8 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/progress": ["progress.view", "progress.overview"],
   "/admin/interventions": ["alerts.overview", "alerts.review"],
   "/admin/certificates": ["certificates.view"],
+  "/admin/certificates/template": ["certificates.view"],
+  "/admin/approvals": ["payments.record", "students.enroll", "alerts.review", "inquiries.manage"],
   "/admin/payments": ["payments.record"],
   "/admin/inquiries": ["inquiries.manage"],
   "/admin/testimonials": ["settings.manage"],

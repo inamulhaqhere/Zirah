@@ -144,3 +144,32 @@ export const paymentListShape = {
 };
 
 export const reportShape = { divisionId: z.string().trim().min(1).max(64).optional(), from: optionalDate, to: optionalDate };
+// ---------- Certificate template ----------
+
+export const CERTIFICATE_LAYOUTS = ["classic", "modern", "minimal"] as const;
+
+export const certificateTemplateSchema = z
+  .object({
+    heading: z.string().trim().min(4, "Heading is too short.").max(60),
+    presentation: z.string().trim().min(4).max(120),
+    completion: z.string().trim().min(4).max(120),
+    signatureLabel: z.string().trim().min(3).max(60),
+    footerNote: z.string().trim().max(80),
+    accent: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a six-digit hex colour."),
+    layout: z.enum(CERTIFICATE_LAYOUTS),
+    showSeal: z.boolean(),
+  })
+  .strict();
+
+export type CertificateTemplate = z.infer<typeof certificateTemplateSchema>;
+
+export const DEFAULT_CERTIFICATE_TEMPLATE: CertificateTemplate = {
+  heading: "Certificate of completion",
+  presentation: "This certificate is proudly presented to",
+  completion: "for successfully completing",
+  signatureLabel: "Mentor / Authorized Signatory",
+  footerNote: "Mastery. Originality. Belonging.",
+  accent: "#1f6f5c",
+  layout: "classic",
+  showSeal: true,
+};
