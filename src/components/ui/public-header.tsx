@@ -48,7 +48,7 @@ interface ActiveNavProps {
 }
 
 const LINK =
-  "rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-offset-2";
+  "whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-offset-2 xl:px-4";
 
 function NavList({
   links,
@@ -132,10 +132,10 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
 
   return (
     <header ref={panelRef} className={cn("sticky top-0 z-40 border-b border-line/70 zirah-glass", className)}>
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-18 lg:gap-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-18 lg:gap-4 lg:px-8">
         <Logo variant="lockup" tone="dark" height={32} className="h-7 w-auto sm:h-8" />
 
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label="Main" className="hidden 2xl:block">
           <div className="rounded-full border border-line/70 bg-white/70 p-1">
             <Suspense fallback={<NavList links={links} pathname={null} />}>
               <ActiveNav links={links} />
@@ -144,7 +144,9 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <ThemeToggle className="hover:bg-white/80 hover:text-red" />
+          <span className="hidden sm:inline-flex">
+            <ThemeToggle className="hover:bg-white/80 hover:text-red" />
+          </span>
           <Link href={PUBLIC_HEADER_LINKS.search} aria-label="Search courses" className={ICON_BUTTON}>
             <Search className="size-5" strokeWidth={1.75} aria-hidden />
           </Link>
@@ -160,7 +162,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
           <button
             ref={menuButtonRef}
             type="button"
-            className={cn(ICON_BUTTON, "lg:hidden")}
+            className={cn(ICON_BUTTON, "2xl:hidden")}
             aria-expanded={open}
             aria-controls="public-mobile-menu"
             onClick={() => setOpen((value) => !value)}
@@ -174,13 +176,17 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
       <div
         id="public-mobile-menu"
         hidden={!open}
-        className="border-t border-line/70 bg-white/95 backdrop-blur-lg lg:hidden"
+        className="border-t border-line/70 bg-white/95 backdrop-blur-lg 2xl:hidden"
       >
         <nav aria-label="Main" className="px-3 py-3">
           <Suspense fallback={<NavList links={links} pathname={null} vertical />}>
             <ActiveNav links={links} vertical onNavigate={() => setOpen(false)} />
           </Suspense>
         </nav>
+        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:hidden">
+          <span className="text-sm font-semibold text-ink-700">Theme</span>
+          <ThemeToggle />
+        </div>
         <div className="flex flex-col gap-2 border-t border-line px-4 py-4 sm:flex-row sm:items-center">
           <Link
             href={PUBLIC_HEADER_LINKS.login}

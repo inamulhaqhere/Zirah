@@ -116,7 +116,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
               active ? "bg-ink text-white" : "text-ink-500 hover:bg-mist hover:text-ink"
             )}
           >
-            {mode === null ? <span aria-hidden className="size-4" /> : <Icon className="size-4" strokeWidth={1.9} aria-hidden />}
+            {mode === null ? <Sun className="size-4 opacity-60" strokeWidth={1.9} aria-hidden /> : <Icon className="size-4" strokeWidth={1.9} aria-hidden />}
           </button>
         );
       })}
