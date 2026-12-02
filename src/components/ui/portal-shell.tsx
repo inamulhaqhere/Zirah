@@ -4,15 +4,23 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { KeyboardEvent } from "react";
 import {
+  ArrowUp,
+  Check,
   ChevronsLeft,
   ChevronsRight,
+  Keyboard,
+  Link2,
   LogOut,
   Menu,
+  Printer,
   UserRound,
   X,
 } from "lucide-react";
 import { NAV_ICONS, type NavIconName } from "./nav-icons";
 import { CommandMenu, type CommandAction, type CommandItem } from "./command-menu";
+import { ConnectionStatus } from "./connection-status";
+import { NavHint } from "./nav-hint";
+import { ShortcutsSheet, type ShortcutJump } from "./shortcuts-sheet";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { Badge } from "./badge";
@@ -73,6 +81,8 @@ const SIDEBAR_WIDE = "w-64";
 const SIDEBAR_NARROW = "w-[76px]";
 const MAIN_WIDE = "md:pl-[76px] lg:pl-64";
 const MAIN_NARROW = "md:pl-[76px]";
+/** Remembers whether the desktop rail is collapsed. */
+const RAIL_KEY = "zirah-rail-collapsed";
 
 const NAV_ITEM = "portal-nav-item flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium";
 
@@ -156,6 +166,7 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
                       <span className="absolute right-2 top-2 size-1.5 rounded-full bg-accent" aria-hidden />
                     ) : null}
                     {item.badge && !collapsed ? <span className="sr-only">, {item.badge} needing you</span> : null}
+                    <NavHint className={active ? "opacity-100" : undefined} />
                   </Link>
                 </li>
               );
@@ -190,12 +201,15 @@ function UserMenu({
   user,
   profileHref,
   onLogout,
+  onShowShortcuts,
 }: {
   user: PortalUser;
   profileHref: string;
   onLogout: () => void;
+  onShowShortcuts: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const firstItemRef = useRef<HTMLAnchorElement>(null);
@@ -212,6 +226,27 @@ function UserMenu({
   useEffect(() => {
     if (open) firstItemRef.current?.focus();
   }, [open]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2200);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const copyPageLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const printPage = () => {
+    setOpen(false);
+    // A frame later: the menu is gone before the print preview is painted.
+    requestAnimationFrame(() => window.print());
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
@@ -273,8 +308,43 @@ function UserMenu({
             <button
               type="button"
               role="menuitem"
+              onClick={copyPageLink}
+              className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-mist"
+            >
+              {copied ? (
+                <Check className="size-[18px] text-success-700" strokeWidth={2} aria-hidden />
+              ) : (
+                <Link2 className="size-[18px]" strokeWidth={1.75} aria-hidden />
+              )}
+              <span aria-live="polite">{copied ? "Link copied" : "Copy page link"}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={printPage}
+              className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-mist"
+            >
+              <Printer className="size-[18px]" strokeWidth={1.75} aria-hidden />
+              Print this page
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onShowShortcuts();
+              }}
+              className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-mist"
+            >
+              <Keyboard className="size-[18px]" strokeWidth={1.75} aria-hidden />
+              Keyboard shortcuts
+              <kbd className="ml-auto rounded border border-line px-1.5 text-[11px] text-muted">?</kbd>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               onClick={onLogout}
-              className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-red-700 transition-colors hover:bg-red-50"
+              className="mt-1 flex w-full items-center gap-3 rounded-control border-t border-line px-3 py-2 text-left text-sm text-red-700 transition-colors hover:bg-red-50"
             >
               <LogOut className="size-[18px]" strokeWidth={1.75} aria-hidden />
               Log out
@@ -339,15 +409,53 @@ export function PortalShell({
   className,
 }: PortalShellProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const wide = useMediaQuery("(min-width: 1024px)");
   // Under 1024px the rail stays on screen but sheds its labels: icons only,
   // with the accessible name kept on each link.
   const railCollapsed = collapsed || !wide;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const scrolled = useScrolled();
+  const [showTop, setShowTop] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const pathname = usePathname();
+
+  // The rail keeps the width the user chose, across pages and visits.
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(RAIL_KEY) === "1");
+    } catch {
+      // Storage denied: the rail simply starts expanded.
+    }
+  }, []);
+
+  const toggleCollapsed = () => {
+    setCollapsed((value) => {
+      const next = !value;
+      try {
+        window.localStorage.setItem(RAIL_KEY, next ? "1" : "0");
+      } catch {
+        // Storage denied: the choice lasts for this visit.
+      }
+      return next;
+    });
+  };
+
+  // A new page starts at the top; an in-page hash keeps its own target.
+  useEffect(() => {
+    if (window.location.hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [pathname]);
+
+  // A long list offers a way back to the top without a hard flick.
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 900);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Mobile drawer: lock the page, close on Escape, move focus in and back.
   useEffect(() => {
@@ -389,6 +497,61 @@ export function PortalShell({
     router.replace("/login");
     router.refresh();
   };
+
+  // Keyboard map: `?` opens the list, `g` then a letter jumps to that page,
+  // Shift+Q signs out. Typing in a field never triggers any of it.
+  useEffect(() => {
+    let armedUntil = 0;
+    const isTyping = (target: EventTarget | null) => {
+      const node = target as HTMLElement | null;
+      if (!node || !node.tagName) return false;
+      const tag = node.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || node.isContentEditable;
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTyping(event.target)) return;
+
+      if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (event.shiftKey && event.key === "Q") {
+        event.preventDefault();
+        void logout();
+        return;
+      }
+      const now = Date.now();
+      if (event.key === "g" && !event.shiftKey) {
+        armedUntil = now + 1200;
+        return;
+      }
+      if (now < armedUntil) {
+        const key = event.key.toLowerCase();
+        const target = nav.find((item) => item.label[0]?.toLowerCase() === key);
+        armedUntil = 0;
+        if (target) {
+          event.preventDefault();
+          router.push(target.href);
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+    // `logout` closes over router only; nav is the jump table.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav, router]);
+
+  // Letters that are unambiguous among this portal's destinations.
+  const jumps: ShortcutJump[] = [];
+  const seenLetters = new Set<string>();
+  for (const item of nav) {
+    const letter = item.label[0]?.toLowerCase();
+    if (!letter || seenLetters.has(letter)) continue;
+    seenLetters.add(letter);
+    jumps.push({ key: letter, label: item.label });
+  }
 
   const sidebarDark = brandTone === "dark";
   const student = useStudentChrome();
@@ -440,6 +603,7 @@ export function PortalShell({
       >
         Skip to content
       </a>
+      <ConnectionStatus />
 
       {/* Desktop sidebar — icons only below 1024px */}
       <aside
@@ -454,7 +618,7 @@ export function PortalShell({
         <div className={cn("shrink-0 border-t p-3", sidebarDark ? "border-white/10" : "border-line")}>
           <button
             type="button"
-            onClick={() => setCollapsed((value) => !value)}
+            onClick={toggleCollapsed}
             aria-expanded={!railCollapsed}
             aria-label={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
@@ -568,7 +732,7 @@ export function PortalShell({
               )}
               <ThemeToggle className="hover:bg-mist hover:text-ink" />
               <NotificationBell seeAllHref={notificationsHref} />
-              <UserMenu user={user} profileHref={profileHref} onLogout={logout} />
+              <UserMenu user={user} profileHref={profileHref} onLogout={logout} onShowShortcuts={() => setShortcutsOpen(true)} />
             </div>
           </div>
         </header>
@@ -577,6 +741,17 @@ export function PortalShell({
           {children}
         </main>
       </div>
+      <ShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} jumps={jumps} />
+      {showTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Back to top"
+          className="fixed right-4 bottom-24 z-40 grid size-11 place-items-center rounded-full border border-line bg-white text-ink shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:bottom-6 print:hidden"
+        >
+          <ArrowUp className="size-5" strokeWidth={2} aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

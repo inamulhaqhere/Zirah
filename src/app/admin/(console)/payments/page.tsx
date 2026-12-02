@@ -1,6 +1,6 @@
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, FilterTabs, PaginationLinks } from "@/components/ui";
-import { DataTable, PageLoadError, StatusBadge, type SortDirection } from "@/components/portal";
+import { DataTable, ExportCsv, PageLoadError, StatusBadge, type SortDirection } from "@/components/portal";
 import { PaymentReview } from "@/components/portal/payment-review";
 import { loadRaw } from "@/lib/client/server";
 import { formatDateTime, formatMoney, personName } from "@/lib/client/format";
@@ -35,7 +35,29 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   };
   const pageCount = Math.max(1, Math.ceil(result.total / result.pageSize));
   return (
-    <PortalPage title="Payments" description="External payments recorded by authorized staff. No gateway or automatic payment success is simulated.">
+    <PortalPage
+      title="Payments"
+      description="External payments recorded by authorized staff. No gateway or automatic payment success is simulated."
+      actions={
+        <ExportCsv
+          filename={`zirah-payments-${new Date().toISOString().slice(0, 10)}.csv`}
+          headers={["Student", "Email", "Course", "Division", "Amount", "Currency", "Reference", "Provider", "Status", "Recorded (UTC)", "Recorded by"]}
+          rows={result.data.map((p) => [
+            personName(p.student),
+            p.student.email,
+            p.enrollment.course.code,
+            p.enrollment.division.code,
+            p.amount,
+            p.currency,
+            p.providerReference,
+            p.provider,
+            p.status,
+            new Date(p.createdAt).toISOString(),
+            p.recordedBy ? personName(p.recordedBy) : "",
+          ])}
+        />
+      }
+    >
       <FilterTabs
         label="Filter payments by status"
         className="mb-5"

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { PortalPage, Progress } from "@/components/ui";
-import { DataTable, StatusBadge } from "@/components/portal";
+import { DataTable, ExportCsv, StatusBadge } from "@/components/portal";
 import { apiGet } from "@/lib/client/server";
 
 export const metadata: Metadata = { title: "Students" };
@@ -22,21 +22,73 @@ export default async function MentorStudentsPage({
   const params = await searchParams;
   const batchParam = params.batch;
   const batchId = Array.isArray(batchParam) ? batchParam[0] : batchParam;
+  const viewParam = params.view;
+  const attentionOnly = (Array.isArray(viewParam) ? viewParam[0] : viewParam) === "attention";
   const all = await apiGet<Enrollment[]>("/api/mentor/students");
-  const enrollments = batchId ? all.filter((row) => row.batch?.id === batchId) : all;
+  const inBatch = batchId ? all.filter((row) => row.batch?.id === batchId) : all;
+  // Stalled: barely started, or not in good standing on either record.
+  const needsAttention = (row: Enrollment) =>
+    Number(row.progressPct) < 25 || row.status !== "ACTIVE" || row.student.status !== "ACTIVE";
+  const attentionCount = inBatch.filter(needsAttention).length;
+  const enrollments = attentionOnly ? inBatch.filter(needsAttention) : inBatch;
   const rosterOf = batchId ? all.find((row) => row.batch?.id === batchId)?.batch?.name : null;
+  const keepBatch = batchId ? `&batch=${encodeURIComponent(batchId)}` : "";
   return (
     <PortalPage
       title="Students"
       description={rosterOf ? `Roster for ${rosterOf}.` : "Everyone enrolled in your batches, newest first."}
       actions={
-        batchId ? (
-          <Link href="/portal/mentor/students" className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-soft">
-            Show all students
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/portal/mentor/students?view=all${keepBatch}`}
+            aria-current={attentionOnly ? undefined : "page"}
+            className={
+              attentionOnly
+                ? "inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-muted hover:bg-mist"
+                : "inline-flex min-h-11 items-center rounded-control bg-ink px-3 text-sm font-semibold text-white"
+            }
+          >
+            All {inBatch.length}
           </Link>
-        ) : null
+          <Link
+            href={`/portal/mentor/students?view=attention${keepBatch}`}
+            aria-current={attentionOnly ? "page" : undefined}
+            className={
+              attentionOnly
+                ? "inline-flex min-h-11 items-center gap-1.5 rounded-control bg-red-700 px-3 text-sm font-semibold text-white"
+                : "inline-flex min-h-11 items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-red-700 hover:bg-red-50"
+            }
+          >
+            Needs attention {attentionCount}
+          </Link>
+          {batchId ? (
+            <Link href="/portal/mentor/students" className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-accent hover:bg-accent-soft">
+              Show all students
+            </Link>
+          ) : null}
+          <ExportCsv
+            filename={`zirah-roster-${new Date().toISOString().slice(0, 10)}.csv`}
+            headers={["Student", "Email", "Course", "Batch", "Progress %", "Status", "Student status"]}
+            rows={enrollments.map((e) => [
+              `${e.student.firstName} ${e.student.lastName}`,
+              e.student.email,
+              e.course.code,
+              e.batch?.name ?? "",
+              Math.round(Number(e.progressPct)),
+              e.status,
+              e.student.status,
+            ])}
+          />
+        </div>
       }
     >
+      {attentionOnly && (
+        <p className="mb-4 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {attentionCount === 0
+            ? "Nobody is behind right now. Every student you teach is active and past the first quarter."
+            : "Students below 25% progress, or not in good standing. Reach out before they drop off."}
+        </p>
+      )}
       <DataTable<Enrollment>
         caption="Students in my batches"
         rows={enrollments}

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { NotebookPen } from "lucide-react";
 import { PortalPage } from "@/components/ui";
 import { DataTable, Deferred, LoadError, StatusBadge, type Column } from "@/components/portal";
-import { dateAttributes, formatDateTime, formatNumber, formatScore } from "@/lib/client/format";
+import { dateAttributes, dueState, formatDateTime, formatNumber, formatScore } from "@/lib/client/format";
 import { rowsOf } from "@/lib/client/api";
 import { load, sessionUser } from "@/lib/client/server";
 import { assignmentState, assignmentStateLabel, courseLabel, submissionOf, type AssignmentItem } from "@/lib/client/student";
@@ -59,7 +59,7 @@ function columns(timeZone: string | null): Column<AssignmentItem>[] {
       key: "due",
       header: "Due",
       className: "whitespace-nowrap",
-      cell: (row) => (row.dueAt ? <time {...dateAttributes(row.dueAt)}>{formatDateTime(row.dueAt, timeZone)}</time> : "—"),
+      cell: (row) => (row.dueAt ? <DueLabel dueAt={row.dueAt} timeZone={timeZone} /> : "—"),
     },
     { key: "state", header: "Status", cell: (row) => <StatusBadge status={badgeStatus(row)}>{assignmentStateLabel(assignmentState(row))}</StatusBadge> },
     {
@@ -74,6 +74,28 @@ function columns(timeZone: string | null): Column<AssignmentItem>[] {
       },
     },
   ];
+}
+
+/** The due time with how long is left, so a deadline reads without arithmetic. */
+function DueLabel({ dueAt, timeZone }: { dueAt: unknown; timeZone: string | null }) {
+  const due = dueState(dueAt as never);
+  if (!due) return <>—</>;
+  return (
+    <span className="flex flex-col gap-1">
+      <time {...dateAttributes(dueAt as never)}>{formatDateTime(dueAt as never, timeZone)}</time>
+      <span
+        className={
+          due.tone === "overdue"
+            ? "w-fit rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+            : due.tone === "soon"
+              ? "w-fit rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent"
+              : "w-fit rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted"
+        }
+      >
+        {due.label}
+      </span>
+    </span>
+  );
 }
 
 /** An API status with the colour of the student's real situation (e.g. `OVERDUE` is red, `GRADED` green). */

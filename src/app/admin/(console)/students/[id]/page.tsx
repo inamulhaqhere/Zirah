@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardBody, CardHeader, Progress } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
+import { CopyLinkButton } from "@/components/portal/copy-link-button";
 import { load } from "@/lib/client/server";
 import { formatDate, formatPercent, formatScore } from "@/lib/client/format";
 
@@ -40,6 +41,7 @@ export default async function AdminStudentPage({ params }: { params: Promise<{ i
     <PortalPage
       title={name}
       description={`${d.profile.email}${d.profile.phone ? ` · ${d.profile.phone}` : ""} · joined ${formatDate(d.profile.createdAt)}`}
+      actions={<CopyLinkButton path={`/admin/students/${id}`} label="Copy link to this dossier" />}
     >
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Attendance" value={d.attendanceSummary.rate === null ? "—" : formatPercent(d.attendanceSummary.rate)} note={`${d.attendanceSummary.present} of ${d.attendanceSummary.sessions} sessions`} />

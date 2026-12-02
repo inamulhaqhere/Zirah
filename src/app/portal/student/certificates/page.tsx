@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Award, Download, ShieldCheck } from "lucide-react";
 import { ButtonLink, PortalPage, buttonClasses } from "@/components/ui";
 import { DataTable, Deferred, LoadError, StatusBadge, type Column } from "@/components/portal";
+import { CopyLinkButton } from "@/components/portal/copy-link-button";
 import { CertificatePreview } from "@/components/portal/certificate-preview";
 import { dateAttributes, formatDate, formatNumber } from "@/lib/client/format";
 import { rowsOf } from "@/lib/client/api";
@@ -105,6 +106,7 @@ function columns(timeZone: string | null): Column<CertificateItem>[] {
             <ButtonLink href={`/verify/${encodeURIComponent(row.certificateId)}`} variant="ghost" size="sm" leftIcon={<ShieldCheck />}>
               Verify
             </ButtonLink>
+            <CopyLinkButton path={`/verify/${encodeURIComponent(row.certificateId)}`} label="Share" copiedLabel="Link copied" />
           </span>
         );
       },

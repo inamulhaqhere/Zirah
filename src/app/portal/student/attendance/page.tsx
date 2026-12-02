@@ -29,17 +29,42 @@ async function Attendance() {
 
   const count = (status: string) => rows.filter((row) => row.status === status).length;
 
+  // Consistency: how many of the most recent classes they joined, and the run
+  // they are on. Late still counts as showing up.
+  const joined = (status: string) => status === "PRESENT" || status === "LATE" || status === "PARTIAL";
+  let streak = 0;
+  for (const row of rows) {
+    if (!joined(row.status)) break;
+    streak += 1;
+  }
+  const cutoff = Date.now() - 30 * 86_400_000;
+  const recent = rows.filter((row) => {
+    const start = toDate(row.session?.startsAt ?? row.startsAt);
+    return start ? start.getTime() >= cutoff : false;
+  });
+  const recentRate = recent.length > 0 ? Math.round((recent.filter((row) => joined(row.status)).length / recent.length) * 100) : null;
+
   return (
     <PortalPage title="Attendance" description="Every class on record, with the time you attended.">
       {!result.ok ? (
         <LoadError error={result.error} />
       ) : (
         <div className="flex flex-col gap-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard label="Sessions on record" value={rows.length} icon={CalendarCheck} />
             <StatCard label="Present" value={count("PRESENT")} />
             <StatCard label="Late or partial" value={count("LATE") + count("PARTIAL")} />
             <StatCard label="Absent" value={count("ABSENT")} />
+            <StatCard
+              label="Current streak"
+              value={streak === 0 ? "—" : String(streak)}
+              hint={streak === 0 ? "Join the next class to start one." : `${streak === 1 ? "class" : "classes"} in a row you showed up for.`}
+            />
+            <StatCard
+              label="Last 30 days"
+              value={recentRate === null ? "—" : `${recentRate}%`}
+              hint={recent.length === 0 ? "No classes in the last 30 days." : `Joined ${recent.filter((row) => joined(row.status)).length} of ${recent.length}.`}
+            />
           </div>
           <DataTable
             caption="Your attendance"

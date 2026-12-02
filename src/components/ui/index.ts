@@ -63,5 +63,8 @@ export { PublicFooter } from "./public-footer";
 export type { FooterLink, FooterLinkGroup, FooterSocialLink, PublicFooterProps } from "./public-footer";
 export { PortalShell } from "./portal-shell";
 export type { PortalNavItem, PortalShellProps, PortalUser } from "./portal-shell";
+export { NavHint } from "./nav-hint";
+export { ConnectionStatus } from "./connection-status";
+export { ShortcutsSheet } from "./shortcuts-sheet";
 export { PortalPage } from "./portal-page";
 export type { PortalPageProps } from "./portal-page";

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CalendarCheck } from "lucide-react";
 import Link from "next/link";
 import { PortalPage } from "@/components/ui";
-import { DataTable, StatusBadge } from "@/components/portal";
+import { DataTable, ExportCsv, StatusBadge } from "@/components/portal";
 import { AttendanceGrid, type RosterEntry } from "@/components/portal/attendance-grid";
 import { SessionNotes, type SessionNote } from "@/components/portal/session-notes";
 import { apiGet } from "@/lib/client/server";
@@ -49,7 +49,26 @@ export default async function MentorAttendancePage({ searchParams }: { searchPar
   }
 
   return (
-    <PortalPage title="Attendance" description="Open a session to mark its roster. Recorded attendance per class sits below.">
+    <PortalPage
+      title="Attendance"
+      description="Open a session to mark its roster. Recorded attendance per class sits below."
+      actions={
+        <ExportCsv
+          filename={`zirah-attendance-${new Date().toISOString().slice(0, 10)}.csv`}
+          headers={["Session", "Date", "Time", "Batch", "Course", "Records", "Present", "Status"]}
+          rows={sessions.map((s) => [
+            s.title,
+            new Date(s.startsAt).toISOString().slice(0, 10),
+            formatTime(s.startsAt),
+            s.batch.name,
+            s.course.code,
+            s._count.attendance,
+            s._count.presence,
+            sessionDisplayStatus(s),
+          ])}
+        />
+      }
+    >
       <DataTable<Session>
         caption="Session attendance"
         rows={sessions}

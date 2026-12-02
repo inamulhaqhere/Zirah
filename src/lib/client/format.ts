@@ -249,6 +249,28 @@ export function dateAttributes(value: DateInput): { dateTime: string } | Record<
   return iso ? { dateTime: iso } : {};
 }
 
+export interface DueState {
+  label: string;
+  /** `overdue` for a missed deadline, `soon` within two days, `later` otherwise. */
+  tone: "overdue" | "soon" | "later";
+}
+
+/**
+ * How long is left before a deadline, in words. Inside the last few hours it
+ * counts hours, so "Due in 3h" exists instead of a vague "today".
+ */
+export function dueState(value: DateInput, now: Date = new Date()): DueState | null {
+  const date = toDate(value);
+  if (!date) return null;
+  const diff = date.getTime() - now.getTime();
+  if (diff < 0) return { label: `Overdue by ${Math.ceil(-diff / 86_400_000)}d`, tone: "overdue" };
+  if (diff < 6 * 3_600_000) return { label: `Due in ${Math.max(1, Math.round(diff / 3_600_000))}h`, tone: "soon" };
+  if (diff < 86_400_000) return { label: "Due today", tone: "soon" };
+  if (diff < 2 * 86_400_000) return { label: "Due tomorrow", tone: "soon" };
+  const days = Math.ceil(diff / 86_400_000);
+  return { label: `Due in ${days}d`, tone: days <= 3 ? "soon" : "later" };
+}
+
 const COMMON_TIMEZONES = [
   "Asia/Karachi",
   "Asia/Dubai",

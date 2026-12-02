@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { ScrollText } from "lucide-react";
 import { PortalPage, Card, CardBody, CardHeader, PaginationLinks } from "@/components/ui";
-import { DataTable, PageLoadError } from "@/components/portal";
+import { DataTable, ExportCsv, PageLoadError } from "@/components/portal";
 import { loadRaw } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
 
@@ -39,7 +39,24 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   };
 
   return (
-    <PortalPage title="Audit log" description="Every consequential action, who took it and when. Scoped to your divisions.">
+    <PortalPage
+      title="Audit log"
+      description="Every consequential action, who took it and when. Scoped to your divisions."
+      actions={
+        <ExportCsv
+          filename={`zirah-audit-${new Date().toISOString().slice(0, 10)}.csv`}
+          headers={["When (UTC)", "Action", "Entity type", "Entity id", "Actor", "Subject"]}
+          rows={result.data.map((e) => [
+            new Date(e.createdAt).toISOString(),
+            e.action,
+            e.entityType,
+            e.entityId ?? "",
+            e.actor ? `${e.actor.firstName} ${e.actor.lastName}` : "System",
+            e.subject ? `${e.subject.firstName} ${e.subject.lastName}` : "",
+          ])}
+        />
+      }
+    >
       <Card className="mb-6">
         <CardHeader title="Filter" description="Search by action, entity or actor." />
         <CardBody>

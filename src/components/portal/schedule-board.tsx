@@ -2,11 +2,12 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, CalendarPlus, Pencil, Play, Square, Video, X } from "lucide-react";
+import { CalendarArrowDown, CalendarDays, CalendarPlus, Pencil, Play, Square, Video, X } from "lucide-react";
 import { Avatar, Button, Card, CardBody, Field, Input, Modal, Select } from "@/components/ui";
 import { ConfirmDialog } from "@/components/portal/confirm-dialog";
 import { StatusBadge } from "@/components/portal/status-badge";
 import { apiSend, errorMessage } from "@/lib/client/api";
+import { downloadIcs, sessionsToIcs } from "@/lib/client/calendar";
 import { dayKey, formatDay, formatTimeRange, formatWeekday, personName, toDate } from "@/lib/client/format";
 import { courseLabel, safeUrl, type BatchRef, type CourseRef, type UserRef } from "@/lib/client/student";
 import { sessionDisplayStatus } from "@/lib/client/session-status";
@@ -109,11 +110,26 @@ export function ScheduleBoard({ sessions, timeZone, canManage = false, batches =
             ? "Nothing on the calendar yet."
             : `${upcoming.length} upcoming ${upcoming.length === 1 ? "class" : "classes"} across ${upcoming.length} ${upcoming.length === 1 ? "day" : "days"}`}
         </p>
-        {canManage && batches.length > 0 && (
-          <Button size="sm" leftIcon={<CalendarPlus />} onClick={() => { setError(null); setCreating(true); }}>
-            Schedule a class
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {upcoming.length > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<CalendarArrowDown />}
+              onClick={() => {
+                const file = sessionsToIcs(upcoming.flatMap((group) => group.items), { name: canManage ? "My teaching schedule" : "My class schedule" });
+                downloadIcs("zirah-schedule.ics", file);
+              }}
+            >
+              Add to calendar
+            </Button>
+          )}
+          {canManage && batches.length > 0 && (
+            <Button size="sm" leftIcon={<CalendarPlus />} onClick={() => { setError(null); setCreating(true); }}>
+              Schedule a class
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && !creating && !editing && (
