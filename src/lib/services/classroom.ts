@@ -289,6 +289,18 @@ export async function attendanceDispatch(method: string, req: NextRequest, path:
       where: { attendanceId: record.id }, include: { changedBy: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" },
     }));
   }
+  if (method === "DELETE" && second === "undo") {
+    const { user } = await requirePermission("attendance.mark");
+    const session = await scopedSession(user, record.sessionId);
+    await prisma.$transaction(async (tx) => {
+      await tx.attendanceRecord.delete({ where: { id: record.id } });
+      await audit(tx, {
+        actor: user, action: "attendance.undo", entityType: "AttendanceRecord", entityId: record.id, divisionId: session.batch.divisionId,
+        subjectUserId: record.studentId, before: { status: record.status }, request: req,
+      });
+    });
+    return ok({ id: record.id, undone: true });
+  }
   if (method === "POST" && second === "correct") {
     const { user } = await requirePermission("attendance.correct");
     const session = await scopedSession(user, record.sessionId);

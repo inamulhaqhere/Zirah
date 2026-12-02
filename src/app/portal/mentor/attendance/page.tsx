@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PortalPage } from "@/components/ui";
 import { DataTable, StatusBadge } from "@/components/portal";
 import { AttendanceGrid, type RosterEntry } from "@/components/portal/attendance-grid";
+import { SessionNotes, type SessionNote } from "@/components/portal/session-notes";
 import { apiGet } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
 
@@ -24,14 +25,21 @@ export default async function MentorAttendancePage({ searchParams }: { searchPar
   const active = activeId ? sessions.find((s) => s.id === activeId) : undefined;
 
   if (active) {
-    const detail = await apiGet<{ session: Session; roster: RosterEntry[] }>(`/api/mentor/attendance/${active.id}`);
+    const detail = await apiGet<{ session: Session; roster: RosterEntry[]; notes: SessionNote[] }>(`/api/mentor/attendance/${active.id}`);
     return (
-      <PortalPage title="Mark attendance" description="The class list with one save. Anyone you leave untouched keeps the record the session computed.">
-        <AttendanceGrid
-          sessionId={active.id}
-          session={{ title: detail.session.title, startsAt: detail.session.startsAt, status: detail.session.status, batch: detail.session.batch, course: detail.session.course }}
-          roster={detail.roster}
-        />
+      <PortalPage title="Mark attendance" description="Tap once to mark a student; you get ten seconds to undo. Anyone you leave untouched keeps the record the session computed.">
+        <div className="space-y-6">
+          <AttendanceGrid
+            sessionId={active.id}
+            session={{ title: detail.session.title, startsAt: detail.session.startsAt, status: detail.session.status, batch: detail.session.batch, course: detail.session.course }}
+            roster={detail.roster}
+          />
+          <SessionNotes
+            sessionId={active.id}
+            students={detail.roster.map((entry) => entry.student)}
+            initialNotes={detail.notes ?? []}
+          />
+        </div>
         <p className="mt-4 text-sm">
           <Link href="/portal/mentor/attendance" className="rounded text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Back to all sessions</Link>
         </p>

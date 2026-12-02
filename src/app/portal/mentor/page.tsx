@@ -57,8 +57,8 @@ export default async function MentorOverviewPage() {
       title="Your day, in the order it happens"
       description="Sessions, attendance and mentee notes in one calm column. Open a name to read the full record before you walk into the room."
       actions={
-        <ButtonLink href="/portal/mentor/schedule" variant="accent" leftIcon={<CalendarDays />}>
-          Open the schedule
+        <ButtonLink href={todaySessions[0] ? `/portal/mentor/attendance?session=${todaySessions[0].id}` : "/portal/mentor/attendance"} variant="accent" leftIcon={<ClipboardCheck />}>
+          Open today&rsquo;s roster
         </ButtonLink>
       }
     >

@@ -1041,6 +1041,7 @@ model ClassSession {
   officeHour OfficeHour? @relation(fields: [officeHourId], references: [id], onDelete: SetNull)
   presence   ClassPresence[]
   attendance AttendanceRecord[]
+  feedback   Feedback[]
 
   @@index([batchId, startsAt])
   @@index([mentorId, startsAt])
@@ -1114,14 +1115,17 @@ model Feedback {
   enrollmentId String?
   category    FeedbackCategory @default(FEEDBACK)
   message     String
+  sessionId   String?
   createdAt   DateTime         @default(now())
 
   author     User   @relation("FeedbackAuthor", fields: [authorId], references: [id])
   student    User   @relation("FeedbackRecipient", fields: [studentId], references: [id])
   course     Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  session    ClassSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
 
   @@index([studentId, createdAt])
   @@index([authorId])
+  @@index([sessionId, createdAt])
 }
 
 model InterventionAlert {

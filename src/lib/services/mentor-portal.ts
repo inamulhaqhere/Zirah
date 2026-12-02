@@ -26,7 +26,7 @@ const officeHourSchema = z.object({
 const leaveSchema = z.object({ startDate: z.coerce.date(), endDate: z.coerce.date(), reason: z.string().min(3).max(4000) });
 const feedbackSchema = z.object({
   studentId: id, courseId: id.optional(), category: z.enum(["FEEDBACK", "PRAISE", "CONCERN", "IMPROVEMENT"]).default("FEEDBACK"),
-  message: z.string().min(3).max(8000),
+  message: z.string().min(3).max(8000), sessionId: id.optional(),
 });
 
 async function mentorCourseIds(userId: string): Promise<string[]> {
@@ -318,9 +318,24 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
     const { user: author } = await requirePermission("feedback.manage");
     const input = await parseBody(req, feedbackSchema);
     if (!(await canAccessStudent(author, input.studentId))) throw forbidden("You are not assigned to this student.");
+    let sessionCourseId: string | null = null;
+    if (input.sessionId) {
+      const session = await prisma.classSession.findUnique({
+        where: { id: input.sessionId },
+        select: { id: true, mentorId: true, batchId: true, courseId: true },
+      });
+      if (!session) throw notFound("Class session not found.");
+      if (!isManager && session.mentorId !== author.id) throw forbidden("This class is not yours.");
+      const enrolled = await prisma.enrollment.findFirst({
+        where: { batchId: session.batchId, studentId: input.studentId, status: { in: ["ACTIVE", "APPROVED", "COMPLETED"] } },
+        select: { id: true },
+      });
+      if (!enrolled) throw badRequest("That student is not on this class roster.");
+      sessionCourseId = session.courseId;
+    }
     const feedback = await prisma.$transaction(async (tx) => {
       const row = await tx.feedback.create({
-        data: { authorId: author.id, studentId: input.studentId, courseId: input.courseId ?? null, category: input.category, message: input.message },
+        data: { authorId: author.id, studentId: input.studentId, courseId: input.courseId ?? sessionCourseId ?? null, category: input.category, message: input.message, sessionId: input.sessionId ?? null },
       });
       await tx.timelineEvent.create({ data: { studentId: input.studentId, type: "FEEDBACK", title: `New feedback: ${input.category.toLowerCase()}`, description: input.message.slice(0, 300) } });
       return row;
@@ -395,13 +410,23 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
     });
     if (!session) throw notFound("Class session not found.");
     if (!isManager && session.mentorId !== user.id) throw forbidden("This class is not yours.");
-    const [enrollments, records] = await Promise.all([
+    const [enrollments, records, notes] = await Promise.all([
       prisma.enrollment.findMany({
         where: { batchId: session.batchId, status: { in: ["ACTIVE", "APPROVED", "COMPLETED"] } },
         include: { student: { select: { id: true, firstName: true, lastName: true, email: true } } },
         orderBy: [{ student: { firstName: "asc" } }, { student: { lastName: "asc" } }],
       }),
       prisma.attendanceRecord.findMany({ where: { sessionId: session.id } }),
+      prisma.feedback.findMany({
+        where: { sessionId: session.id },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: {
+          id: true, category: true, message: true, createdAt: true,
+          student: { select: { id: true, firstName: true, lastName: true } },
+          author: { select: { id: true, firstName: true, lastName: true } },
+        },
+      }),
     ]);
     const byStudent = new Map(records.map((r) => [r.studentId, r]));
     return ok({
@@ -411,6 +436,7 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
         enrollmentId: e.id,
         record: byStudent.get(e.student.id) ?? null,
       })),
+      notes,
     });
   }
 
