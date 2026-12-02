@@ -115,9 +115,9 @@ export function QuizTaker({ quizId, description, questions, passingScore, timeLi
               </>
             ) : result?.passed ? (
               <>
-                <CircleCheck className="size-8 text-success-600" strokeWidth={1.75} aria-hidden />
+                <CircleCheck className="size-8 animate-scale-in text-success-600" strokeWidth={1.75} aria-hidden />
                 <div>
-                  <p className="font-display text-2xl font-bold text-ink">You passed</p>
+                  <p className="animate-rise font-display text-2xl font-bold text-ink">You passed</p>
                   <p className="mt-1 text-sm text-muted">
                     Score {result && (result.maxScore ? formatScore(result.score, result.maxScore) : formatNumber(result.score))}
                     {passingScore != null && ` · pass mark ${formatNumber(passingScore)}`}

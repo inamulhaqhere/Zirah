@@ -97,6 +97,27 @@ export function monthKey(value: DateInput, timeZone?: string | null): string {
   return `${get("year")}-${month}`;
 }
 
+/** Numeric year/month/day parts for a calendar key; months stay 2-digit, never a name. */
+const numericDayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function numericDayFormatter(timeZone: string): Intl.DateTimeFormat {
+  let f = numericDayFormatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+    numericDayFormatters.set(timeZone, f);
+  }
+  return f;
+}
+
+/** Grouping key for one day in the user's zone: `2026-03-05`. */
+export function dayKey(value: DateInput, timeZone?: string | null): string {
+  const date = toDate(value);
+  if (!date) return "";
+  const parts = numericDayFormatter(isDateOnly(value) ? "UTC" : zone(timeZone)).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year").padStart(4, "0")}-${get("month").padStart(2, "0")}-${get("day").padStart(2, "0")}`;
+}
+
 /** ISO instant for `<time dateTime>` attributes. */
 export function isoDate(value: DateInput): string | undefined {
   const date = toDate(value);
