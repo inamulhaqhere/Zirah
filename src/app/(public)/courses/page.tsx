@@ -6,7 +6,7 @@ import { BookOpen } from "lucide-react";
 import { Alert, ButtonLink, EmptyState, Skeleton } from "@/components/ui";
 import { CourseCard } from "@/components/public/course-card";
 import { CourseFilters } from "@/components/public/course-filters";
-import { getCourseList, getDivisions } from "@/components/public/data";
+import { COURSE_SORTS, getCourseList, getDivisions } from "@/components/public/data";
 import { DIVISION_LABEL, oneOf } from "@/components/public/format";
 import { Container, Eyebrow } from "@/components/public/section";
 
@@ -18,6 +18,12 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED", "PROFESSIONAL"] as const;
+const LEVEL_LABEL: Record<string, string> = {
+  BEGINNER: "Beginner",
+  INTERMEDIATE: "Intermediate",
+  ADVANCED: "Advanced",
+  PROFESSIONAL: "Professional",
+};
 const DIVISIONS = ["NATIONAL", "INTERNATIONAL"] as const;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -53,11 +59,24 @@ async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
   const division = oneOf(sp.division, DIVISIONS);
   const level = oneOf(sp.level, LEVELS);
   const q = typeof sp.q === "string" ? sp.q.trim() || null : null;
+  const sort = oneOf(sp.sort, COURSE_SORTS);
 
-  const [result, divisions] = await Promise.all([getCourseList({ division, level, q }), getDivisions()]);
+  const [result, divisions] = await Promise.all([getCourseList({ division, level, q, sort }), getDivisions()]);
 
   const filtered = Boolean(division || level || q);
   const divisionNames = divisions.items;
+
+  /** Same catalogue, one filter changed — every chip keeps the rest of the URL. */
+  const catalogueHref = (patch: Record<string, string | null>) => {
+    const next = { division, level, q, sort, ...patch };
+    const search = new URLSearchParams();
+    if (next.division) search.set("division", next.division);
+    if (next.level) search.set("level", next.level);
+    if (next.q) search.set("q", next.q);
+    if (next.sort && next.sort !== COURSE_SORTS[0]) search.set("sort", next.sort);
+    const query = search.toString();
+    return query ? `/courses?${query}` : "/courses";
+  };
 
   return (
     <>
@@ -65,7 +84,7 @@ async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
         Published courses
       </h2>
 
-      <CourseFilters division={division} level={level} q={q} />
+      <CourseFilters division={division} level={level} q={q} sort={sort} />
 
       <p className="mt-6 text-sm text-muted" role="status" aria-live="polite">
         {result.available
@@ -74,6 +93,24 @@ async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
             : `${result.items.length} published ${result.items.length === 1 ? "course" : "courses"}`
           : "Course list unavailable"}
       </p>
+
+      {filtered ? (
+        <ul className="mt-3 flex flex-wrap items-center gap-2" aria-label="Applied filters">
+          {q ? <AppliedChip label={`“${q}”`} href={catalogueHref({ q: null })} /> : null}
+          {level ? <AppliedChip label={LEVEL_LABEL[level] ?? level} href={catalogueHref({ level: null })} /> : null}
+          {division ? (
+            <AppliedChip
+              label={divisionNames.find((row) => row.code === division)?.name || DIVISION_LABEL[division as keyof typeof DIVISION_LABEL] || division}
+              href={catalogueHref({ division: null })}
+            />
+          ) : null}
+          <li>
+            <Link href="/courses" className="text-xs font-medium text-ink-700 underline decoration-ink-300 underline-offset-4 hover:text-red">
+              Clear all
+            </Link>
+          </li>
+        </ul>
+      ) : null}
 
       <div className="mt-4">
         {!result.available ? (
@@ -132,6 +169,21 @@ async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
         </p>
       )}
     </>
+  );
+}
+
+function AppliedChip({ label, href }: { label: string; href: string }) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-ink-300 bg-white px-3 text-xs font-medium text-ink-700 transition-colors hover:border-red hover:text-red"
+        aria-label={`Remove filter ${label}`}
+      >
+        {label}
+        <span aria-hidden className="text-sm leading-none">×</span>
+      </Link>
+    </li>
   );
 }
 

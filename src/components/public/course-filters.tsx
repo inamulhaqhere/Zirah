@@ -10,14 +10,22 @@ export interface CourseFilterValues {
   division: string | null;
   level: string | null;
   q: string | null;
+  sort: string | null;
 }
+
+const SORTS = [
+  { value: "", label: "Newest first" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Price: high to low" },
+  { value: "shortest", label: "Shortest first" },
+] as const;
 
 /**
  * Catalogue filters as a plain GET form, so the URL stays shareable and the
  * page works without JavaScript (the search button submits it). When
  * JavaScript is available, the level select and division chips submit on change.
  */
-export function CourseFilters({ division, level, q }: CourseFilterValues) {
+export function CourseFilters({ division, level, q, sort }: CourseFilterValues) {
   const formRef = useRef<HTMLFormElement>(null);
   const submit = () => formRef.current?.requestSubmit();
 
@@ -30,7 +38,7 @@ export function CourseFilters({ division, level, q }: CourseFilterValues) {
       aria-label="Filter courses"
       className="flex flex-col gap-5"
     >
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem]">
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_13rem_13rem]">
         <div className="relative">
           <label htmlFor="course-search" className="sr-only">
             Search courses
@@ -63,6 +71,14 @@ export function CourseFilters({ division, level, q }: CourseFilterValues) {
           <option value="">All levels</option>
           {LEVELS.map((item) => (
             <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </Select>
+
+        <Select aria-label="Sort courses" name="sort" defaultValue={sort ?? ""} onChange={submit}>
+          {SORTS.map((item) => (
+            <option key={item.value || "newest"} value={item.value}>
               {item.label}
             </option>
           ))}

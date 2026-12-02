@@ -147,7 +147,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
           <Link href={PUBLIC_HEADER_LINKS.search} aria-label="Search courses" className={ICON_BUTTON}>
             <Search className="size-5" strokeWidth={1.75} aria-hidden />
           </Link>
-          <span className="hidden items-center gap-1 sm:inline-flex sm:gap-2">
+          <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap sm:inline-flex sm:gap-2">
             <Link href={PUBLIC_HEADER_LINKS.login} className={buttonClasses({ variant: "ghost", size: "sm" })}>
               Log in
             </Link>

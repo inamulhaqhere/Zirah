@@ -78,7 +78,19 @@ export interface CourseListFilters {
   division?: DivisionCode | null;
   level?: CourseLevel | null;
   q?: string | null;
+  sort?: CourseSort | null;
 }
+
+/** Catalogue orderings offered in the public course list. */
+export const COURSE_SORTS = ["newest", "price-asc", "price-desc", "shortest"] as const;
+export type CourseSort = (typeof COURSE_SORTS)[number];
+
+const SORT_ORDER = {
+  newest: [{ publishedAt: "desc" as const }, { title: "asc" as const }],
+  "price-asc": [{ price: "asc" as const }, { title: "asc" as const }],
+  "price-desc": [{ price: "desc" as const }, { title: "asc" as const }],
+  shortest: [{ durationWeeks: "asc" as const }, { title: "asc" as const }],
+};
 
 /** Result of a query that may fail (database unreachable): `items` is empty when `available` is false. */
 export type QueryResult<T> = { items: T[]; available: boolean };
@@ -187,7 +199,8 @@ export async function getCourseList(filters: CourseListFilters = {}): Promise<Qu
       : {}),
   };
   try {
-    const rows = await prisma.course.findMany({ where, select: cardSelect, orderBy: [{ publishedAt: "desc" }, { title: "asc" }] });
+    const orderBy = SORT_ORDER[filters.sort ?? "newest"];
+    const rows = await prisma.course.findMany({ where, select: cardSelect, orderBy });
     return { items: rows.map(toCard), available: true };
   } catch (error) {
     return unavailable("the course catalogue", error);

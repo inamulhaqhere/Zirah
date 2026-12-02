@@ -37,13 +37,15 @@ function DefaultCover({ course }: { course: PublicCourseCard }) {
         level={course.level}
         className="pointer-events-none absolute -right-4 -top-4 size-32 text-white/[0.07]"
       />
-      <div className="relative min-w-0">
+      <div className="relative min-w-0 flex-1">
         <p className="truncate text-[0.65rem] font-bold tracking-[0.18em] text-white/60 uppercase">
           {DIVISION_LABEL[course.divisionCode] ?? course.divisionCode}
         </p>
-        <p className="mt-1 font-sans text-xl font-semibold tracking-tight text-white">{course.code}</p>
+        <p className="mt-1 truncate font-sans text-xl font-semibold tracking-tight text-white">{course.code}</p>
       </div>
-      <span className="relative shrink-0 text-xs font-medium text-white/70">{formatWeeks(course.durationWeeks) ?? ""}</span>
+      <span className="relative ml-auto shrink-0 pl-3 text-xs font-medium whitespace-nowrap text-white/70">
+        {formatWeeks(course.durationWeeks) ?? ""}
+      </span>
       <span aria-hidden className={`absolute inset-x-0 bottom-0 h-1 ${DIVISION_ACCENT[course.divisionCode] ?? "bg-red"}`} />
     </div>
   );
