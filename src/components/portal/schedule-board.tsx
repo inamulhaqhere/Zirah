@@ -1,0 +1,480 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarDays, CalendarPlus, Pencil, Video, X } from "lucide-react";
+import { Avatar, Button, Card, CardBody, Field, Input, Modal, Select } from "@/components/ui";
+import { ConfirmDialog } from "@/components/portal/confirm-dialog";
+import { StatusBadge } from "@/components/portal/status-badge";
+import { apiSend, errorMessage } from "@/lib/client/api";
+import { dayKey, formatDay, formatTimeRange, formatWeekday, personName, toDate } from "@/lib/client/format";
+import { courseLabel, safeUrl, type BatchRef, type CourseRef, type UserRef } from "@/lib/client/student";
+
+export interface BoardSession {
+  id: string;
+  title?: string | null;
+  type?: string | null;
+  startsAt?: string | Date | null;
+  endsAt?: string | Date | null;
+  status?: string | null;
+  meetingUrl?: string | null;
+  course?: CourseRef | null;
+  batch?: BatchRef | null;
+  mentor?: UserRef | null;
+}
+
+export interface BatchOption {
+  id: string;
+  name?: string | null;
+  code?: string | null;
+  course?: { title?: string | null } | null;
+}
+
+export interface ScheduleBoardProps {
+  sessions: BoardSession[];
+  timeZone?: string | null;
+  /** Mentors and managers get the create, reschedule and cancel controls. */
+  canManage?: boolean;
+  /** Batches a mentor may schedule into (`/api/mentor/batches`). */
+  batches?: BatchOption[];
+}
+
+const TYPE_LABEL: Record<string, string> = {
+  LECTURE: "Lecture",
+  LAB: "Lab",
+  OFFICE_HOUR: "Office hour",
+  EXAM: "Exam",
+};
+
+const TYPE_OPTIONS = Object.entries(TYPE_LABEL);
+
+function pad(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+/** `<input type="date">` / `<input type="time">` values from an instant, in the browser's zone. */
+function localFields(value: BoardSession["startsAt"]) {
+  const date = toDate(value);
+  if (!date) return { date: "", time: "" };
+  return {
+    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+  };
+}
+
+/** Local date + time inputs to an ISO instant; `null` when either is empty or invalid. */
+function toInstant(date: string, time: string): string | null {
+  if (!date || !time) return null;
+  const parsed = new Date(`${date}T${time}`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+export function ScheduleBoard({ sessions, timeZone, canManage = false, batches = [] }: ScheduleBoardProps) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<BoardSession | null>(null);
+  const [cancelling, setCancelling] = useState<BoardSession | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const now = Date.now();
+  const { upcoming, past, days } = useMemo(() => groupSessions(sessions, timeZone, now), [sessions, timeZone, now]);
+
+  function refresh() {
+    startTransition(() => router.refresh());
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <WeekStrip days={days} timeZone={timeZone} />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          {upcoming.length === 0 ? "Nothing scheduled yet." : `${upcoming.length} upcoming ${upcoming.length === 1 ? "class" : "classes"}`}
+        </p>
+        {canManage && batches.length > 0 && (
+          <Button size="sm" leftIcon={<CalendarPlus />} onClick={() => { setError(null); setCreating(true); }}>
+            Schedule a class
+          </Button>
+        )}
+      </div>
+
+      {error && !creating && !editing && (
+        <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+          {error}
+        </p>
+      )}
+
+      {upcoming.length === 0 ? (
+        <Card>
+          <CardBody className="flex flex-col items-center gap-2 py-10 text-center">
+            <CalendarDays className="size-6 text-muted" strokeWidth={1.75} aria-hidden />
+            <p className="font-semibold text-ink">No classes on the calendar</p>
+            <p className="max-w-sm text-sm text-muted">
+              {canManage
+                ? "Pick a batch and a time above and the session appears here and in your students' schedules."
+                : "Sessions appear here as soon as your mentor schedules them."}
+            </p>
+          </CardBody>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {upcoming.map((group, index) => (
+            <section key={group.key} aria-label={`${formatWeekday(group.startsAt, timeZone)} ${formatDay(group.startsAt, timeZone)}`} className="animate-rise" style={{ animationDelay: `${Math.min(index, 5) * 40}ms` }}>
+              <DayHeading date={group.startsAt} timeZone={timeZone} count={group.items.length} />
+              <ol className="mt-3 flex flex-col gap-3">
+                {group.items.map((session) => (
+                  <li key={session.id}>
+                    <SessionCard
+                      session={session}
+                      timeZone={timeZone}
+                      canManage={canManage}
+                      onReschedule={() => { setError(null); setEditing(session); }}
+                      onCancel={() => { setError(null); setCancelling(session); }}
+                    />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {past.length > 0 && (
+        <details className="group">
+          <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-ink">
+            Past classes ({past.length})
+          </summary>
+          <ol className="mt-3 flex flex-col gap-3 opacity-70">
+            {past.slice(0, 20).map((session) => (
+              <li key={session.id}>
+                <SessionCard session={session} timeZone={timeZone} />
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
+      {canManage && (
+        <>
+          <SessionForm
+            open={creating}
+            mode="create"
+            batches={batches}
+            timeZone={timeZone}
+            onClose={() => setCreating(false)}
+            onSaved={() => { setCreating(false); refresh(); }}
+            onError={setError}
+          />
+          <SessionForm
+            open={!!editing}
+            mode="edit"
+            session={editing ?? undefined}
+            batches={batches}
+            timeZone={timeZone}
+            onClose={() => setEditing(null)}
+            onSaved={() => { setEditing(null); refresh(); }}
+            onError={setError}
+          />
+          <ConfirmDialog
+            open={!!cancelling}
+            title="Cancel this class?"
+            description={cancelling ? `“${cancelling.title || courseLabel(cancelling)}” is removed from every student's schedule and marked cancelled.` : undefined}
+            confirmLabel="Cancel class"
+            cancelLabel="Keep it"
+            variant="danger"
+            pending={pending}
+            onClose={() => setCancelling(null)}
+            onConfirm={async () => {
+              if (!cancelling) return;
+              try {
+                await apiSend(`/api/sessions/${cancelling.id}/cancel`, "POST");
+                setCancelling(null);
+                refresh();
+              } catch (caught) {
+                setError(errorMessage(caught));
+                setCancelling(null);
+              }
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function groupSessions(sessions: BoardSession[], timeZone: string | null | undefined, now: number) {
+  const sorted = sessions
+    .filter((session) => toDate(session.startsAt))
+    .sort((a, b) => (toDate(a.startsAt)?.getTime() ?? 0) - (toDate(b.startsAt)?.getTime() ?? 0));
+
+  const upcoming: { key: string; startsAt: string | Date; items: BoardSession[] }[] = [];
+  const past: BoardSession[] = [];
+
+  for (const session of sorted) {
+    const ends = toDate(session.endsAt)?.getTime() ?? toDate(session.startsAt)?.getTime() ?? 0;
+    if (ends < now) past.push(session);
+    else {
+      const key = dayKey(session.startsAt, timeZone);
+      const last = upcoming[upcoming.length - 1];
+      if (last && last.key === key) last.items.push(session);
+      else upcoming.push({ key, startsAt: session.startsAt as string, items: [session] });
+    }
+  }
+
+  // Next seven days, for the strip that shows where the week is busy.
+  const byDay = new Map(upcoming.map((group) => [group.key, group.items.length]));
+  const days = Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const key = dayKey(date, timeZone);
+    return { key, date, count: byDay.get(key) ?? 0, today: offset === 0 };
+  });
+
+  return { upcoming, past: past.reverse(), days };
+}
+
+function WeekStrip({ days, timeZone }: { days: { key: string; date: Date; count: number; today: boolean }[]; timeZone?: string | null }) {
+  return (
+    <ol className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      {days.map((day) => (
+        <li
+          key={day.key}
+          className={
+            "flex flex-col items-center gap-1 rounded-control border px-1 py-2 text-center " +
+            (day.today ? "border-accent bg-accent-soft" : "border-line bg-white")
+          }
+        >
+          <span className={"text-[11px] font-semibold uppercase tracking-wide " + (day.today ? "text-accent" : "text-muted")}>
+            {new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: timeZone ?? undefined }).format(day.date)}
+          </span>
+          <span className={"text-sm font-bold " + (day.today ? "text-accent" : "text-ink")}>
+            {new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: timeZone ?? undefined }).format(day.date)}
+          </span>
+          <span
+            aria-label={day.count ? `${day.count} classes` : "No classes"}
+            className={"size-1.5 rounded-full " + (day.count ? "bg-red" : "bg-transparent")}
+          />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DayHeading({ date, timeZone, count }: { date: string | Date; timeZone?: string | null; count: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
+      <h2 className="font-display text-lg font-bold text-ink">
+        {formatWeekday(date, timeZone)} <span className="font-sans text-sm font-medium text-muted">· {formatDay(date, timeZone)}</span>
+      </h2>
+      <span className="text-xs font-semibold text-muted">{count === 1 ? "1 class" : `${count} classes`}</span>
+    </div>
+  );
+}
+
+function SessionCard({
+  session,
+  timeZone,
+  canManage = false,
+  onReschedule,
+  onCancel,
+}: {
+  session: BoardSession;
+  timeZone?: string | null;
+  canManage?: boolean;
+  onReschedule?: () => void;
+  onCancel?: () => void;
+}) {
+  const live = session.status === "LIVE";
+  const join = safeUrl(session.meetingUrl);
+  const canJoin = !!join && (session.status === "LIVE" || session.status === "SCHEDULED");
+  const type = session.type ? TYPE_LABEL[session.type] ?? session.type : null;
+  const meta = [courseLabel(session), session.batch?.code || session.batch?.name, type].filter(Boolean).join(" · ");
+
+  return (
+    <Card className={live ? "border-red/40 bg-red-50/40" : undefined}>
+      <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex shrink-0 flex-col gap-0.5 sm:w-36">
+          <span className="text-sm font-bold text-ink">{formatTimeRange(session.startsAt, session.endsAt, timeZone)}</span>
+          {live && <span className="text-xs font-semibold text-red">Live now</span>}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="truncate font-semibold text-ink">{session.title || courseLabel(session)}</p>
+            {session.status && <StatusBadge status={session.status} size="sm" />}
+          </div>
+          <p className="mt-0.5 truncate text-sm text-muted">{meta}</p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {session.mentor && (
+            <span className="flex items-center gap-1.5 text-sm text-muted">
+              <Avatar name={personName(session.mentor)} size="sm" />
+              <span className="hidden lg:inline">{personName(session.mentor)}</span>
+            </span>
+          )}
+          {canJoin && join && (
+            <a
+              href={join}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-1.5 text-sm font-semibold text-accent-fg hover:bg-red-700"
+            >
+              <Video className="size-4" strokeWidth={1.75} aria-hidden />
+              Join
+            </a>
+          )}
+          {canManage && onReschedule && (
+            <Button size="sm" variant="ghost" leftIcon={<Pencil />} onClick={onReschedule}>
+              Reschedule
+            </Button>
+          )}
+          {canManage && onCancel && session.status !== "CANCELLED" && (
+            <Button size="sm" variant="ghost" leftIcon={<X />} onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+function SessionForm({
+  open,
+  mode,
+  session,
+  batches,
+  timeZone,
+  onClose,
+  onSaved,
+  onError,
+}: {
+  open: boolean;
+  mode: "create" | "edit";
+  session?: BoardSession;
+  batches: BatchOption[];
+  timeZone?: string | null;
+  onClose: () => void;
+  onSaved: () => void;
+  onError: (message: string) => void;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [formError, setFormError] = useState<string | null>(null);
+  const start = localFields(session?.startsAt);
+  const end = localFields(session?.endsAt);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    const data = new FormData(event.currentTarget);
+    const startsAt = toInstant(String(data.get("date") ?? ""), String(data.get("start") ?? ""));
+    const endsAt = toInstant(String(data.get("date") ?? ""), String(data.get("end") ?? ""));
+    if (!startsAt || !endsAt) {
+      setFormError("Pick a date and both times.");
+      return;
+    }
+    if (new Date(endsAt) <= new Date(startsAt)) {
+      setFormError("The end time has to be after the start time.");
+      return;
+    }
+    const body: Record<string, unknown> = {
+      title: String(data.get("title") ?? "").trim(),
+      type: String(data.get("type") ?? "LECTURE"),
+      startsAt,
+      endsAt,
+      meetingUrl: String(data.get("meetingUrl") ?? "").trim() || undefined,
+    };
+    try {
+      if (mode === "create") {
+        await apiSend("/api/sessions", "POST", { ...body, batchId: String(data.get("batchId") ?? "") });
+      } else if (session) {
+        await apiSend(`/api/sessions/${session.id}`, "PATCH", body);
+      }
+      onSaved();
+    } catch (caught) {
+      const message = errorMessage(caught);
+      setFormError(message);
+      onError(message);
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title={mode === "create" ? "Schedule a class" : "Reschedule class"} size="md">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        {mode === "create" ? (
+          <Field label="Batch" required htmlFor="session-batch">
+            {(field) => (
+              <Select id={field.id} name="batchId" required defaultValue="">
+                <option value="" disabled>
+                  Choose a batch
+                </option>
+                {batches.map((batch) => (
+                  <option key={batch.id} value={batch.id}>
+                    {batch.code || batch.name}
+                    {batch.course?.title ? ` — ${batch.course.title}` : ""}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : (
+          <p className="text-sm text-muted">
+            {session?.title || courseLabel(session ?? {})} · times are saved for everyone in their own zone.
+          </p>
+        )}
+
+        <Field label="Title" required htmlFor="session-title">
+          {(field) => (
+            <Input id={field.id} name="title" required minLength={3} maxLength={200} defaultValue={session?.title ?? ""} placeholder="Week 3 — React state" />
+          )}
+        </Field>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Date" required htmlFor="session-date">
+            {(field) => <Input id={field.id} name="date" type="date" required defaultValue={start.date} />}
+          </Field>
+          <Field label="Starts" required htmlFor="session-start">
+            {(field) => <Input id={field.id} name="start" type="time" required defaultValue={start.time} />}
+          </Field>
+          <Field label="Ends" required htmlFor="session-end">
+            {(field) => <Input id={field.id} name="end" type="time" required defaultValue={end.time} />}
+          </Field>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Type" htmlFor="session-type">
+            {(field) => (
+              <Select id={field.id} name="type" defaultValue={session?.type ?? "LECTURE"}>
+                {TYPE_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Meeting link" htmlFor="session-link" hint="Zoom, Meet or Teams URL. Optional.">
+            {(field) => <Input id={field.id} name="meetingUrl" type="url" defaultValue={session?.meetingUrl ?? ""} placeholder="https://meet.google.com/..." />}
+          </Field>
+        </div>
+
+        {formError && (
+          <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+            {formError}
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {mode === "create" ? "Schedule class" : "Save changes"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
