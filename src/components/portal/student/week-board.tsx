@@ -60,7 +60,10 @@ export function WeekBoard({
                       <span className="desk-figure block text-xs leading-tight text-ink">
                         <time {...dateAttributes(session.startsAt)}>{formatTime(session.startsAt, timeZone)}</time>
                       </span>
-                      <span className="block truncate text-[11px] leading-tight text-muted" title={session.title || courseLabel(session)}>
+                      <span
+                        className="line-clamp-2 block text-[11px] leading-tight text-muted"
+                        title={session.title || courseLabel(session)}
+                      >
                         {session.title || courseLabel(session)}
                       </span>
                     </span>

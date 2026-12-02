@@ -426,7 +426,7 @@ export function PortalShell({
         )}
       >
         <BrandBlock homeHref={homeHref} tone={sidebarDark ? "light" : "dark"} collapsed={railCollapsed} />
-        <div className={cn("min-h-0 flex-1 overflow-y-auto py-3", railCollapsed ? "px-2" : "px-3")}>{navBlock(railCollapsed)}</div>
+        <div className={cn("rail-scroll min-h-0 flex-1 overflow-y-auto py-3", railCollapsed ? "px-2" : "px-3")}>{navBlock(railCollapsed)}</div>
         <div className={cn("shrink-0 border-t p-3", sidebarDark ? "border-white/10" : "border-line")}>
           <button
             type="button"
