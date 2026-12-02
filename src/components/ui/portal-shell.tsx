@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { NAV_ICONS, type NavIconName } from "./nav-icons";
+import { CommandMenu, type CommandItem } from "./command-menu";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./avatar";
 import { Badge } from "./badge";
@@ -19,6 +20,7 @@ import { cn } from "./cn";
 import { trapTabKey } from "./focus";
 import { Logo, type LogoTone } from "./logo";
 import { NotificationBell } from "@/components/portal/notification-bell";
+import { useStudentChrome } from "@/components/portal/student-context";
 import { ThemeToggle } from "./theme-toggle";
 
 export interface PortalNavItem {
@@ -27,6 +29,8 @@ export interface PortalNavItem {
   icon: NavIconName;
   /** Groups the item under a small section heading. */
   section?: string;
+  /** Live count for this destination, filled in by the portal chrome after load. */
+  badge?: number;
 }
 
 export interface PortalUser {
@@ -53,14 +57,19 @@ export interface PortalShellProps {
   actions?: ReactNode;
   /** Label for the navigation landmark. */
   navLabel?: string;
+  /**
+   * Portal whose live context the shell reads for the top bar and rail counts.
+   * Only the student portal exposes one today; other portals render as before.
+   */
+  chrome?: "student";
   children: ReactNode;
   className?: string;
 }
 
 const SIDEBAR_WIDE = "w-64";
 const SIDEBAR_NARROW = "w-[76px]";
-const MAIN_WIDE = "lg:pl-64";
-const MAIN_NARROW = "lg:pl-[76px]";
+const MAIN_WIDE = "md:pl-[76px] lg:pl-64";
+const MAIN_NARROW = "md:pl-[76px]";
 
 const NAV_ITEM = "portal-nav-item flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium";
 
@@ -110,10 +119,11 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
                     href={item.href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    aria-label={collapsed ? item.label : undefined}
+                    aria-label={collapsed ? `${item.label}${item.badge ? `, ${item.badge} needing you` : ""}` : undefined}
                     title={collapsed ? item.label : undefined}
                     className={cn(
                       NAV_ITEM,
+                      "relative",
                       collapsed && "justify-center px-0",
                       dark
                         ? cn(
@@ -122,7 +132,7 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
                           )
                         : cn(
                             "text-ink-700 hover:bg-mist hover:text-ink",
-                            active && "bg-red-50 text-red-700"
+                            active && "bg-accent-soft text-ink"
                           )
                     )}
                   >
@@ -130,9 +140,19 @@ function SidebarNav({ nav, dark, collapsed, pathname, onNavigate }: NavProps) {
                     {!collapsed && (
                       <>
                         <span className="flex-1 truncate">{item.label}</span>
-                        {active && <span className="size-1.5 shrink-0 rounded-full bg-red" aria-hidden />}
+                        {item.badge ? (
+                          <span className="desk-figure shrink-0 rounded-control bg-white px-1.5 text-[11px] font-semibold text-accent ring-1 ring-accent/25">
+                            {item.badge}
+                          </span>
+                        ) : (
+                          active && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
+                        )}
                       </>
                     )}
+                    {collapsed && item.badge ? (
+                      <span className="absolute right-2 top-2 size-1.5 rounded-full bg-accent" aria-hidden />
+                    ) : null}
+                    {item.badge && !collapsed ? <span className="sr-only">, {item.badge} needing you</span> : null}
                   </Link>
                 </li>
               );
@@ -284,6 +304,18 @@ function useScrolled(threshold = 4) {
   return scrolled;
 }
 
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [query]);
+  return matches;
+}
+
 /**
  * Dashboard shell shared by the student, mentor and admin portals:
  * collapsible sidebar on desktop, drawer on mobile, sticky top bar with a
@@ -303,6 +335,10 @@ export function PortalShell({
   className,
 }: PortalShellProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const wide = useMediaQuery("(min-width: 1024px)");
+  // Under 1024px the rail stays on screen but sheds its labels: icons only,
+  // with the accessible name kept on each link.
+  const railCollapsed = collapsed || !wide;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const scrolled = useScrolled();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -351,15 +387,20 @@ export function PortalShell({
   };
 
   const sidebarDark = brandTone === "dark";
+  const student = useStudentChrome();
+  const liveNav = student.context || Object.keys(student.badges).length
+    ? nav.map((item) => ({ ...item, badge: student.badges[item.href] }))
+    : nav;
+  const commandItems: CommandItem[] = nav.map((item) => ({ href: item.href, label: item.label, section: item.section }));
   const sidebarSurface = sidebarDark
     ? "zirah-on-dark border-white/10 bg-ink text-white"
     : "border-line bg-white text-ink";
 
   const closeDrawer = () => setDrawerOpen(false);
   const navBlock = (collapsedMode: boolean) => (
-    <Suspense fallback={<SidebarNav nav={nav} dark={sidebarDark} collapsed={collapsedMode} pathname={null} />}>
+    <Suspense fallback={<SidebarNav nav={liveNav} dark={sidebarDark} collapsed={collapsedMode} pathname={null} />}>
       <ActiveSidebarNav
-        nav={nav}
+        nav={liveNav}
         dark={sidebarDark}
         collapsed={collapsedMode}
         onNavigate={closeDrawer}
@@ -376,29 +417,29 @@ export function PortalShell({
         Skip to content
       </a>
 
-      {/* Desktop sidebar */}
+      {/* Desktop sidebar — icons only below 1024px */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-200 lg:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col border-r transition-[width] duration-200 md:flex",
           sidebarSurface,
-          collapsed ? SIDEBAR_NARROW : SIDEBAR_WIDE
+          railCollapsed ? SIDEBAR_NARROW : SIDEBAR_WIDE
         )}
       >
-        <BrandBlock homeHref={homeHref} tone={sidebarDark ? "light" : "dark"} collapsed={collapsed} />
-        <div className={cn("min-h-0 flex-1 overflow-y-auto py-3", collapsed ? "px-2" : "px-3")}>{navBlock(collapsed)}</div>
+        <BrandBlock homeHref={homeHref} tone={sidebarDark ? "light" : "dark"} collapsed={railCollapsed} />
+        <div className={cn("min-h-0 flex-1 overflow-y-auto py-3", railCollapsed ? "px-2" : "px-3")}>{navBlock(railCollapsed)}</div>
         <div className={cn("shrink-0 border-t p-3", sidebarDark ? "border-white/10" : "border-line")}>
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!railCollapsed}
+            aria-label={railCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
-              "flex h-9 w-full items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors",
-              collapsed ? "px-0" : "px-3",
+              "hidden h-9 w-full items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors lg:flex",
+              railCollapsed ? "px-0" : "px-3",
               sidebarDark ? "text-white/75 hover:bg-white/10 hover:text-white" : "text-ink-700 hover:bg-mist hover:text-ink"
             )}
           >
-            {collapsed ? (
+            {railCollapsed ? (
               <ChevronsRight className="size-[18px]" strokeWidth={1.75} aria-hidden />
             ) : (
               <>
@@ -412,7 +453,7 @@ export function PortalShell({
 
       {/* Mobile drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 animate-fade bg-ink/55" aria-hidden onClick={closeDrawer} />
           <div
             ref={drawerRef}
@@ -435,7 +476,7 @@ export function PortalShell({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-              <SidebarNav nav={nav} dark={false} collapsed={false} pathname={null} onNavigate={closeDrawer} />
+              <SidebarNav nav={liveNav} dark={false} collapsed={false} pathname={null} onNavigate={closeDrawer} />
             </div>
             <div className="border-t border-line p-3">
               <div className="mb-2 flex items-center gap-3 px-2">
@@ -466,7 +507,7 @@ export function PortalShell({
         </div>
       )}
 
-      <div className={cn("flex min-h-dvh flex-col transition-[padding] duration-200", collapsed ? MAIN_NARROW : MAIN_WIDE)}>
+      <div className={cn("flex min-h-dvh flex-col transition-[padding] duration-200", railCollapsed ? MAIN_NARROW : MAIN_WIDE)}>
         <header
           className={cn(
             "portal-topbar sticky top-0 z-20 border-b border-line",
@@ -477,18 +518,24 @@ export function PortalShell({
             <button
               ref={menuButtonRef}
               type="button"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-700 hover:bg-mist lg:hidden"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-control text-ink-700 hover:bg-mist md:hidden"
               aria-expanded={drawerOpen}
               aria-label="Open navigation menu"
               onClick={() => setDrawerOpen(true)}
             >
               <Menu className="size-5" strokeWidth={1.75} aria-hidden />
             </button>
-            {title && (
-              <p className="hidden min-w-0 truncate text-base font-semibold text-ink sm:block">{title}</p>
+            {student.context ? (
+              <div className="hidden min-w-0 flex-col leading-tight sm:flex">
+                <p className="truncate text-[13px] font-semibold text-ink">{student.context}</p>
+                {title && <p className="truncate text-[11px] text-muted">{title}</p>}
+              </div>
+            ) : (
+              title && <p className="hidden min-w-0 truncate text-base font-semibold text-ink sm:block">{title}</p>
             )}
             {actions && <div className="ml-2 flex min-w-0 items-center gap-2">{actions}</div>}
             <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              {student.context && <CommandMenu items={commandItems} />}
               {divisionLabel && (
                 <Badge variant="neutral" className="hidden sm:inline-flex" dot>
                   <span className="sr-only">Division: </span>

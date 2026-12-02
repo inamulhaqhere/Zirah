@@ -8,3 +8,4 @@ export { ADMIN_NAV, MENTOR_NAV, PortalFrame, PortalSkeleton, STUDENT_NAV, type P
 export { RetryButton } from "./retry-button";
 export { RouteError } from "./route-error";
 export { StatusBadge, statusTone } from "./status-badge";
+export { StudentChromeProvider, useStudentChrome } from "./student-context";

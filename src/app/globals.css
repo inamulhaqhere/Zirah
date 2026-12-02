@@ -472,6 +472,17 @@
   --color-muted: #5f5b52;
   --z-brand: var(--z-accent);
   --z-brand-fg: var(--z-accent-fg);
+  /* Two radii rule the desk: one small step for every control, one large step
+     for the single hero surface a page is allowed. Cards and panels collapse
+     onto the large step so nothing invents a third corner. */
+  --radius-control: 6px;
+  --radius-card: 16px;
+  --radius-panel: 16px;
+  /* Keyboard focus is the action colour, not the brand red: red stays live. */
+  --zirah-focus: var(--z-accent);
+  --desk-band: #efeade;
+  --desk-band-line: #e0d8c7;
+  --desk-band-glow: #e7f1ed;
   background-color: var(--color-mist);
 }
 
@@ -489,6 +500,56 @@
   --color-ink-600: #c8cbd3;
   --color-ink-700: #dfe1e7;
   --color-muted: #a9adb5;
+  --desk-band: #23261f;
+  --desk-band-line: #3a3d33;
+  --desk-band-glow: #17342c;
+}
+
+/* Every control takes the small radius, including the pill buttons the desk
+   inherited; the hero below is the one place with the large face. */
+.zirah-desk :is(button, input, select, textarea, [data-slot="button"]) {
+  border-radius: var(--radius-control);
+}
+
+/* The single hero surface of a desk page: warm band, a soft green wash at one
+   corner, hairline edge. */
+.desk-hero {
+  background-image:
+    radial-gradient(120% 140% at 100% 0%, var(--desk-band-glow) 0%, transparent 58%),
+    linear-gradient(180deg, var(--desk-band), var(--desk-band));
+  border: 1px solid var(--desk-band-line);
+  border-radius: var(--radius-panel);
+}
+
+/* Flat sections below the hero: plate, hairline, no box. */
+.desk-section {
+  border-top: 1px solid var(--color-line);
+}
+
+/* Figures — counts, percentages, times — in the display face with steady widths. */
+.desk-figure {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+}
+
+/* One hover elevation level for anything clickable in the desk. */
+.desk-lift {
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, transform 160ms ease-out;
+}
+
+.desk-lift:hover {
+  background-color: var(--color-white);
+  border-color: var(--color-ink-300);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-lift,
+  .desk-lift:hover {
+    transition: none;
+    transform: none;
+  }
 }
 
 /* Card and panel surfaces inside the desk pick up the warm sheet value. */
