@@ -46,7 +46,7 @@ export function StatCard({ label, value, delta, icon: Icon, hint, className }: S
           </span>
         )}
       </div>
-      <p className="mt-3 font-display text-3xl leading-none font-bold tracking-tight text-ink">{value}</p>
+      <p className="animate-count-in mt-3 font-display text-3xl leading-none font-bold tracking-tight text-ink">{value}</p>
       {(delta || hint) && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           {delta && (

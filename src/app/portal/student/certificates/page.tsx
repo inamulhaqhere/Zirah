@@ -59,7 +59,15 @@ function columns(timeZone: string | null): Column<CertificateItem>[] {
       cell: (row) => (row.issueDate ? <time {...dateAttributes(row.issueDate)}>{formatDate(row.issueDate, timeZone)}</time> : "—"),
     },
     { key: "grade", header: "Final grade", hideOnMobile: true, cell: (row) => (row.finalGrade == null ? "—" : formatNumber(row.finalGrade)) },
-    { key: "status", header: "Status", cell: (row) => <StatusBadge status={row.status ?? "ACTIVE"} /> },
+    {
+      key: "status",
+      header: "Status",
+      cell: (row) => (
+        <span className={row.status === "ACTIVE" ? "inline-block animate-zirah-pop" : "inline-block"}>
+          <StatusBadge status={row.status ?? "ACTIVE"} />
+        </span>
+      ),
+    },
     {
       key: "actions",
       header: "Actions",

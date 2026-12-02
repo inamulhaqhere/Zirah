@@ -1,49 +1,42 @@
 import type { Metadata } from "next";
-import { CalendarDays } from "lucide-react";
 import { PortalPage } from "@/components/ui";
-import { DataTable, StatusBadge } from "@/components/portal";
-import { apiGet } from "@/lib/client/server";
-import { formatDate, formatTime } from "@/lib/client/format";
+import { Deferred, LoadError } from "@/components/portal";
+import { ScheduleBoard, type BatchOption, type BoardSession } from "@/components/portal/schedule-board";
+import { load, sessionUser } from "@/lib/client/server";
 
 export const metadata: Metadata = { title: "Schedule" };
 
-type Session = {
-  id: string; title: string; startsAt: string; endsAt: string; status: string; meetingUrl: string | null;
-  batch: { id: string; name: string; code: string };
-  course: { id: string; title: string; code: string };
-};
-
-export default async function MentorSchedulePage() {
-  const sessions = await apiGet<Session[]>("/api/mentor/schedule");
+export default function MentorSchedulePage() {
   return (
-    <PortalPage title="Schedule" description="Everything you are teaching from today onwards.">
-      <DataTable<Session>
-        caption="My teaching schedule"
-        rows={sessions}
-        rowKey={(s) => s.id}
-        empty={{ icon: CalendarDays, title: "Nothing scheduled", description: "New sessions show up here as soon as they are planned." }}
-        columns={[
-          {
-            key: "when", header: "When",
-            cell: (s) => (
-              <span className="font-medium text-ink">
-                {formatDate(s.startsAt)}
-                <span className="block text-xs font-normal text-muted">{formatTime(s.startsAt)} – {formatTime(s.endsAt)}</span>
-              </span>
-            ),
-          },
-          { key: "class", header: "Class", cell: (s) => s.title },
-          { key: "batch", header: "Batch", cell: (s) => <span>{s.batch.name}<span className="block text-xs text-muted">{s.batch.code}</span></span> },
-          { key: "course", header: "Course", hideOnMobile: true, cell: (s) => s.course.code },
-          { key: "status", header: "Status", cell: (s) => <StatusBadge status={s.status} /> },
-          {
-            key: "join", header: "Join", className: "whitespace-nowrap",
-            cell: (s) => (s.meetingUrl
-              ? <a href={s.meetingUrl} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand underline-offset-4 hover:underline">Open room</a>
-              : <span className="text-sm text-muted">—</span>),
-          },
-        ]}
-      />
+    <Deferred>
+      <Schedule />
+    </Deferred>
+  );
+}
+
+// The session and the data are read inside the Suspense boundary set by `Deferred`.
+async function Schedule() {
+  const user = await sessionUser();
+  const [sessions, batches] = await Promise.all([
+    load<BoardSession[]>("/api/mentor/schedule"),
+    load<BatchOption[]>("/api/mentor/batches"),
+  ]);
+
+  return (
+    <PortalPage
+      title="Schedule"
+      description="Your classes from today onwards — schedule one, move it, or cancel it here."
+    >
+      {sessions.ok ? (
+        <ScheduleBoard
+          sessions={sessions.data}
+          batches={batches.ok ? batches.data : []}
+          canManage
+          timeZone={user?.timezone ?? null}
+        />
+      ) : (
+        <LoadError error={sessions.error} />
+      )}
     </PortalPage>
   );
 }
