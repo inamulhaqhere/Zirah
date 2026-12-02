@@ -358,6 +358,10 @@
   --color-accent: var(--z-accent);
   --color-accent-fg: var(--z-accent-fg);
   --color-accent-soft: var(--z-accent-soft);
+  /* Brand red. Public pages keep the brand colour; inside the signed-in desk
+     it resolves to the green accent so one action colour rules the portal. */
+  --color-brand: var(--z-brand);
+  --color-brand-fg: var(--z-brand-fg);
 }
 
 :root {
@@ -372,6 +376,8 @@
   --z-accent: #1f6f5c;
   --z-accent-fg: #ffffff;
   --z-accent-soft: #e7f1ed;
+  --z-brand: #d80018;
+  --z-brand-fg: #ffffff;
   --z-select: #ffffff;
 }
 
@@ -384,6 +390,8 @@
   --z-accent: #4fb99a;
   --z-accent-fg: #0d1a16;
   --z-accent-soft: #17342c;
+  --z-brand: #ff5566;
+  --z-brand-fg: #1a0d10;
 }
 
 /* ------------------------------------------------------------------ */
@@ -462,6 +470,8 @@
   --color-ink-600: #625d50;
   --color-ink-700: #4a463d;
   --color-muted: #5f5b52;
+  --z-brand: var(--z-accent);
+  --z-brand-fg: var(--z-accent-fg);
   background-color: var(--color-mist);
 }
 

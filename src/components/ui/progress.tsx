@@ -8,12 +8,13 @@ export interface ProgressProps extends HTMLAttributes<HTMLDivElement> {
   label?: string;
   /** Shows the percentage on the right (default true). */
   showValue?: boolean;
-  tone?: "red" | "ink" | "success" | "info";
+  tone?: "accent" | "red" | "ink" | "success" | "info";
   trackClassName?: string;
   className?: string;
 }
 
 const TONES = {
+  accent: "bg-accent",
   red: "bg-red",
   ink: "bg-ink",
   success: "bg-success-500",
@@ -25,7 +26,7 @@ export function Progress({
   value,
   label,
   showValue = true,
-  tone = "red",
+  tone = "accent",
   trackClassName,
   className,
   ...props

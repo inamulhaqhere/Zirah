@@ -483,6 +483,37 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
     return ok(completion);
   }
 
+  if (method === "GET" && head === "attempts" && second && third === "review") {
+    const attempt = await prisma.quizAttempt.findFirst({ where: { id: second, studentId: user.id }, include: { quiz: true } });
+    if (!attempt) throw notFound("Quiz attempt not found.");
+    if (attempt.status === "IN_PROGRESS") throw conflict("Finish the attempt before reviewing it.");
+    const raw = Array.isArray(attempt.quiz.questions) ? (attempt.quiz.questions as Record<string, unknown>[]) : [];
+    const given = attempt.answers && typeof attempt.answers === "object" && !Array.isArray(attempt.answers) ? (attempt.answers as Record<string, unknown>) : {};
+    return ok({
+      attempt: {
+        id: attempt.id, attemptNo: attempt.attemptNo, status: attempt.status, score: attempt.score,
+        maxScore: attempt.maxScore, passed: attempt.passed, submittedAt: attempt.submittedAt,
+      },
+      quiz: { id: attempt.quiz.id, title: attempt.quiz.title, passingScore: attempt.quiz.passingScore },
+      questions: raw.map((q) => {
+        const key = q.correctAnswer ?? q.answer;
+        const mine = given[String(q.id)];
+        const isShort = q.type === "SHORT";
+        return {
+          id: String(q.id ?? ""),
+          prompt: String(q.prompt ?? ""),
+          type: String(q.type ?? "MCQ"),
+          options: Array.isArray(q.options) ? q.options.map(String) : [],
+          points: Number(q.points ?? 1) || 1,
+          givenAnswer: mine === undefined || mine === null ? null : String(mine),
+          correctAnswer: isShort ? null : key === undefined || key === null ? null : String(key),
+          correct: isShort ? null : key !== undefined && mine !== undefined && String(mine).trim().toLowerCase() === String(key).trim().toLowerCase(),
+          explanation: typeof q.explanation === "string" ? q.explanation : null,
+        };
+      }),
+    });
+  }
+
   if (method === "GET" && head === "attendance" && path.length === 1) {
     const rows = await prisma.attendanceRecord.findMany({
       where: { studentId: user.id },

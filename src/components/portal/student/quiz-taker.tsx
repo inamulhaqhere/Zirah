@@ -7,6 +7,7 @@ import { Button, Card, CardBody, CardHeader, Field, FormMessage, Textarea } from
 import { FormError } from "@/components/auth/form-helpers";
 import { ConfirmDialog } from "@/components/portal/confirm-dialog";
 import { StatusBadge } from "@/components/portal/status-badge";
+import { AttemptReviewPanel } from "@/components/portal/student/attempt-review";
 import { apiSend } from "@/lib/client/api";
 import { formatDateTime, formatNumber, formatScore, toDate } from "@/lib/client/format";
 import type { AttemptView, QuizQuestion } from "@/lib/client/student";
@@ -277,6 +278,7 @@ function Fact({ label, value }: { label: string; value: number | string }) {
 
 function AttemptsHistory({ attempts }: { attempts: AttemptView[] }) {
   const sorted = attempts.filter((attempt) => attempt.status !== "IN_PROGRESS").sort((a, b) => b.attemptNo - a.attemptNo);
+  const [reviewId, setReviewId] = useState<string | null>(null);
   if (sorted.length === 0) return null;
   return (
     <Card>
@@ -294,10 +296,19 @@ function AttemptsHistory({ attempts }: { attempts: AttemptView[] }) {
                   {attempt.score == null ? "—" : attempt.maxScore ? formatScore(attempt.score, attempt.maxScore) : formatNumber(attempt.score)}
                 </span>
                 <StatusBadge status={attempt.status} size="sm" />
+                <button
+                  type="button"
+                  onClick={() => setReviewId((current) => (current === attempt.id ? null : attempt.id))}
+                  aria-expanded={reviewId === attempt.id}
+                  className="rounded text-xs font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {reviewId === attempt.id ? "Hide review" : `Review attempt ${attempt.attemptNo}`}
+                </button>
               </div>
             </li>
           ))}
         </ul>
+        <AttemptReviewPanel attemptId={reviewId} onClose={() => setReviewId(null)} />
       </CardBody>
     </Card>
   );

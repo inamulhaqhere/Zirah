@@ -56,6 +56,7 @@ export const MENTOR_NAV: PortalNavItemDef[] = [
   { href: "/portal/mentor/alerts", label: "Alerts", icon: "Bell" },
   { href: "/portal/mentor/analytics", label: "Analytics", icon: "ChartColumn" },
   { href: "/portal/mentor/feedback", label: "Feedback", icon: "MessagesSquare" },
+  { href: "/portal/mentor/profile", label: "Profile", icon: "UserRound" },
 ];
 
 export const ADMIN_NAV: PortalNavItemDef[] = [

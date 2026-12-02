@@ -1,7 +1,7 @@
 // Server-side loaders for the student portal pages.
 import { rowsOf, type ApiFetchError } from "./api";
 import { load } from "./server";
-import { detailPart, type EnrollmentLike, type StudentCourseDetail } from "./student";
+import { detailPart, isLiveEnrollment, type EnrollmentLike, type StudentCourseDetail } from "./student";
 
 export interface CourseContent {
   enrollment: EnrollmentLike;
@@ -21,7 +21,7 @@ export async function loadCourseContent(): Promise<CourseContentResult> {
   const enrolled = await load<unknown[]>("/api/student/courses");
   if (!enrolled.ok) return { ok: false, error: enrolled.error };
 
-  const enrollments = rowsOf<EnrollmentLike>(enrolled.data).filter((row) => row?.courseId);
+  const enrollments = rowsOf<EnrollmentLike>(enrolled.data).filter((row) => row?.courseId && isLiveEnrollment(row));
   const items = await Promise.all(
     enrollments.map(async (enrollment) => {
       const detail = await load<StudentCourseDetail>(`/api/student/courses/${encodeURIComponent(enrollment.courseId)}`);

@@ -12,3 +12,4 @@
 - `DataTable` is a server component (cells are functions, so it cannot become a client component). Sorting is done by the page and each sortable header is a real link carrying `aria-sort`.
 - `PaginationLinks` is server-safe; `Pagination` (the older callback component) is client-only and only usable inside client views.
 - Colours come from the semantic tokens in `src/app/globals.css` (`bg-surface`, `text-text`, `text-muted`, `border-border`, `accent`, `accent-fg`, `accent-soft`), never `text-ink-400` on small text — that combination fails AA.
+- Never report success while a current check fails; name the failing check in the final message.

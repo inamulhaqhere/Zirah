@@ -384,6 +384,36 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
     return ok(sessions);
   }
 
+  if (method === "GET" && head === "attendance" && second) {
+    await requirePermission("attendance.view");
+    const session = await prisma.classSession.findUnique({
+      where: { id: second },
+      include: {
+        batch: { select: { id: true, name: true, code: true } },
+        course: { select: { id: true, title: true, code: true } },
+      },
+    });
+    if (!session) throw notFound("Class session not found.");
+    if (!isManager && session.mentorId !== user.id) throw forbidden("This class is not yours.");
+    const [enrollments, records] = await Promise.all([
+      prisma.enrollment.findMany({
+        where: { batchId: session.batchId, status: { in: ["ACTIVE", "APPROVED", "COMPLETED"] } },
+        include: { student: { select: { id: true, firstName: true, lastName: true, email: true } } },
+        orderBy: [{ student: { firstName: "asc" } }, { student: { lastName: "asc" } }],
+      }),
+      prisma.attendanceRecord.findMany({ where: { sessionId: session.id } }),
+    ]);
+    const byStudent = new Map(records.map((r) => [r.studentId, r]));
+    return ok({
+      session,
+      roster: enrollments.map((e) => ({
+        student: e.student,
+        enrollmentId: e.id,
+        record: byStudent.get(e.student.id) ?? null,
+      })),
+    });
+  }
+
   if (method === "GET" && head === "library" && path.length === 1) {
     const courseIds = isManager ? [] : await mentorCourseIds(user.id);
     const resources = await prisma.resource.findMany({

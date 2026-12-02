@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: { default: "Mentor Portal", template:
 
 export default function MentorLayout({ children }: { children: React.ReactNode }) {
   return (
-    <PortalFrame roles={["MENTOR"]} nav={MENTOR_NAV} homeHref="/portal/mentor" title="Mentor Portal" navLabel="Mentor portal" brandTone="dark">
+    <PortalFrame roles={["MENTOR"]} nav={MENTOR_NAV} homeHref="/portal/mentor" title="Mentor Portal" navLabel="Mentor portal" brandTone="dark" profileHref="/portal/mentor/profile">
       {children}
     </PortalFrame>
   );

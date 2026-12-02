@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { CalendarCheck } from "lucide-react";
+import Link from "next/link";
 import { PortalPage } from "@/components/ui";
 import { DataTable, StatusBadge } from "@/components/portal";
+import { AttendanceGrid, type RosterEntry } from "@/components/portal/attendance-grid";
 import { apiGet } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
 
@@ -14,10 +16,31 @@ type Session = {
   _count: { attendance: number; presence: number };
 };
 
-export default async function MentorAttendancePage() {
+export default async function MentorAttendancePage({ searchParams }: { searchParams: Promise<{ session?: string }> }) {
+  const query = await searchParams;
   const sessions = await apiGet<Session[]>("/api/mentor/attendance");
+
+  const activeId = query.session;
+  const active = activeId ? sessions.find((s) => s.id === activeId) : undefined;
+
+  if (active) {
+    const detail = await apiGet<{ session: Session; roster: RosterEntry[] }>(`/api/mentor/attendance/${active.id}`);
+    return (
+      <PortalPage title="Mark attendance" description="The class list with one save. Anyone you leave untouched keeps the record the session computed.">
+        <AttendanceGrid
+          sessionId={active.id}
+          session={{ title: detail.session.title, startsAt: detail.session.startsAt, status: detail.session.status, batch: detail.session.batch, course: detail.session.course }}
+          roster={detail.roster}
+        />
+        <p className="mt-4 text-sm">
+          <Link href="/portal/mentor/attendance" className="rounded text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Back to all sessions</Link>
+        </p>
+      </PortalPage>
+    );
+  }
+
   return (
-    <PortalPage title="Attendance" description="Recorded attendance per class, most recent first.">
+    <PortalPage title="Attendance" description="Open a session to mark its roster. Recorded attendance per class sits below.">
       <DataTable<Session>
         caption="Session attendance"
         rows={sessions}
@@ -25,12 +48,12 @@ export default async function MentorAttendancePage() {
         empty={{ icon: CalendarCheck, title: "No sessions yet", description: "Attendance appears after your first class." }}
         columns={[
           {
-            key: "session", header: "Session",
+            key: "session", header: "Session", sortable: true,
             cell: (s) => (
-              <span className="font-medium text-ink">
+              <Link href={`/portal/mentor/attendance?session=${s.id}`} className="rounded font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                 {s.title}
                 <span className="block text-xs font-normal text-muted">{formatDate(s.startsAt)} · {formatTime(s.startsAt)}</span>
-              </span>
+              </Link>
             ),
           },
           { key: "batch", header: "Batch", cell: (s) => s.batch.name },

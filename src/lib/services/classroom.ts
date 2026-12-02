@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db/client";
 import { requirePermission, assertDivisionAccess, type SessionUser } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
+import { notifyMany, NOTIFICATION_TYPES } from "@/lib/services/notifications";
 
 export const ATTENDANCE_DEFAULTS = { minPresentRatio: 0.7, minPartialRatio: 0.4, lateGraceMinutes: 10, maxHeartbeatGapSeconds: 45 };
 
@@ -18,6 +19,31 @@ export async function attendancePolicy() {
     lateGraceMinutes: Number(value.lateGraceMinutes ?? ATTENDANCE_DEFAULTS.lateGraceMinutes),
     maxHeartbeatGapSeconds: Number(value.maxHeartbeatGapSeconds ?? ATTENDANCE_DEFAULTS.maxHeartbeatGapSeconds),
   };
+}
+
+/**
+ * Tells everyone in the class that its time changed. A cancelled or moved
+ * session is the one case where silence costs a student a wasted trip.
+ */
+async function notifySessionChange(sessionId: string, kind: "cancelled" | "rescheduled", startsAt: Date) {
+  const session = await prisma.classSession.findUnique({
+    where: { id: sessionId },
+    include: {
+      course: { select: { title: true } },
+      batch: { select: { name: true, enrollments: { where: { status: { in: ["ACTIVE", "APPROVED", "COMPLETED"] } }, select: { studentId: true } } } },
+    },
+  });
+  if (!session) return;
+  const when = startsAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  await notifyMany(
+    session.batch.enrollments.map((e) => e.studentId),
+    {
+      type: NOTIFICATION_TYPES.account,
+      title: kind === "cancelled" ? `Class cancelled: ${session.course.title}` : `Class moved: ${session.course.title}`,
+      body: kind === "cancelled" ? `The ${when} session for ${session.batch.name} has been cancelled.` : `The session for ${session.batch.name} now starts ${when}.`,
+      href: "/portal/student/schedule",
+    },
+  );
 }
 
 const sessionSchema = z.object({
@@ -155,6 +181,9 @@ export async function sessionsDispatch(method: string, req: NextRequest, path: s
       where: { id: session.id },
       data: { ...input, provider: input.meetingUrl ? "MANUAL_LINK" : input.meetingUrl === null ? "NONE" : session.provider },
     });
+    if (input.startsAt && input.startsAt.getTime() !== session.startsAt.getTime()) {
+      await notifySessionChange(session.id, "rescheduled", updated.startsAt);
+    }
     return ok(updated);
   }
   if (method === "POST" && second === "start") {
@@ -180,7 +209,9 @@ export async function sessionsDispatch(method: string, req: NextRequest, path: s
     const { user } = await requirePermission("classes.schedule");
     const session = await scopedSession(user, head);
     if (session.status === "ENDED") throw conflict("An ended session cannot be cancelled.");
-    return ok(await prisma.classSession.update({ where: { id: session.id }, data: { status: "CANCELLED" } }));
+    const updated = await prisma.classSession.update({ where: { id: session.id }, data: { status: "CANCELLED" } });
+    await notifySessionChange(session.id, "cancelled", session.startsAt);
+    return ok(updated);
   }
   if (method === "POST" && second === "recalculate") {
     const { user } = await requirePermission("attendance.correct");

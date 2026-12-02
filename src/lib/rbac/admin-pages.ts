@@ -29,6 +29,7 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/settings": ["settings.manage"],
   "/admin/ai": ["ai.manage"],
   "/admin/reports": ["reports.view"],
+  "/admin/profile": ["profile.own"],
 } as const satisfies Record<string, readonly PermissionKey[]>;
 
 export type AdminPagePath = keyof typeof ADMIN_PAGE_GUARDS;
