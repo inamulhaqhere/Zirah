@@ -14,7 +14,7 @@ export function Card({ className, glass = false, interactive = false, shadow = "
   return (
     <div
       className={cn(
-        "rounded-card border border-line bg-white text-ink",
+        "rounded-card border border-line bg-white text-ink transition-[box-shadow,border-color] duration-200",
         glass && "zirah-glass",
         shadow === "soft" && "shadow-soft",
         shadow === "card" && "shadow-card",

@@ -2,6 +2,7 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { proxy } from "@/proxy";
+import { dayKey } from "@/lib/client/format";
 
 function request(path: string, init: { cookies?: Record<string, string>; headers?: Record<string, string> } = {}) {
   const req = new NextRequest(new URL(path, "https://zirahacademy.vercel.app"), { headers: init.headers });
@@ -31,5 +32,20 @@ describe("proxy — guarded areas", () => {
   it("leaves the public site alone for signed-out visitors", () => {
     const res = proxy(request("/courses"));
     expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+// The attendance heatmap groups rows by `dayKey`; a month rendered as a name produced "2026-00-05"
+// and every bucket missed, so the grid showed no classes at all.
+describe("dayKey", () => {
+  it("keys a day by its numeric month", () => {
+    expect(dayKey("2026-03-05T12:00:00Z", "UTC")).toBe("2026-03-05");
+    expect(dayKey("2026-11-05T12:00:00Z", "UTC")).toBe("2026-11-05");
+    expect(dayKey("2026-12-31T23:30:00Z", "UTC")).toBe("2026-12-31");
+  });
+
+  it("shifts the day across the user's zone", () => {
+    // 21:00 UTC on the 4th is the 5th in Karachi (+05:00).
+    expect(dayKey("2026-03-04T21:00:00Z", "Asia/Karachi")).toBe("2026-03-05");
   });
 });

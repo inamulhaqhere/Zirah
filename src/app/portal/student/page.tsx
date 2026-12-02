@@ -4,9 +4,11 @@ import { ArrowRight, BookOpen, CalendarDays, CircleCheck, ClipboardList, Triangl
 import { Badge, ButtonLink, Card, CardBody, CardHeader, EmptyState, PortalPage, Progress, StatCard } from "@/components/ui";
 import { Deferred, LoadError } from "@/components/portal";
 import { JoinSessionLink } from "@/components/portal/student/join-session-link";
-import { dateAttributes, formatDateTime, formatPercent, labelize, num, personName } from "@/lib/client/format";
+import { NextClassHero } from "@/components/portal/student/next-class";
+import { AttendanceHeatmap } from "@/components/portal/student/attendance-heatmap";
+import { dateAttributes, formatDateTime, formatPercent, labelize, num, personName, toDate } from "@/lib/client/format";
 import { load, sessionUser } from "@/lib/client/server";
-import { courseLabel, isLiveEnrollment, list, type AlertItem, type EnrollmentLike, type MilestoneProgress, type SessionItem, type StudentOverview } from "@/lib/client/student";
+import { courseLabel, isLiveEnrollment, list, type AlertItem, type AttendanceRow, type EnrollmentLike, type MilestoneProgress, type SessionItem, type StudentOverview } from "@/lib/client/student";
 import { statusTone } from "@/components/portal/status-badge";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -22,7 +24,10 @@ export default function StudentOverviewPage() {
 // The session and the API are read inside the Suspense boundary set by `Deferred`.
 async function Overview() {
   const user = await sessionUser();
-  const result = await load<StudentOverview>("/api/student/overview");
+  const [result, attendance] = await Promise.all([
+    load<StudentOverview>("/api/student/overview"),
+    load<unknown[]>("/api/student/attendance"),
+  ]);
   const firstName = user?.firstName?.trim();
 
   return (
@@ -30,7 +35,15 @@ async function Overview() {
       title={firstName ? `Welcome back, ${firstName}` : "Welcome back"}
       description="Where you stand today across your courses."
     >
-      {result.ok ? <OverviewContent data={result.data} timeZone={user?.timezone ?? null} /> : <LoadError error={result.error} />}
+      {result.ok ? (
+        <OverviewContent
+          data={result.data}
+          attendanceRows={attendance.ok ? list<AttendanceRow>(attendance.data) : []}
+          timeZone={user?.timezone ?? null}
+        />
+      ) : (
+        <LoadError error={result.error} />
+      )}
     </PortalPage>
   );
 }
@@ -76,7 +89,15 @@ function ContinueLearning({ enrollments }: { enrollments: EnrollmentLike[] }) {
   );
 }
 
-function OverviewContent({ data, timeZone }: { data: StudentOverview; timeZone: string | null }) {
+function OverviewContent({
+  data,
+  attendanceRows = [],
+  timeZone,
+}: {
+  data: StudentOverview;
+  attendanceRows?: AttendanceRow[];
+  timeZone: string | null;
+}) {
   const enrollments = list<EnrollmentLike>(data.enrollments);
   const active = enrollments.filter(isLiveEnrollment);
   const sessions = list<SessionItem>(data.upcomingSessions);
@@ -86,17 +107,19 @@ function OverviewContent({ data, timeZone }: { data: StudentOverview; timeZone: 
 
   return (
     <div className="flex flex-col gap-6">
+      {sessions.length > 0 && sessions[0] && <NextClassHero session={sessions[0]} timeZone={timeZone} />}
+
       <ContinueLearning enrollments={active} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Active courses" value={active.length} icon={BookOpen} />
-        <StatCard label="Attendance" value={data.attendanceRate == null ? "—" : formatPercent(data.attendanceRate)} icon={CalendarDays} />
-        <StatCard label="Assignments to do" value={pending} icon={ClipboardList} hint={pending > 0 ? "Across your courses" : "Nothing pending"} />
-        <StatCard label="Open alerts" value={alerts.length} icon={TriangleAlert} />
+        <StatCard className="animate-rise stagger-1" label="Active courses" value={active.length} icon={BookOpen} />
+        <StatCard className="animate-rise stagger-2" label="Attendance" value={data.attendanceRate == null ? "—" : formatPercent(data.attendanceRate)} icon={CalendarDays} />
+        <StatCard className="animate-rise stagger-3" label="Assignments to do" value={pending} icon={ClipboardList} hint={pending > 0 ? "Across your courses" : "Nothing pending"} />
+        <StatCard className="animate-rise stagger-4" label="Open alerts" value={alerts.length} icon={TriangleAlert} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card className="animate-rise stagger-2">
           <CardHeader
             as="h2"
             title="Upcoming classes"
@@ -159,6 +182,25 @@ function OverviewContent({ data, timeZone }: { data: StudentOverview; timeZone: 
           </CardBody>
         </Card>
       </div>
+
+      <Card className="animate-rise stagger-2">
+        <CardHeader
+          as="h2"
+          title="Attendance streak"
+          actions={
+            <ButtonLink href="/portal/student/attendance" variant="ghost" size="sm" rightIcon={<ArrowRight />}>
+              Details
+            </ButtonLink>
+          }
+        />
+        <CardBody>
+          {attendanceRows.length === 0 ? (
+            <EmptyState as="h3" title="No attendance yet" description="Every class you attend shows up here as a coloured square." icon={CalendarDays} />
+          ) : (
+            <AttendanceHeatmap rows={attendanceRows} timeZone={timeZone} />
+          )}
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader
