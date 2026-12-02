@@ -17,8 +17,10 @@ export type LogoTone = "dark" | "light";
  */
 const MARK_FONT = '"Inter Variable", "Helvetica Neue", Arial, sans-serif';
 
-/** Red of the Z and the stacked rule, in every tone. */
+/** Brand red of the Z and the stacked rule on light surfaces. */
 const RED = "#D80018";
+/** Same red lifted for ink/charcoal surfaces, where #D80018 reads as a dark shape at 3.2:1. */
+const RED_ON_DARK = "#FF3B30";
 /** Ink of the lettering in the dark artwork. */
 const INK = "#171B29";
 /** Lettering of the light artwork. */
@@ -60,12 +62,13 @@ const LOCKUP_DARK: Mark = {
 /* ── public/brand/zirah-academy-logo-white.svg ── */
 const LOCKUP_LIGHT: Mark = {
   ...LOCKUP_DARK,
-  z: RED,
+  z: RED_ON_DARK,
   art: (z) => (
     <>
       <text x={6} y={98} fontFamily={MARK_FONT} fontSize={100} fontWeight={750} letterSpacing={-3}>
         <tspan fill={z}>Z</tspan>
-        <tspan fill={WHITE}>irah</tspan>
+        {/* 5 units ≈ 1px at the 30px rail height: the capital needs air before lowercase. */}
+        <tspan fill={WHITE} dx={5}>irah</tspan>
       </text>
       <line x1={265} y1={34} x2={265} y2={116} stroke="#657080" strokeWidth={3} />
       <text x={300} y={94} fontFamily={MARK_FONT} fontSize={30} fontWeight={650} letterSpacing={11} fill={WHITE}>
@@ -93,7 +96,7 @@ const WORDMARK_DARK: Mark = {
 /* ── public/brand/zirah-logo-white.svg ── */
 const WORDMARK_LIGHT: Mark = {
   ...WORDMARK_DARK,
-  z: RED,
+  z: RED_ON_DARK,
   art: (z) => (
     <text x={8} y={112} fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={3}>
       <tspan fill={z}>Z</tspan>
@@ -127,7 +130,7 @@ const STACKED_DARK: Mark = {
    stacked mark, with only the ink fills switched to white. */
 const STACKED_LIGHT: Mark = {
   ...STACKED_DARK,
-  z: RED,
+  z: RED_ON_DARK,
   art: (z) => (
     <>
       <text x={240} y={126} textAnchor="middle" fontFamily={MARK_FONT} fontSize={112} fontWeight={750} letterSpacing={-4}>
@@ -156,12 +159,14 @@ const SYMBOL: Mark = {
   ),
 };
 
+/* The symbol takes the lifted red on charcoal too, so the collapsed rail matches the lockup. */
+const SYMBOL_LIGHT: Mark = { ...SYMBOL, z: RED_ON_DARK };
+
 const MARKS: Record<LogoVariant, { dark: Mark; light: Mark }> = {
   lockup: { dark: LOCKUP_DARK, light: LOCKUP_LIGHT },
   wordmark: { dark: WORDMARK_DARK, light: WORDMARK_LIGHT },
   stacked: { dark: STACKED_DARK, light: STACKED_LIGHT },
-  // The red Z is identical on light and dark surfaces.
-  symbol: { dark: SYMBOL, light: SYMBOL },
+  symbol: { dark: SYMBOL, light: SYMBOL_LIGHT },
 };
 
 const DEFAULT_HEIGHT: Record<LogoVariant, number> = {
