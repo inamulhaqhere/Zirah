@@ -1,5 +1,6 @@
 // Deny-by-default guards. Every protected page and API uses one of these.
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import type { RoleKey } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { getCurrentSession, type AuthSession, type SessionUser } from "@/lib/auth/session";
@@ -49,6 +50,13 @@ export function homeFor(role: RoleKey): string {
 export async function requirePage(
   opts: { roles?: RoleKey[]; permission?: string; anyPermission?: readonly string[]; loginPath?: string } = {}
 ): Promise<AuthSession> {
+  // Session reads the clock (expiry, permission windows), so the page must render per request.
+  // Outside a render (unit tests, scripts) there is no request scope to mark; ignore that.
+  try {
+    await connection();
+  } catch {
+    /* not in a request scope */
+  }
   const s = await getCurrentSession();
   if (!s) redirect(opts.loginPath ?? "/login");
   if (opts.roles && !opts.roles.includes(s.user.roleKey)) redirect(homeFor(s.user.roleKey));
