@@ -5,9 +5,9 @@ import { labelize } from "@/lib/client/format";
 // Status values of the API, grouped by the colour they get in the UI.
 const TONES: Record<BadgeVariant, readonly string[]> = {
   green: ["ACTIVE", "APPROVED", "AVAILABLE", "COMPLETED", "GRADED", "PASSED", "PAID", "PRESENT", "PUBLISHED", "RESOLVED", "ACCEPTED", "VERIFIED", "RECORDED", "ENROLLED", "LIVE", "ISSUED", "CONFIRMED"],
-  amber: ["PENDING", "PAYMENT_PENDING", "PENDING_APPROVAL", "PENDING_REVIEW", "IN_PROGRESS", "LATE", "PARTIAL", "RETURNED", "DRAFT", "AWAITING_PAYMENT", "SCHEDULED", "MEDIUM", "NOT_REQUIRED", "EXCUSED"],
+  amber: ["PENDING", "PAYMENT_PENDING", "PENDING_APPROVAL", "PENDING_REVIEW", "IN_PROGRESS", "LATE", "PARTIAL", "RETURNED", "DRAFT", "AWAITING_PAYMENT", "MEDIUM", "NOT_REQUIRED", "EXCUSED"],
   red: ["ABSENT", "BLOCKED", "CANCELLED", "DEACTIVATED", "EXPIRED", "FAILED", "LOCKED", "MISSED", "OVERDUE", "REJECTED", "REVOKED", "SUSPENDED", "WITHDRAWN", "HIGH", "CRITICAL"],
-  blue: ["SUBMITTED", "ARCHIVED", "REFUNDED"],
+  blue: ["SCHEDULED", "SUBMITTED", "ARCHIVED", "REFUNDED"],
   neutral: [],
 };
 
@@ -26,12 +26,13 @@ export interface StatusBadgeProps {
   /** Label; defaults to the humanised status (`PAYMENT_PENDING` → `Payment pending`). */
   children?: ReactNode;
   size?: "sm" | "md";
+  className?: string;
 }
 
 /** Pill for an API status value, coloured by its meaning. */
-export function StatusBadge({ status, children, size = "md" }: StatusBadgeProps) {
+export function StatusBadge({ status, children, size = "md", className }: StatusBadgeProps) {
   return (
-    <Badge variant={statusTone(status)} dot size={size}>
+    <Badge variant={statusTone(status)} dot size={size} className={className}>
       {children ?? (status ? labelize(status) : "Unknown")}
     </Badge>
   );

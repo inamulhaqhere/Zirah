@@ -1,4 +1,5 @@
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
+import { BookOpen, ClipboardCheck, TriangleAlert, Users } from "lucide-react";
 import { PortalPage, StatCard, Card, CardHeader, CardBody, Badge } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { load } from "@/lib/client/server";
@@ -21,15 +22,15 @@ export default async function AdminOverviewPage() {
   const report = result.data;
   return (
     <PortalPage title="Overview" description="Live operational picture of the academy, scoped to your divisions.">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Active students" value={report.users.activeStudents} className="animate-rise" />
-        <StatCard label="Published courses" value={report.courses.byStatus.PUBLISHED ?? 0} className="animate-rise stagger-1" />
-        <StatCard label="Open interventions" value={report.openAlerts.total} className="animate-rise stagger-2" />
-        <StatCard label="Awaiting grading" value={report.pendingGrading} className="animate-rise stagger-3" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard label="Active students" value={report.users.activeStudents} icon={Users} className="animate-rise" />
+        <StatCard label="Published courses" value={report.courses.byStatus.PUBLISHED ?? 0} icon={BookOpen} className="animate-rise stagger-1" />
+        <StatCard label="Open interventions" value={report.openAlerts.total} icon={TriangleAlert} className="animate-rise stagger-2" />
+        <StatCard label="Awaiting grading" value={report.pendingGrading} icon={ClipboardCheck} className="animate-rise stagger-3" />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader as="h2" title="Enrollments" description={`${report.enrollments.total} total · completion ${report.enrollments.completionRatePct ?? "—"}%`} />
+          <CardHeader as="h2" title="Enrollments" description={`${report.enrollments.total} total · ${report.enrollments.completionRatePct == null ? "nothing finished yet" : `${report.enrollments.completionRatePct}% completion`}`} />
           <CardBody>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               {Object.entries(report.enrollments.byStatus).map(([status, count]) => (

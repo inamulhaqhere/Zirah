@@ -702,6 +702,32 @@
 }
 
 /* ------------------------------------------------------------------ */
+/*  Filter rail                                                        */
+/* ------------------------------------------------------------------ */
+/* Pills scroll sideways on a phone; the fade on the right is the only cue
+   that more tabs exist, so it must not disappear when they fit. */
+@utility rail-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  & > * {
+    scroll-snap-align: start;
+  }
+
+  @media (width >= 40rem) {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /*  Motion preferences                                                 */
 /* ------------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {

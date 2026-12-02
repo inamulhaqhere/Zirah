@@ -7,6 +7,7 @@ import { AttendanceGrid, type RosterEntry } from "@/components/portal/attendance
 import { SessionNotes, type SessionNote } from "@/components/portal/session-notes";
 import { apiGet } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
+import { sessionDisplayStatus } from "@/lib/client/session-status";
 
 export const metadata: Metadata = { title: "Attendance" };
 
@@ -68,7 +69,7 @@ export default async function MentorAttendancePage({ searchParams }: { searchPar
           { key: "course", header: "Course", hideOnMobile: true, cell: (s) => s.course.code },
           { key: "records", header: "Records", cell: (s) => s._count.attendance },
           { key: "present", header: "Present", cell: (s) => s._count.presence },
-          { key: "status", header: "Status", cell: (s) => <StatusBadge status={s.status} /> },
+          { key: "status", header: "Status", cell: (s) => <StatusBadge status={sessionDisplayStatus(s)} /> },
         ]}
       />
     </PortalPage>

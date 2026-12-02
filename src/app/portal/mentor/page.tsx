@@ -5,6 +5,7 @@ import { PortalPage, Card, CardBody, CardHeader, Badge, ButtonLink } from "@/com
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
 import { load } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
+import { sessionDisplayStatus } from "@/lib/client/session-status";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -62,7 +63,7 @@ export default async function MentorOverviewPage() {
         </ButtonLink>
       }
     >
-      <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="mb-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card className="overflow-hidden border-ink/10">
           <CardBody className="flex h-full flex-col gap-5 p-5 sm:p-7">
             <div className="flex items-center justify-between gap-3">
@@ -70,7 +71,7 @@ export default async function MentorOverviewPage() {
                 <span className="size-1.5 rounded-full bg-accent" aria-hidden />
                 {next ? "Next session" : "Nothing booked"}
               </span>
-              {next ? <StatusBadge status={next.status} /> : null}
+              {next ? <StatusBadge status={sessionDisplayStatus(next)} /> : null}
             </div>
 
             {next ? (
@@ -90,7 +91,7 @@ export default async function MentorOverviewPage() {
                 <div className="mt-auto flex flex-wrap gap-2">
                   {next.status === "LIVE" || next.meetingUrl ? (
                     <ButtonLink href={next.meetingUrl || `/portal/mentor/schedule`} variant="accent" size="sm" leftIcon={<Video />}>
-                      {next.status === "LIVE" ? "Rejoin the room" : "Open the room"}
+                      {sessionDisplayStatus(next) === "LIVE" ? "Rejoin the room" : "Open the room"}
                     </ButtonLink>
                   ) : null}
                   <ButtonLink href="/portal/mentor/students" variant="secondary" size="sm" leftIcon={<Users />}>
@@ -222,11 +223,11 @@ export default async function MentorOverviewPage() {
                           >
                             {session.title}
                           </Link>
-                          <p className="truncate text-sm text-muted">
+                          <p className="text-sm text-muted sm:truncate">
                             {session.batch.name} · {session.course.title}
                           </p>
                         </div>
-                        <StatusBadge status={session.status} />
+                        <StatusBadge status={sessionDisplayStatus(session)} className="shrink-0" />
                       </div>
                     </div>
                   </li>

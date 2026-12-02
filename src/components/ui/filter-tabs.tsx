@@ -28,7 +28,7 @@ export interface FilterTabsProps {
  */
 export function FilterTabs({ items, active, href, label, className }: FilterTabsProps) {
   return (
-    <nav aria-label={label} className={cn("-mx-1 overflow-x-auto px-1 pb-1", className)}>
+    <nav aria-label={label} className={cn("rail-scroll -mx-1 px-1 pb-1", className)}>
       <ul className="flex min-w-max items-center gap-2">
         {items.map((item) => {
           const isActive = item.value === active;

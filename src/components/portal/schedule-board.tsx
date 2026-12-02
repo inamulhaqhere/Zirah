@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/portal/status-badge";
 import { apiSend, errorMessage } from "@/lib/client/api";
 import { dayKey, formatDay, formatTimeRange, formatWeekday, personName, toDate } from "@/lib/client/format";
 import { courseLabel, safeUrl, type BatchRef, type CourseRef, type UserRef } from "@/lib/client/student";
+import { sessionDisplayStatus } from "@/lib/client/session-status";
 
 export interface BoardSession {
   id: string;
@@ -308,7 +309,8 @@ function SessionCard({
   onStart?: () => void;
   onEnd?: () => void;
 }) {
-  const live = session.status === "LIVE";
+  const displayStatus = sessionDisplayStatus(session);
+  const live = displayStatus === "LIVE";
   const join = safeUrl(session.meetingUrl);
   const canJoin = !!join && (session.status === "LIVE" || session.status === "SCHEDULED");
   const type = session.type ? TYPE_LABEL[session.type] ?? session.type : null;
@@ -324,10 +326,10 @@ function SessionCard({
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate font-semibold text-ink">{session.title || courseLabel(session)}</p>
-            {session.status && <StatusBadge status={session.status} size="sm" />}
+            <p className="min-w-0 font-semibold text-ink">{session.title || courseLabel(session)}</p>
+            {session.status && <StatusBadge status={displayStatus} size="sm" />}
           </div>
-          <p className="mt-0.5 truncate text-sm text-muted">{meta}</p>
+          <p className="mt-0.5 line-clamp-2 text-sm text-muted sm:truncate">{meta}</p>
         </div>
 
         <div className="grid w-full grid-cols-2 gap-2 [&>*]:justify-center sm:flex sm:w-auto sm:shrink-0 sm:flex-wrap sm:items-center">
