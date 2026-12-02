@@ -48,7 +48,7 @@ interface ActiveNavProps {
 }
 
 const LINK =
-  "whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-offset-2 xl:px-4";
+  "whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-offset-2 xl:px-2";
 
 function NavList({
   links,
@@ -135,7 +135,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-18 lg:gap-4 lg:px-8">
         <Logo variant="lockup" tone="dark" height={32} className="h-7 w-auto sm:h-8" />
 
-        <nav aria-label="Main" className="hidden 2xl:block">
+        <nav aria-label="Main" className="hidden xl:block">
           <div className="rounded-full border border-line/70 bg-white/70 p-1">
             <Suspense fallback={<NavList links={links} pathname={null} />}>
               <ActiveNav links={links} />
@@ -162,7 +162,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
           <button
             ref={menuButtonRef}
             type="button"
-            className={cn(ICON_BUTTON, "2xl:hidden")}
+            className={cn(ICON_BUTTON, "xl:hidden")}
             aria-expanded={open}
             aria-controls="public-mobile-menu"
             onClick={() => setOpen((value) => !value)}
@@ -176,7 +176,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
       <div
         id="public-mobile-menu"
         hidden={!open}
-        className="border-t border-line/70 bg-white/95 backdrop-blur-lg 2xl:hidden"
+        className="border-t border-line/70 bg-white/95 backdrop-blur-lg xl:hidden"
       >
         <nav aria-label="Main" className="px-3 py-3">
           <Suspense fallback={<NavList links={links} pathname={null} vertical />}>
