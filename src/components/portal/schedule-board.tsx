@@ -330,9 +330,9 @@ function SessionCard({
           <p className="mt-0.5 truncate text-sm text-muted">{meta}</p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 [&>*]:justify-center sm:flex sm:w-auto sm:shrink-0 sm:flex-wrap sm:items-center">
           {session.mentor && (
-            <span className="flex items-center gap-1.5 text-sm text-muted">
+            <span className="hidden items-center gap-1.5 text-sm text-muted sm:flex">
               <Avatar name={personName(session.mentor)} size="sm" />
               <span className="hidden lg:inline">{personName(session.mentor)}</span>
             </span>
