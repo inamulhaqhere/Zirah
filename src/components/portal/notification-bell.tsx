@@ -69,11 +69,27 @@ export function NotificationBell() {
   async function markAll() {
     setBusy(true);
     try {
-      const result = await apiSend<{ unread: number }>("/api/notifications");
+      const result = await apiSend<{ unread: number }>("/api/notifications", "POST", {});
       setUnread(result.unread);
       setItems((rows) => rows.map((row) => (row.readAt ? row : { ...row, readAt: new Date().toISOString() })));
+    } catch {
+      await load();
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function markOne(id: string) {
+    const target = items.find((row) => row.id === id);
+    if (target && !target.readAt) {
+      setUnread((value) => Math.max(0, value - 1));
+      setItems((rows) => rows.map((row) => (row.id === id ? { ...row, readAt: new Date().toISOString() } : row)));
+    }
+    try {
+      const result = await apiSend<{ unread: number }>("/api/notifications", "POST", { id });
+      setUnread(result.unread);
+    } catch {
+      await load();
     }
   }
 
@@ -117,7 +133,14 @@ export function NotificationBell() {
             {items.map((item) => (
               <li key={item.id} className={item.readAt ? "bg-white" : "bg-mist/50"}>
                 {item.href ? (
-                  <Link href={item.href} className="block px-4 py-3 hover:bg-mist/70" onClick={() => setOpen(false)}>
+                  <Link
+                    href={item.href}
+                    className="block px-4 py-3 hover:bg-mist/70"
+                    onClick={() => {
+                      setOpen(false);
+                      if (!item.readAt) void markOne(item.id);
+                    }}
+                  >
                     <NotificationBody item={item} />
                   </Link>
                 ) : (
