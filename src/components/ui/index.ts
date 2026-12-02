@@ -25,6 +25,8 @@ export { Alert } from "./alert";
 export type { AlertProps, AlertVariant } from "./alert";
 export { Modal } from "./modal";
 export type { ModalProps } from "./modal";
+export { CommandMenu, filterCommands } from "./command-menu";
+export type { CommandItem } from "./command-menu";
 export { Table, TBody, TD, TH, THead, TR } from "./table";
 export type { TableProps } from "./table";
 export { Tabs, TabPanel } from "./tabs";
