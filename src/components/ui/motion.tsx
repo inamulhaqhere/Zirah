@@ -28,9 +28,12 @@ const STAGGER_STEPS = [
   "stagger-4",
   "stagger-5",
   "stagger-6",
+  "stagger-7",
+  "stagger-8",
 ] as const;
 
 // Delays the direct children of Stagger, so StaggerItem only owns the entrance.
+// Capped at eight: past that a list feels slow rather than choreographed.
 const STAGGER_CHILDREN = [
   "[&>*:nth-child(1)]:stagger-1",
   "[&>*:nth-child(2)]:stagger-2",
@@ -38,6 +41,9 @@ const STAGGER_CHILDREN = [
   "[&>*:nth-child(4)]:stagger-4",
   "[&>*:nth-child(5)]:stagger-5",
   "[&>*:nth-child(6)]:stagger-6",
+  "[&>*:nth-child(7)]:stagger-7",
+  "[&>*:nth-child(8)]:stagger-8",
+  "[&>*:nth-child(n+9)]:stagger-8",
 ].join(" ");
 
 export interface RevealProps {

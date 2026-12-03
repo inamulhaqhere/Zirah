@@ -24,6 +24,8 @@ export interface ToastInput {
 
 interface ToastRecord extends ToastInput {
   id: number;
+  /** Resolved lifetime, used to draw the countdown rule. */
+  life: number;
 }
 
 interface ToastContextValue {
@@ -61,8 +63,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (input: ToastInput) => {
       const id = ++counter.current;
-      setToasts((list) => [...list.slice(-3), { ...input, id }]);
       const duration = input.duration ?? (input.action ? 9000 : 6000);
+      setToasts((list) => [...list.slice(-4), { ...input, id, life: duration }]);
       timers.current.set(
         id,
         setTimeout(() => dismiss(id), duration)
@@ -90,13 +92,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-atomic="false"
         className="pointer-events-none fixed inset-x-3 bottom-20 z-[70] flex flex-col items-stretch gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96"
       >
-        {toasts.map((toast) => {
+        {toasts.length > 3 && (
+          <p className="pointer-events-none self-end rounded-full bg-ink/80 px-2.5 py-0.5 text-xs font-semibold text-white">
+            +{toasts.length - 3} more
+          </p>
+        )}
+        {toasts.slice(-3).map((toast) => {
           const { icon: Icon, className } = TONES[toast.tone ?? "info"];
           return (
             <div
               key={toast.id}
               role="status"
-              className="pointer-events-auto flex animate-zirah-rise items-start gap-3 rounded-card border border-line bg-white p-3 text-ink shadow-lift"
+              className="pointer-events-auto relative flex animate-zirah-rise items-start gap-3 overflow-hidden rounded-card border border-line bg-surface p-3 text-ink shadow-lift"
             >
               <Icon className={cn("mt-0.5 size-5 shrink-0", className)} strokeWidth={1.9} aria-hidden />
               <div className="min-w-0 flex-1">
@@ -123,6 +130,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               >
                 <X className="size-4" strokeWidth={2} aria-hidden />
               </button>
+              <span
+                aria-hidden
+                className="toast-countdown absolute inset-x-0 bottom-0 h-0.5 origin-left bg-accent/50"
+                style={{ animationDuration: `${toast.life}ms` }}
+              />
             </div>
           );
         })}

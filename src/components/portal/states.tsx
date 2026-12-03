@@ -44,7 +44,16 @@ export function LoadError({ error, title }: { error: ApiFetchError | null; title
 }
 
 /** Heading + a paragraph + a block of cards, for any page while it loads. */
-export function PageSkeleton({ cards = 3, lines = 6 }: { cards?: number; lines?: number }) {
+export function PageSkeleton({
+  cards = 3,
+  lines = 6,
+  shape = "cards",
+}: {
+  cards?: number;
+  lines?: number;
+  /** Silhouette of the page: a console table, a dashboard of cards, or one record. */
+  shape?: "cards" | "table";
+}) {
   return (
     <div aria-hidden className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
@@ -58,11 +67,29 @@ export function PageSkeleton({ cards = 3, lines = 6 }: { cards?: number; lines?:
           ))}
         </div>
       )}
-      <div className="flex flex-col gap-3 rounded-card border border-line bg-white p-6">
-        {WIDTHS.slice(0, lines).map((width, index) => (
-          <Skeleton key={index} className={cn("h-4", width)} />
-        ))}
-      </div>
+      {shape === "table" ? (
+        <div className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="flex items-center gap-6 border-b border-line bg-surface-2 px-6 py-4">
+            {["w-24", "w-40", "w-28", "w-20"].map((width, index) => (
+              <Skeleton key={index} className={cn("h-3", width)} />
+            ))}
+          </div>
+          {WIDTHS.slice(0, lines).map((width, index) => (
+            <div key={index} className="flex items-center gap-6 border-b border-line px-6 py-4 last:border-0">
+              <Skeleton className={cn("h-4", width === "w-full" ? "w-1/4" : width)} />
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-6">
+          {WIDTHS.slice(0, lines).map((width, index) => (
+            <Skeleton key={index} className={cn("h-4", width)} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -83,7 +110,7 @@ export function DetailSkeleton() {
           <Skeleton key={index} className="h-24 rounded-card" />
         ))}
       </div>
-      <div className="flex flex-col gap-3 rounded-card border border-line bg-white p-6">
+      <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-6">
         {Array.from({ length: 8 }, (_, index) => (
           <Skeleton key={index} className="h-4 w-full" />
         ))}

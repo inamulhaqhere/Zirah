@@ -13,6 +13,11 @@ export interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
    * bounded scroll area (70vh) so long console lists stay readable.
    */
   stickyHeader?: boolean;
+  /**
+   * Keeps the first column in place while the rest scrolls sideways, so a name
+   * stays readable on a phone-width table.
+   */
+  pinFirstColumn?: boolean;
 }
 
 export function Table({
@@ -21,6 +26,7 @@ export function Table({
   caption,
   wrapperClassName,
   stickyHeader = false,
+  pinFirstColumn = false,
   children,
   ...props
 }: TableProps) {
@@ -36,7 +42,8 @@ export function Table({
   return (
     <div
       className={cn(
-        "w-full overflow-x-auto rounded-card border border-line bg-surface shadow-soft [&_table]:mb-0",
+        "table-scroll w-full overflow-x-auto rounded-card border border-line bg-surface shadow-soft [&_table]:mb-0",
+        pinFirstColumn && "table-pin",
         stickyHeader &&
           "max-h-[70vh] overflow-y-auto [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-surface-2",
         wrapperClassName

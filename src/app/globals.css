@@ -262,6 +262,14 @@
   animation-delay: 240ms;
 }
 
+@utility stagger-7 {
+  animation-delay: 280ms;
+}
+
+@utility stagger-8 {
+  animation-delay: 320ms;
+}
+
 @utility hover-lift {
   transition:
     transform 160ms ease-out,
@@ -329,7 +337,9 @@
   .stagger-3,
   .stagger-4,
   .stagger-5,
-  .stagger-6 {
+  .stagger-6,
+  .stagger-7,
+  .stagger-8 {
     animation: none !important;
     transition: none !important;
     transform: none !important;
@@ -1104,5 +1114,167 @@
 @media (prefers-reduced-motion: reduce) {
   .desk-lift:active {
     transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Desk rhythm: density + elevation                                   */
+/*  One place for the two numbers every list and panel agrees on, so a  */
+/*  compact desk tightens tables, cards and gaps together.             */
+/* ------------------------------------------------------------------ */
+.zirah-desk {
+  --row-height: 3rem;
+  --gap-section: 1.5rem;
+  --gap-stack: 1rem;
+  /* Elevation: 1 resting panel, 2 raised card, 3 lifted overlay. */
+  --elev-1: 0 1px 2px rgb(23 27 41 / 0.06);
+  --elev-2: 0 8px 20px rgb(23 27 41 / 0.08);
+  --elev-3: 0 18px 36px rgb(23 27 41 / 0.16);
+  --shadow-soft: var(--elev-1);
+  --shadow-card: var(--elev-2);
+  --shadow-lift: var(--elev-3);
+}
+[data-density="compact"] .zirah-desk,
+.zirah-desk[data-density="compact"] {
+  --row-height: 2.35rem;
+  --gap-section: 1.1rem;
+  --gap-stack: 0.75rem;
+}
+.zirah-desk [data-portal-body] > * + * {
+  margin-top: 0;
+}
+.zirah-desk #portal-content :is(th, td) {
+  height: var(--row-height);
+}
+
+/* Figures line up column to column only when the digits are tabular. */
+.tnum,
+.zirah-desk :is(td, .desk-figure, [data-figure]) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Focus                                                              */
+/*  One ring for every control, including the ones that draw their own */
+/*  box (tabs, row menus, chart points). Keyboard users see the same   */
+/*  thing everywhere in the desk.                                      */
+/* ------------------------------------------------------------------ */
+.zirah-desk :where(a, button, [role="button"], [role="tab"], [role="menuitem"], summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.zirah-desk :where(a, button, [role="button"]):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Tables on small screens                                            */
+/*  The first column stays put while the rest scrolls, and a fade says */
+/*  there is more to the right.                                        */
+/* ------------------------------------------------------------------ */
+.table-scroll {
+  position: relative;
+}
+.table-scroll::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 2.5rem;
+  pointer-events: none;
+  background: linear-gradient(to left, var(--color-surface), transparent);
+}
+.table-scroll[data-at-end="true"]::after {
+  opacity: 0;
+}
+.table-pin :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+.table-pin thead th:first-child {
+  z-index: 2;
+  background: var(--color-surface-2);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Print sheet                                                        */
+/*  Report cards, receipts and rosters share one printable frame.      */
+/*  A chart that cannot be read on paper prints as its data table.     */
+/* ------------------------------------------------------------------ */
+.print-sheet {
+  background: #fff !important;
+}
+@media print {
+  .print-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .print-sheet :is(h1, h2, h3) {
+    break-after: avoid;
+  }
+  .print-sheet table {
+    font-size: 10pt;
+  }
+  .chart-print-table {
+    display: table !important;
+  }
+  .print-hide {
+    display: none !important;
+  }
+}
+.chart-print-table {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Scrollbars and overscroll                                          */
+/*  Thin, themed, and only inside the desk's scroll areas.             */
+/* ------------------------------------------------------------------ */
+.zirah-desk :is(.table-scroll, [data-scroll]) {
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+.zirah-desk :is(.table-scroll, [data-scroll])::-webkit-scrollbar {
+  height: 10px;
+}
+.zirah-desk :is(.table-scroll, [data-scroll])::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Phone safety                                                       */
+/*  Nothing hides under the tab bar or the notch.                      */
+/* ------------------------------------------------------------------ */
+.zirah-desk {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.zirah-desk [data-tab-bar] {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Toast lifetime rule: shrinks from full width to nothing over its duration. */
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.toast-countdown {
+  animation-name: toast-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-countdown {
+    animation: none;
   }
 }

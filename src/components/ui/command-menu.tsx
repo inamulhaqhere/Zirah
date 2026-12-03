@@ -55,8 +55,7 @@ function writeRecent(href: string) {
   }
 }
 
-/** Small typo-tolerant match: every letter of the query appears in order. */
-function fuzzy(haystack: string, needle: string): boolean {
+/** Small typo-tolerant match: every letter of the query appears in order. */function fuzzy(haystack: string, needle: string): boolean {
   if (!needle) return true;
   let index = 0;
   for (const char of needle) {
@@ -345,7 +344,9 @@ export function CommandMenu({
                       )}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{item.label}</span>
+                        <span className="block truncate font-medium">
+                          <Highlight text={item.label} query={query} />
+                        </span>
                         {"subtitle" in item && item.subtitle && (
                           <span className="block truncate text-xs text-muted">{item.subtitle}</span>
                         )}
@@ -364,6 +365,24 @@ export function CommandMenu({
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+/**
+ * Bolds the part of a label the query actually explains, so a hit in the middle
+ * of "Mentor · Grading queue" is visible without reading the whole row.
+ */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return <>{text}</>;
+  const at = text.toLowerCase().indexOf(needle);
+  if (at === -1) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="rounded-[3px] bg-accent-soft px-0.5 text-ink">{text.slice(at, at + needle.length)}</mark>
+      {text.slice(at + needle.length)}
     </>
   );
 }

@@ -32,7 +32,7 @@ export interface StatusBadgeProps {
 /** Pill for an API status value, coloured by its meaning. */
 export function StatusBadge({ status, children, size = "md", className }: StatusBadgeProps) {
   return (
-    <Badge variant={statusTone(status)} dot size={size} className={className}>
+    <Badge variant={statusTone(status)} glyph size={size} className={className}>
       {children ?? (status ? labelize(status) : "Unknown")}
     </Badge>
   );

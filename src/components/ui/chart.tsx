@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "./cn";
 
 /**
@@ -60,6 +61,87 @@ export function Sparkline({ values, label, className, showEnds = true }: Sparkli
       <path d={line} stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       {showEnds ? <circle cx={last.x} cy={last.y} r={2} className="fill-current" /> : null}
     </svg>
+  );
+}
+
+export interface ChartFrameProps {
+  /** Accessible name of the chart; also the caption of the printed table. */
+  label: string;
+  /** `ready` draws the chart; the others draw a placeholder of the same height. */
+  state?: "ready" | "loading" | "empty" | "error";
+  /** Height of the placeholder, matched to the chart it stands in for. */
+  height?: number;
+  /** Text for the empty and error states. */
+  message?: string;
+  className?: string;
+  children?: ReactNode;
+}
+
+/**
+ * The three states every chart needs and none of them had: a skeleton of the
+ * right size while data loads, a line of text when there is nothing to draw,
+ * and a reason when the query failed. Same height in all four states, so the
+ * page does not jump when the data arrives.
+ */
+export function ChartFrame({ label, state = "ready", height = 128, message, className, children }: ChartFrameProps) {
+  if (state === "ready") return <>{children}</>;
+  if (state === "loading") {
+    return (
+      <div aria-busy="true" aria-label={`${label}: loading`} className={cn("flex items-end gap-2", className)} style={{ height }}>
+        {[0.4, 0.7, 0.55, 0.9, 0.65, 0.8, 0.5].map((scale, index) => (
+          <span
+            key={index}
+            className="flex-1 animate-pulse rounded-t-[4px] bg-ink/[0.07]"
+            style={{ height: `${Math.round(scale * 100)}%`, animationDelay: `${index * 60}ms` }}
+          />
+        ))}
+      </div>
+    );
+  }
+  const text = message ?? (state === "error" ? "This chart could not load." : "No data to plot yet.");
+  return (
+    <div
+      role={state === "error" ? "alert" : undefined}
+      className={cn(
+        "flex flex-col items-center justify-center gap-1 rounded-card border border-dashed border-line px-4 text-center",
+        state === "error" ? "text-red-700" : "text-muted",
+        className
+      )}
+      style={{ height }}
+    >
+      <span className="text-sm font-medium">{text}</span>
+      <span className="text-xs opacity-80">{label}</span>
+    </div>
+  );
+}
+
+/**
+ * The same numbers as a real table. Hidden on screen, shown when printed, so a
+ * chart on paper keeps its data instead of printing as grey blocks.
+ */
+export function ChartTable({ items, label, suffix = "" }: { items: ChartDatum[]; label: string; suffix?: string }) {
+  if (items.length === 0) return null;
+  return (
+    <table className="chart-print-table w-full border-collapse text-left">
+      <caption className="pb-2 text-left text-sm font-semibold">{label}</caption>
+      <thead>
+        <tr>
+          <th scope="col" className="border-b border-line py-1 pr-4">Item</th>
+          <th scope="col" className="border-b border-line py-1 text-right">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item) => (
+          <tr key={item.label}>
+            <td className="border-b border-line py-1 pr-4">{item.label}</td>
+            <td className="border-b border-line py-1 text-right tabular-nums">
+              {item.value.toLocaleString()}
+              {item.suffix ?? suffix}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -132,6 +214,33 @@ export function ColumnTrend({ points, label, minHeight = 4, className, average, 
   const max = Math.max(1, ...points.map((point) => point.value));
   const summary = points.map((point) => `${point.label}: ${point.value}${suffix}`).join(", ");
 
+  return (
+    <>
+      <ColumnTrendChart points={points} max={max} minHeight={minHeight} className={className} average={average} suffix={suffix} label={label} summary={summary} />
+      <ChartTable items={points} label={label} suffix={suffix} />
+    </>
+  );
+}
+
+function ColumnTrendChart({
+  points,
+  max,
+  minHeight,
+  className,
+  average,
+  suffix,
+  label,
+  summary,
+}: {
+  points: ChartDatum[];
+  max: number;
+  minHeight: number;
+  className?: string;
+  average?: number | null;
+  suffix: string;
+  label: string;
+  summary: string;
+}) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <div role="img" aria-label={`${label}. ${summary}`} className="relative flex h-32 items-end gap-2 border-b border-line pb-px">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyState, Table, TBody, TD, TH, THead, TR, cn, type EmptyStateProps } from "@/components/ui";
+import { Sparkline } from "@/components/ui/chart";
 
 export type SortDirection = "asc" | "desc";
 
@@ -18,6 +19,11 @@ export interface Column<T> {
   sortable?: boolean;
   /** Alignment of the desktop cell and header. */
   align?: "left" | "right";
+  /**
+   * Optional series drawn as a sparkline under the cell (desktop and tablet).
+   * Turns a number into a direction without adding a column.
+   */
+  trend?: (row: T) => { values: number[]; label: string } | null;
 }
 
 export interface TableSort {
@@ -42,6 +48,8 @@ export interface DataTableProps<T> {
   sort?: TableSort;
   /** Off for tables inside a fixed-height card that already scrolls. */
   stickyHeader?: boolean;
+  /** Keeps the first column visible while the table scrolls sideways. */
+  pinFirstColumn?: boolean;
 }
 
 /**
@@ -60,6 +68,7 @@ export function DataTable<T>({
   mobileTitle,
   sort,
   stickyHeader = true,
+  pinFirstColumn = true,
 }: DataTableProps<T>) {
   if (rows.length === 0) return <EmptyState {...(empty ?? { title: "Nothing here yet" })} />;
 
@@ -69,7 +78,7 @@ export function DataTable<T>({
   return (
     <>
       <div className="hidden md:block">
-        <Table caption={caption} stickyHeader={stickyHeader}>
+        <Table caption={caption} stickyHeader={stickyHeader} pinFirstColumn={pinFirstColumn}>
           <THead>
             <TR>
               {columns.map((column) => {
@@ -122,11 +131,22 @@ export function DataTable<T>({
           <TBody>
             {rows.map((row, index) => (
               <TR key={rowKey(row, index)}>
-                {columns.map((column) => (
-                  <TD key={column.key} className={cn(column.className, column.align === "right" && "text-right")}>
-                    {column.cell(row)}
-                  </TD>
-                ))}
+                {columns.map((column) => {
+                  const trend = column.trend?.(row);
+                  return (
+                    <TD key={column.key} className={cn(column.className, column.align === "right" && "text-right")}>
+                      {column.cell(row)}
+                      {trend && trend.values.length > 1 ? (
+                        <Sparkline
+                          values={trend.values}
+                          label={trend.label}
+                          className={cn("mt-1.5 h-6 w-24 text-accent/80", column.align === "right" && "ml-auto")}
+                          showEnds={false}
+                        />
+                      ) : null}
+                    </TD>
+                  );
+                })}
               </TR>
             ))}
           </TBody>
