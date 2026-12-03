@@ -34,6 +34,10 @@ export async function apiGet<T>(path: string, query?: Record<string, QueryValue>
 
 /** Like `apiGet`, but keeps the `{ data, total, page, pageSize }` envelope. */
 export async function apiGetRaw<T>(path: string, query?: Record<string, QueryValue>): Promise<T> {
+  // Every read here is per-user (it carries the session cookie), so the render
+  // cannot be prerendered. Without this, a page that fetches before its first
+  // Suspense boundary logs "uncached data during prerendering" on every visit.
+  await connection();
   const [store, origin] = await Promise.all([cookies(), apiOrigin()]);
   const cookie = store
     .getAll()
