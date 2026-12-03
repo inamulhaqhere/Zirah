@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
 import { JsonForm } from "@/components/portal/actions";
+import { ProfilePhoto } from "@/components/portal/profile-photo";
 import { apiGet } from "@/lib/client/server";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -21,6 +22,7 @@ export default async function StudentProfilePage() {
         <Card>
           <CardHeader title="Details" description="Keep your name spelled exactly as it should appear." />
           <CardBody>
+            <ProfilePhoto />
             <dl className="mb-6 grid gap-3 sm:grid-cols-2">
               <div><dt className="text-xs text-muted">Email</dt><dd className="text-sm font-medium text-ink">{user.email}</dd></div>
               <div><dt className="text-xs text-muted">Role</dt><dd className="text-sm font-medium text-ink"><Badge variant="neutral">{user.roleKey.replace(/_/g, " ")}</Badge></dd></div>

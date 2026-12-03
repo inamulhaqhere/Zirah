@@ -1,12 +1,30 @@
+import { connection } from "next/server";
 import { PublicFooter, PublicHeader } from "@/components/ui";
 import { getCurrentYear } from "@/components/public/data";
+import { MaintenanceScreen } from "@/components/public/maintenance-screen";
+import { PublicNoticeBar } from "@/components/public/public-notice-bar";
+import { readMaintenance } from "@/lib/services/maintenance";
+import { listPublicAnnouncements } from "@/lib/services/announcements";
+import { getCurrentSession } from "@/lib/auth/session";
+
+const STAFF_ROLES = new Set(["SUPER_ADMIN", "ADMIN", "MENTOR"]);
 
 /**
  * Shell of the public website: glass header, the page's `<main>`, ink footer.
  * The skip link is the first focusable element on every public page.
+ * While maintenance mode is on every visitor gets the notice; signed-in staff
+ * keep browsing with a strip that says the site is hidden from the public.
  */
 export default async function PublicLayout({ children }: LayoutProps<"/">) {
-  const year = await getCurrentYear();
+  await connection();
+  const [year, maintenance, session] = await Promise.all([getCurrentYear(), readMaintenance(), getCurrentSession()]);
+  const staffBypass = maintenance.enabled && maintenance.allowStaff && session && STAFF_ROLES.has(session.user.roleKey);
+
+  if (maintenance.enabled && !staffBypass) {
+    return <MaintenanceScreen maintenance={maintenance} />;
+  }
+
+  const notices = await listPublicAnnouncements(2);
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-white font-sans text-ink">
@@ -16,6 +34,14 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
       >
         Skip to main content
       </a>
+
+      {staffBypass ? (
+        <p className="bg-amber-500 px-4 py-2 text-center text-xs font-semibold text-amber-950">
+          Maintenance mode is on — the public sees the notice. You are signed in, so you can still browse.
+        </p>
+      ) : null}
+
+      <PublicNoticeBar notices={notices} />
 
       <PublicHeader />
 

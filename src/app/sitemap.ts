@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { getCourseList } from "@/components/public/data";
 import { absoluteUrl } from "@/lib/seo";
+import { listPublishedTutorials } from "@/lib/services/tutorials";
 
-const STATIC_PATHS = ["/", "/courses", "/tutorials", "/divisions", "/about", "/approach", "/contact", "/verify"];
+const STATIC_PATHS = ["/", "/courses", "/blog", "/divisions", "/about", "/approach", "/contact", "/verify"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
@@ -21,5 +22,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...staticEntries, ...courseEntries];
+  let articleEntries: MetadataRoute.Sitemap = [];
+  try {
+    const articles = await listPublishedTutorials({});
+    articleEntries = articles.map((article) => ({
+      url: absoluteUrl(`/blog/${article.slug}`),
+      lastModified,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    }));
+  } catch {
+    articleEntries = [];
+  }
+
+  return [...staticEntries, ...courseEntries, ...articleEntries];
 }

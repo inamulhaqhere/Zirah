@@ -25,6 +25,23 @@ const SETTING_DEFINITIONS: Record<string, { description: string; schema: z.ZodTy
     schema: certificateTemplateSchema,
     defaultValue: DEFAULT_CERTIFICATE_TEMPLATE,
   },
+  maintenance: {
+    description: "Maintenance notice shown across the public site while work is in progress.",
+    schema: z.object({
+      enabled: z.boolean().default(false),
+      title: z.string().trim().min(3).max(90).default("We are upgrading the site"),
+      message: z.string().trim().min(3).max(500).default("The site is under maintenance. We will notify you shortly."),
+      until: z.string().trim().max(40).nullable().optional(),
+      allowStaff: z.boolean().default(true),
+    }),
+    defaultValue: {
+      enabled: false,
+      title: "We are upgrading the site",
+      message: "The site is under maintenance. We will notify you shortly.",
+      until: null,
+      allowStaff: true,
+    },
+  },
 };
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS;

@@ -5,7 +5,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { requirePermission, requireRole, requireSession, canAccessStudent, isMentorOfCourse } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody } from "@/lib/api/handler";
-import { audit } from "@/lib/audit";
+import { audit, sanitizeSnapshot } from "@/lib/audit";
+import { auditRequest, clientInfo } from "@/lib/api/request";
 import { NOTIFICATION_TYPES, notify } from "./notifications";
 import { sendGradedEmail } from "@/lib/email/messages";
 
@@ -26,6 +27,19 @@ const officeHourSchema = z.object({
   mode: z.string().max(30).default("ONLINE"), location: z.string().max(300).optional().nullable(),
 });
 const leaveSchema = z.object({ startDate: z.coerce.date(), endDate: z.coerce.date(), reason: z.string().min(3).max(4000) });
+const mentorAssignmentSchema = z.object({
+  courseId: id,
+  moduleId: id.optional().nullable(),
+  title: z.string().trim().min(3).max(160),
+  description: z.string().trim().min(3).max(8000),
+  type: z.enum(["FILE", "TEXT", "URL"]).default("FILE"),
+  maxScore: z.coerce.number().min(1).max(1000).default(100),
+  availableFrom: z.coerce.date().optional().nullable(),
+  dueAt: z.coerce.date(),
+  allowLate: z.boolean().default(true),
+  latePenaltyPct: z.coerce.number().int().min(0).max(100).default(0),
+});
+
 const feedbackSchema = z.object({
   studentId: id, courseId: id.optional(), category: z.enum(["FEEDBACK", "PRAISE", "CONCERN", "IMPROVEMENT"]).default("FEEDBACK"),
   message: z.string().min(3).max(8000), sessionId: id.optional(),
@@ -571,6 +585,94 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
       return row;
     });
     return ok(feedback, 201);
+  }
+
+  if (head === "assignments") {
+    if (method === "GET" && path.length === 1) {
+      const courseIds = isManager ? [] : await mentorCourseIds(user.id);
+      const rows = await prisma.assignment.findMany({
+        where: isManager ? { course: { divisionId: { in: user.divisionIds } } } : { courseId: { in: courseIds } },
+        include: {
+          course: { select: { id: true, title: true, code: true } },
+          _count: { select: { submissions: true } },
+        },
+        orderBy: { dueAt: "desc" },
+        take: 100,
+      });
+      return ok(rows);
+    }
+
+    if (method === "POST" && path.length === 1) {
+      const input = await parseBody(req, mentorAssignmentSchema);
+      if (!isManager) await assertMentorCourse(user.id, input.courseId);
+      const course = await prisma.course.findFirst({
+        where: { id: input.courseId, ...(isManager ? { divisionId: { in: user.divisionIds } } : {}) },
+        select: { id: true, title: true },
+      });
+      if (!course) throw notFound("Course not found.");
+      if (input.moduleId) {
+        const moduleRow = await prisma.courseModule.findFirst({ where: { id: input.moduleId, courseId: input.courseId }, select: { id: true } });
+        if (!moduleRow) throw badRequest("That module does not belong to this course.");
+      }
+      if (Number.isNaN(input.dueAt.getTime())) throw badRequest("Pick a due date.");
+      const created = await prisma.assignment.create({
+        data: {
+          courseId: input.courseId,
+          moduleId: input.moduleId || null,
+          title: input.title,
+          description: input.description,
+          type: input.type,
+          maxScore: input.maxScore,
+          availableFrom: input.availableFrom ?? null,
+          dueAt: input.dueAt,
+          allowLate: input.allowLate,
+          latePenaltyPct: input.latePenaltyPct,
+          createdById: user.id,
+        },
+        include: { course: { select: { id: true, title: true, code: true } }, _count: { select: { submissions: true } } },
+      });
+      await audit(prisma, {
+        actor: user,
+        action: "assignment.created",
+        entityType: "assignment",
+        entityId: created.id,
+        after: sanitizeSnapshot({ title: created.title, courseId: created.courseId, dueAt: created.dueAt }),
+        request: auditRequest(clientInfo(req)),
+      }).catch(() => undefined);
+      const enrolled = await prisma.enrollment.findMany({
+        where: { batch: { courseId: input.courseId }, status: "ACTIVE" },
+        select: { studentId: true },
+      });
+      const unique = [...new Set(enrolled.map((e) => e.studentId))];
+      if (unique.length > 0) {
+        await prisma.notification.createMany({
+          data: unique.map((studentId) => ({
+            userId: studentId,
+            type: "ASSIGNMENT",
+            title: `New assignment: ${created.title}`,
+            body: `${course.title} · due ${created.dueAt.toDateString()}`,
+            href: "/portal/student/assignments",
+          })),
+        }).catch(() => undefined);
+      }
+      return ok(created, 201);
+    }
+
+    if (method === "DELETE" && second) {
+      const assignment = await prisma.assignment.findUnique({
+        where: { id: second },
+        include: { _count: { select: { submissions: true } } },
+      });
+      if (!assignment) throw notFound("Assignment not found.");
+      if (!isManager) await assertMentorCourse(user.id, assignment.courseId);
+      if (assignment._count.submissions > 0) {
+        throw conflict("Students already submitted this assignment, so it cannot be deleted.");
+      }
+      await prisma.assignment.delete({ where: { id: second } });
+      return ok({ id: second, deleted: true });
+    }
+
+    throw badRequest("Unsupported assignment request.");
   }
 
   if (method === "GET" && head === "courses" && path.length === 1) {

@@ -28,6 +28,8 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/inquiries": ["inquiries.manage"],
   "/admin/testimonials": ["settings.manage"],
   "/admin/blog": ["settings.manage"],
+  "/admin/announcements": ["settings.manage"],
+  "/admin/maintenance": ["settings.manage"],
   "/admin/audit": ["audit.view"],
   "/admin/settings": ["settings.manage"],
   "/admin/ai": ["ai.manage"],

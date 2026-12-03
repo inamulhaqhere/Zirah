@@ -7,6 +7,8 @@ export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
   size?: "sm" | "md" | "lg" | "xl";
   /** Set when the name is shown right next to the avatar, so it is not announced twice. */
   decorative?: boolean;
+  /** Profile photo URL. Falls back to initials when absent or the image fails to load. */
+  src?: string | null;
 }
 
 const SIZES = {
@@ -43,6 +45,7 @@ export function Avatar({
   name,
   size = "md",
   decorative = false,
+  src,
   className,
   ...props
 }: AvatarProps) {
@@ -59,7 +62,7 @@ export function Avatar({
       )}
       {...props}
     >
-      {getInitials(name)}
+      {src ? <img src={src} alt="" className="size-full object-cover" loading="lazy" /> : getInitials(name)}
     </span>
   );
 }

@@ -36,6 +36,7 @@ import {
   Users,
   Video,
   Wallet,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
@@ -81,6 +82,7 @@ export const NAV_ICONS = {
   Users,
   Video,
   Wallet,
+  Wrench,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIconName = keyof typeof NAV_ICONS;

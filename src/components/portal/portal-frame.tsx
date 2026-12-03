@@ -1,4 +1,6 @@
 import { Suspense, type ReactNode } from "react";
+import { avatarFor } from "@/lib/services/avatars";
+import { listLiveAnnouncements } from "@/lib/services/announcements";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -57,6 +59,7 @@ export const MENTOR_NAV: PortalNavItemDef[] = [
   { href: "/portal/mentor/batches", label: "Batches", icon: "Layers" },
   { href: "/portal/mentor/students", label: "Students", icon: "Users" },
   { href: "/portal/mentor/grading", label: "Grading", icon: "ClipboardList" },
+  { href: "/portal/mentor/assignments", label: "Assignments", icon: "ClipboardList" },
   { href: "/portal/mentor/attendance", label: "Attendance", icon: "CalendarCheck" },
   { href: "/portal/mentor/schedule", label: "Schedule", icon: "CalendarDays" },
   { href: "/portal/mentor/availability", label: "Availability", icon: "Clock" },
@@ -91,7 +94,9 @@ export const ADMIN_NAV: PortalNavItemDef[] = [
   { href: "/admin/payments", label: "Payments", icon: "Wallet", permission: "payments.record", section: "Operations" },
   { href: "/admin/inquiries", label: "Inquiries", icon: "MailOpen", permission: "inquiries.manage", section: "Operations" },
   { href: "/admin/testimonials", label: "Testimonials", icon: "MessagesSquare", permission: "settings.manage", section: "Operations" },
-  { href: "/admin/blog", label: "Tutorials", icon: "BookOpen", permission: "settings.manage", section: "Operations" },
+  { href: "/admin/blog", label: "Blogs", icon: "BookOpen", permission: "settings.manage", section: "Operations" },
+  { href: "/admin/announcements", label: "Announcements", icon: "Megaphone", permission: "settings.manage", section: "Operations" },
+  { href: "/admin/maintenance", label: "Maintenance", icon: "Wrench", permission: "settings.manage", section: "Operations" },
   { href: "/admin/audit", label: "Audit Logs", icon: "History", permission: "audit.view", section: "Operations" },
   { href: "/admin/settings", label: "Settings", icon: "Settings", permission: "settings.manage", section: "Operations" },
   { href: "/admin/ai", label: "AI Features", icon: "BrainCircuit", permission: "ai.manage", section: "Operations" },
@@ -150,6 +155,11 @@ async function PortalChrome({ roles, nav, homeHref, title, navLabel, profileHref
   const items = nav.filter((item) => canSee(item.permission, user));
   if (items.length === 0) redirect("/forbidden");
 
+  const [photo, announcements] = await Promise.all([
+    avatarFor(user.id),
+    listLiveAnnouncements(user.roleKey === "STUDENT" ? "STUDENT" : user.roleKey === "MENTOR" ? "MENTOR" : "ADMIN", 3),
+  ]);
+
   const densityCookie = (await cookies()).get("zirah-density")?.value;
   const density = densityCookie === "compact" ? "compact" : "comfortable";
 
@@ -162,7 +172,12 @@ async function PortalChrome({ roles, nav, homeHref, title, navLabel, profileHref
       <ToastProvider>
         <PortalShell
           nav={items}
-          user={{ name: [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || "Unnamed", email: user.email }}
+          user={{
+            name: [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || "Unnamed",
+            email: user.email,
+            avatarSrc: photo ? `/api/avatars/${user.id}?v=${photo.updatedAt.getTime()}` : null,
+          }}
+          announcements={announcements}
           divisionLabel={user.roleKey === "SUPER_ADMIN" ? "All divisions" : divisionLabel(user.divisionCode) ?? undefined}
           homeHref={homeHref}
           brandTone={brandTone}

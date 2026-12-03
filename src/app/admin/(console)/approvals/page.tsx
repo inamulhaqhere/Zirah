@@ -5,7 +5,7 @@ import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Card, CardBody, CardHeader, Badge } from "@/components/ui";
 import { PageLoadError } from "@/components/portal";
 import { PaymentReview } from "@/components/portal/payment-review";
-import { load } from "@/lib/client/server";
+import { load, loadRaw } from "@/lib/client/server";
 import { formatDateTime, formatMoney, personName } from "@/lib/client/format";
 
 export const metadata: Metadata = { title: "Approvals" };
@@ -33,7 +33,7 @@ type CrossRequest = {
 export default async function ApprovalsPage() {
   await requireAdminPage("/admin/approvals");
   const [payments, enrollments, cross] = await Promise.all([
-    load<PaymentResult>("/api/admin/payments", { status: "PENDING", pageSize: 12, sort: "created", dir: "asc" }),
+    loadRaw<PaymentResult>("/api/admin/payments", { status: "PENDING", pageSize: 12, sort: "created", dir: "asc" }),
     load<Enrollment[]>("/api/enrollments", { status: "PENDING" }),
     load<CrossRequest[]>("/api/enrollments/cross-division", { status: "PENDING" }),
   ]);

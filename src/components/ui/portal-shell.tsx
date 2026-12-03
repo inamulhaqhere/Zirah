@@ -29,6 +29,8 @@ import { cn } from "./cn";
 import { trapTabKey } from "./focus";
 import { Logo, type LogoTone } from "./logo";
 import { NotificationBell } from "@/components/portal/notification-bell";
+import { AnnouncementStrip } from "@/components/portal/announcement-strip";
+import type { AnnouncementRow } from "@/lib/services/announcements";
 import { useStudentChrome } from "@/components/portal/student-context";
 import { ThemeToggle } from "./theme-toggle";
 import { apiSend } from "@/lib/client/api";
@@ -46,11 +48,14 @@ export interface PortalNavItem {
 export interface PortalUser {
   name: string;
   email?: string;
+  avatarSrc?: string | null;
 }
 
 export interface PortalShellProps {
   nav: PortalNavItem[];
   user: PortalUser;
+  /** Live announcements for this portal audience. */
+  announcements?: AnnouncementRow[];
   /** Division/branch shown as a badge in the top bar. */
   divisionLabel?: string;
   homeHref: string;
@@ -287,7 +292,7 @@ function UserMenu({
         onClick={() => setOpen((value) => !value)}
         className="flex h-10 items-center gap-2 rounded-full border border-transparent pl-1 pr-2 text-sm font-medium text-ink transition-colors hover:border-line hover:bg-mist"
       >
-        <Avatar name={user.name} size="sm" decorative />
+        <Avatar name={user.name} src={user.avatarSrc} size="sm" decorative />
         <span className="hidden max-w-36 truncate sm:block">{user.name}</span>
       </button>
 
@@ -415,6 +420,7 @@ export function PortalShell({
   nav,
   notificationsHref,
   user,
+  announcements,
   divisionLabel,
   homeHref,
   brandTone = "light",
@@ -699,7 +705,7 @@ export function PortalShell({
             </div>
             <div className="border-t border-line p-3">
               <div className="mb-2 flex items-center gap-3 px-2">
-                <Avatar name={user.name} size="sm" decorative />
+                <Avatar name={user.name} src={user.avatarSrc} size="sm" decorative />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{user.name}</p>
                   {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
@@ -769,6 +775,11 @@ export function PortalShell({
         </header>
 
         <main id="portal-content" tabIndex={-1} className="flex-1 py-6 pb-24 outline-none md:pb-8 lg:py-8">
+          {announcements && announcements.length > 0 ? (
+            <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+              <AnnouncementStrip items={announcements} />
+            </div>
+          ) : null}
           {children}
         </main>
       </div>
