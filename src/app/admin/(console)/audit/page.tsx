@@ -41,6 +41,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   return (
     <PortalPage
       title="Audit log"
+      stickyHeader
       description="Every consequential action, who took it and when. Scoped to your divisions."
       actions={
         <ExportCsv

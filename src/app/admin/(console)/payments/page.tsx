@@ -37,6 +37,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   return (
     <PortalPage
       title="Payments"
+      stickyHeader
       description="External payments recorded by authorized staff. No gateway or automatic payment success is simulated."
       actions={
         <ExportCsv

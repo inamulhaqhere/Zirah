@@ -79,7 +79,7 @@ export default async function StudentsPage({
   };
 
   return (
-    <PortalPage title="Students" description="Enrolled students within your division scope, with live progress from their enrollments.">
+    <PortalPage title="Students" stickyHeader description="Enrolled students within your division scope, with live progress from their enrollments.">
       <FilterTabs
         label="Filter students by enrollment status"
         className="mb-5"

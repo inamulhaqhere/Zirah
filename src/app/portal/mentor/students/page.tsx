@@ -42,6 +42,7 @@ export default async function MentorStudentsPage({
   return (
     <PortalPage
       title="Students"
+      stickyHeader
       description={rosterOf ? `Roster for ${rosterOf}.` : "Everyone enrolled in your batches, newest first."}
       actions={
         <div className="flex flex-wrap items-center gap-2">

@@ -23,7 +23,7 @@ type Grading = { submissions: Submission[]; labs: Lab[]; attempts: Attempt[] };
 export default async function MentorGradingPage() {
   const data = await apiGet<Grading>("/api/mentor/grading");
   return (
-    <PortalPage title="Grading" description="Assignment submissions, lab reviews and quiz attempts waiting on you.">
+    <PortalPage title="Grading" stickyHeader description="Assignment submissions, lab reviews and quiz attempts waiting on you.">
       <FigureStrip
         className="mb-7"
         items={[
