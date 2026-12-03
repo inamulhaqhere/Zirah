@@ -12,6 +12,13 @@ type Enrollment = {
   student: { id: string; firstName: string; lastName: string; email: string; status: string };
   course: { id: string; title: string; code: string };
   batch: { id: string; name: string; code: string } | null;
+  risk?: { score: number; level: "high" | "watch" | "ok"; reasons: string[] } | null;
+};
+
+const RISK_TONE: Record<string, string> = {
+  high: "bg-red-100 text-red-800 border-red-200",
+  watch: "bg-amber-100 text-amber-900 border-amber-200",
+  ok: "bg-surface text-muted border-line",
 };
 
 export default async function MentorStudentsPage({
@@ -26,9 +33,8 @@ export default async function MentorStudentsPage({
   const attentionOnly = (Array.isArray(viewParam) ? viewParam[0] : viewParam) === "attention";
   const all = await apiGet<Enrollment[]>("/api/mentor/students");
   const inBatch = batchId ? all.filter((row) => row.batch?.id === batchId) : all;
-  // Stalled: barely started, or not in good standing on either record.
-  const needsAttention = (row: Enrollment) =>
-    Number(row.progressPct) < 25 || row.status !== "ACTIVE" || row.student.status !== "ACTIVE";
+  // Stalled: the portal's own risk score (attendance, overdue work, open alerts, progress).
+  const needsAttention = (row: Enrollment) => row.risk?.level === "high" || row.risk?.level === "watch";
   const attentionCount = inBatch.filter(needsAttention).length;
   const enrollments = attentionOnly ? inBatch.filter(needsAttention) : inBatch;
   const rosterOf = batchId ? all.find((row) => row.batch?.id === batchId)?.batch?.name : null;
@@ -68,13 +74,15 @@ export default async function MentorStudentsPage({
           ) : null}
           <ExportCsv
             filename={`zirah-roster-${new Date().toISOString().slice(0, 10)}.csv`}
-            headers={["Student", "Email", "Course", "Batch", "Progress %", "Status", "Student status"]}
+            headers={["Student", "Email", "Course", "Batch", "Progress %", "Risk", "Risk detail", "Status", "Student status"]}
             rows={enrollments.map((e) => [
               `${e.student.firstName} ${e.student.lastName}`,
               e.student.email,
               e.course.code,
               e.batch?.name ?? "",
               Math.round(Number(e.progressPct)),
+              e.risk?.level ?? "ok",
+              e.risk?.reasons.join("; ") ?? "",
               e.status,
               e.student.status,
             ])}
@@ -86,7 +94,7 @@ export default async function MentorStudentsPage({
         <p className="mb-4 rounded-control border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {attentionCount === 0
             ? "Nobody is behind right now. Every student you teach is active and past the first quarter."
-            : "Students below 25% progress, or not in good standing. Reach out before they drop off."}
+            : "Students with a risk score of 25 or more: attendance, overdue work, open alerts or slow progress. Reach out before they drop off."}
         </p>
       )}
       <DataTable<Enrollment>
@@ -118,6 +126,24 @@ export default async function MentorStudentsPage({
                 <span className="text-xs text-muted">{Math.round(Number(e.progressPct))}%</span>
               </span>
             ),
+          },
+          {
+            key: "risk", header: "Risk", hideOnMobile: true,
+            cell: (e) => {
+              const risk = e.risk;
+              if (!risk || risk.level === "ok") {
+                return <span className="text-xs text-muted">On track</span>;
+              }
+              return (
+                <span
+                  className={`inline-flex flex-col gap-0.5 rounded-control border px-2 py-1 text-xs ${RISK_TONE[risk.level] ?? RISK_TONE.ok}`}
+                  title={risk.reasons.join(" · ")}
+                >
+                  <span className="font-semibold">{risk.level === "high" ? "High" : "Watch"} · {risk.score}</span>
+                  <span className="text-[11px] leading-tight">{risk.reasons.join(" · ") || "Multiple signals"}</span>
+                </span>
+              );
+            },
           },
           { key: "status", header: "Status", cell: (e) => <StatusBadge status={e.status} /> },
         ]}

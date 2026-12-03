@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPES = {
   certificate: "CERTIFICATE",
   account: "ACCOUNT",
   inquiry: "INQUIRY",
+  appeal: "ATTENDANCE_APPEAL",
 } as const;
 
 /**

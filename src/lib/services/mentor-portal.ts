@@ -6,6 +6,8 @@ import { prisma } from "@/lib/db/client";
 import { requirePermission, requireRole, requireSession, canAccessStudent, isMentorOfCourse } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody } from "@/lib/api/handler";
 import { audit } from "@/lib/audit";
+import { NOTIFICATION_TYPES, notify } from "./notifications";
+import { sendGradedEmail } from "@/lib/email/messages";
 
 const id = z.string().min(1);
 const gradeSchema = z.object({ score: z.coerce.number().min(0).max(1000), feedback: z.string().max(8000).optional() });
@@ -77,7 +79,81 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
       },
       orderBy: { createdAt: "desc" }, take: 300,
     });
-    return ok(enrollments);
+
+    // One batched pass instead of a query per student: attendance time, work past
+    // its deadline with nothing handed in, and open high-severity alerts.
+    const studentIds = [...new Set(enrollments.map((e) => e.studentId))];
+    const courseIds = [...new Set(enrollments.map((e) => e.courseId))];
+    const [attendance, pastDue, alerts] = await Promise.all([
+      studentIds.length
+        ? prisma.attendanceRecord.findMany({
+            where: { studentId: { in: studentIds } },
+            select: { studentId: true, presentSeconds: true, sessionSeconds: true },
+          })
+        : Promise.resolve([]),
+      courseIds.length
+        ? prisma.assignment.findMany({
+            where: { courseId: { in: courseIds }, dueAt: { lt: new Date() } },
+            select: { courseId: true, submissions: { where: { studentId: { in: studentIds } }, select: { studentId: true } } },
+          })
+        : Promise.resolve([]),
+      studentIds.length
+        ? prisma.interventionAlert.findMany({
+            where: { studentId: { in: studentIds }, resolvedAt: null },
+            select: { studentId: true, severity: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const time = new Map<string, { present: number; total: number }>();
+    for (const row of attendance) {
+      const acc = time.get(row.studentId) ?? { present: 0, total: 0 };
+      acc.present += row.presentSeconds;
+      acc.total += row.sessionSeconds;
+      time.set(row.studentId, acc);
+    }
+    // Count overdue items per student against the courses each row is enrolled in.
+    const overdueFor = new Map<string, number>();
+    for (const row of enrollments) {
+      const count = pastDue.filter(
+        (a) => a.courseId === row.courseId && !a.submissions.some((s) => s.studentId === row.studentId)
+      ).length;
+      overdueFor.set(row.studentId, Math.max(overdueFor.get(row.studentId) ?? 0, count));
+    }
+    const highAlerts = new Map<string, number>();
+    for (const a of alerts) {
+      if (a.severity !== "HIGH") continue;
+      highAlerts.set(a.studentId, (highAlerts.get(a.studentId) ?? 0) + 1);
+    }
+
+    return ok(
+      enrollments.map((row) => {
+        const acc = time.get(row.studentId);
+        const rate = acc && acc.total > 0 ? acc.present / acc.total : null;
+        const overdue = overdueFor.get(row.studentId) ?? 0;
+        const flagged = highAlerts.get(row.studentId) ?? 0;
+        const reasons: string[] = [];
+        let score = 0;
+        if (rate !== null && rate < 0.75) {
+          score += Math.round(((0.75 - rate) / 0.75) * 50);
+          reasons.push(`Attendance ${Math.round(rate * 100)}%`);
+        }
+        if (overdue > 0) {
+          score += Math.min(30, overdue * 10);
+          reasons.push(`${overdue} overdue ${overdue === 1 ? "item" : "items"}`);
+        }
+        if (flagged > 0) {
+          score += Math.min(20, flagged * 20);
+          reasons.push(`${flagged} open ${flagged === 1 ? "alert" : "alerts"}`);
+        }
+        if (Number(row.progressPct) < 25) {
+          score += 10;
+          reasons.push("Under 25% progress");
+        }
+        const level = score >= 50 ? "high" : score >= 25 ? "watch" : "ok";
+        return { ...row, risk: { score: Math.min(100, score), level, reasons } };
+      })
+    );
   }
   if (method === "GET" && head === "students" && second) {
     await requirePermission("progress.view");
@@ -126,7 +202,10 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
   if (method === "POST" && head === "submissions" && second && third === "grade") {
     const { user: grader } = await requirePermission("grades.grade");
     const input = await parseBody(req, gradeSchema);
-    const submission = await prisma.submission.findUnique({ where: { id: second }, include: { assignment: { include: { course: true } } } });
+    const submission = await prisma.submission.findUnique({
+      where: { id: second },
+      include: { assignment: { include: { course: true } }, student: { select: { email: true, firstName: true } } },
+    });
     if (!submission) throw notFound("Submission not found.");
     if (!isManager) await assertMentorCourse(grader.id, submission.assignment.courseId);
     const max = Number(submission.assignment.maxScore);
@@ -151,6 +230,14 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
       });
       return row;
     });
+    void sendGradedEmail({
+      to: submission.student.email,
+      firstName: submission.student.firstName,
+      assignmentTitle: submission.assignment.title,
+      courseTitle: submission.assignment.course.title,
+      score: `${finalScore.toFixed(1)}/${max}`,
+      feedback: input.feedback ?? null,
+    }).catch(() => undefined);
     return ok(updated);
   }
   if (method === "POST" && head === "attempts" && second && third === "grade") {
@@ -258,7 +345,15 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
     if (method === "GET" && path.length === 1) {
       await requirePermission("availability.manage");
       return ok(await prisma.officeHour.findMany({
-        where: { mentorId: user.id }, include: { course: { select: { id: true, title: true } }, batch: { select: { id: true, name: true } } },
+        where: { mentorId: user.id },
+        include: {
+          course: { select: { id: true, title: true } }, batch: { select: { id: true, name: true } },
+          bookings: {
+            where: { status: { in: ["BOOKED", "ATTENDED"] } },
+            include: { student: { select: { id: true, firstName: true, lastName: true, email: true } } },
+            orderBy: { createdAt: "asc" },
+          },
+        },
         orderBy: { startsAt: "desc" }, take: 100,
       }));
     }
@@ -272,6 +367,141 @@ export async function mentorDispatch(method: string, req: NextRequest, path: str
       await requirePermission("availability.manage");
       await prisma.officeHour.updateMany({ where: { id: second, mentorId: user.id }, data: { status: "CANCELLED" } });
       return ok({ cancelled: true });
+    }
+    if (method === "POST" && second === "bookings" && third) {
+      await requirePermission("availability.manage");
+      const input = await parseBody(req, z.object({ status: z.enum(["ATTENDED", "CANCELLED"]) }));
+      const booking = await prisma.officeHourBooking.findUnique({ where: { id: third }, include: { officeHour: { select: { mentorId: true } } } });
+      if (!booking) throw notFound("Booking not found.");
+      if (!isManager && booking.officeHour.mentorId !== user.id) throw forbidden("That office hour is not yours.");
+      const updated = await prisma.officeHourBooking.update({ where: { id: booking.id }, data: { status: input.status } });
+      return ok(updated);
+    }
+  }
+  if (head === "doubts") {
+    if (method === "GET" && path.length === 1) {
+      const scope = isManager
+        ? {}
+        : { student: { enrollments: { some: { batch: { mentors: { some: { mentorId: user.id } } } } } } };
+      const rows = await prisma.doubtThread.findMany({
+        where: scope,
+        include: {
+          student: { select: { id: true, firstName: true, lastName: true, email: true } },
+          course: { select: { id: true, title: true, code: true } },
+          messages: { orderBy: { createdAt: "desc" }, take: 1 },
+          _count: { select: { messages: true } },
+        },
+        orderBy: [{ status: "asc" }, { lastMessageAt: "desc" }], take: 100,
+      });
+      return ok(rows.map((t) => ({
+        id: t.id, title: t.title, status: t.status, createdAt: t.createdAt, lastMessageAt: t.lastMessageAt,
+        student: t.student, course: t.course, messageCount: t._count.messages,
+        lastMessage: t.messages[0] ? { role: t.messages[0].role, content: t.messages[0].content, createdAt: t.messages[0].createdAt } : null,
+        unread: !!t.mentorReadAt ? t.mentorReadAt < t.lastMessageAt : (t.messages[0]?.role ?? "student") === "student",
+      })));
+    }
+    if (method === "GET" && second && path.length === 2) {
+      const thread = await prisma.doubtThread.findUnique({
+        where: { id: second },
+        include: {
+          student: { select: { id: true, firstName: true, lastName: true, email: true } },
+          course: { select: { id: true, title: true, code: true } },
+          mentor: { select: { id: true, firstName: true, lastName: true } },
+          messages: { orderBy: { createdAt: "asc" }, include: { author: { select: { id: true, firstName: true, lastName: true } } } },
+        },
+      });
+      if (!thread) throw notFound("Thread not found.");
+      if (!(await canAccessStudent(user, thread.studentId))) throw forbidden("You are not assigned to this student.");
+      await prisma.doubtThread.update({ where: { id: thread.id }, data: { mentorReadAt: new Date(), mentorId: thread.mentorId ?? user.id } });
+      return ok({ ...thread, mentorId: thread.mentorId ?? user.id });
+    }
+    if (method === "POST" && second && third === "messages") {
+      const input = await parseBody(req, z.object({ content: z.string().min(1).max(8000) }));
+      const thread = await prisma.doubtThread.findUnique({ where: { id: second } });
+      if (!thread) throw notFound("Thread not found.");
+      if (!(await canAccessStudent(user, thread.studentId))) throw forbidden("You are not assigned to this student.");
+      if (thread.status === "CLOSED") throw conflict("This thread is closed.");
+      const now = new Date();
+      const [message] = await prisma.$transaction([
+        prisma.doubtMessage.create({ data: { threadId: thread.id, role: "mentor", authorId: user.id, content: input.content } }),
+        prisma.doubtThread.update({
+          where: { id: thread.id },
+          data: { status: "ANSWERED", mentorId: thread.mentorId ?? user.id, lastMessageAt: now, mentorReadAt: now, studentReadAt: null },
+        }),
+      ]);
+      return ok(message, 201);
+    }
+    if (method === "POST" && second && third === "close") {
+      const thread = await prisma.doubtThread.findUnique({ where: { id: second } });
+      if (!thread) throw notFound("Thread not found.");
+      if (!(await canAccessStudent(user, thread.studentId))) throw forbidden("You are not assigned to this student.");
+      await prisma.doubtThread.update({ where: { id: thread.id }, data: { status: "CLOSED" } });
+      return ok({ closed: true });
+    }
+  }
+  if (head === "appeals") {
+    const reviewSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]), note: z.string().max(2000).optional() });
+    const reviewAppeal = async (appealId: string, input: z.infer<typeof reviewSchema>) => {
+      const appeal = await prisma.attendanceAppeal.findUnique({
+        where: { id: appealId },
+        include: { attendance: { include: { session: { select: { mentorId: true, title: true } } } } },
+      });
+      if (!appeal) throw notFound("Appeal not found.");
+      if (!isManager && appeal.attendance.session.mentorId !== user.id) throw forbidden("That class is not yours.");
+      if (appeal.status !== "PENDING") throw conflict("This appeal has already been reviewed.");
+      const result = await prisma.$transaction(async (tx) => {
+        const updated = await tx.attendanceAppeal.update({
+          where: { id: appeal.id },
+          data: { status: input.decision, reviewedById: user.id, reviewerNote: input.note ?? null, reviewedAt: new Date() },
+        });
+        if (input.decision === "APPROVED") {
+          await tx.attendanceCorrection.create({
+            data: {
+              attendanceId: appeal.attendanceId, changedById: user.id,
+              previousStatus: appeal.attendance.status, newStatus: appeal.requestedStatus,
+              reason: `Appeal approved: ${appeal.reason}`.slice(0, 2000),
+            },
+          });
+          await tx.attendanceRecord.update({ where: { id: appeal.attendanceId }, data: { status: appeal.requestedStatus } });
+        }
+        return updated;
+      });
+      await notify({
+        userId: appeal.studentId, type: NOTIFICATION_TYPES.appeal,
+        title: `Attendance appeal ${input.decision.toLowerCase()}`,
+        body: `${appeal.attendance.session.title}: ${input.decision === "APPROVED" ? `marked ${appeal.requestedStatus}` : "no change"}.`,
+        href: "/portal/student/attendance/appeals",
+      });
+      await audit(prisma, {
+        actor: user, action: "attendance.appeal.review", entityType: "AttendanceAppeal", entityId: appeal.id,
+        subjectUserId: appeal.studentId, after: { status: input.decision }, request: req,
+      });
+      return result;
+    };
+    if (method === "GET" && path.length === 1) {
+      const rows = await prisma.attendanceAppeal.findMany({
+        where: isManager ? {} : { attendance: { session: { mentorId: user.id } } },
+        include: {
+          student: { select: { id: true, firstName: true, lastName: true, email: true } },
+          attendance: { include: { session: { include: { course: { select: { id: true, title: true, code: true } } } } } },
+          reviewedBy: { select: { id: true, firstName: true, lastName: true } },
+        },
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }], take: 100,
+      });
+      return ok(rows.map((a) => ({
+        id: a.id, status: a.status, reason: a.reason, requestedStatus: a.requestedStatus,
+        createdAt: a.createdAt, reviewedAt: a.reviewedAt, reviewerNote: a.reviewerNote,
+        student: a.student, reviewer: a.reviewedBy,
+        session: { id: a.attendance.session.id, title: a.attendance.session.title, startsAt: a.attendance.session.startsAt },
+        course: a.attendance.session.course, currentStatus: a.attendance.status,
+      })));
+    }
+    if (method === "POST" && second && third === "review") {
+      return ok(await reviewAppeal(second, await parseBody(req, reviewSchema)));
+    }
+    if (method === "POST" && second === "review" && path.length === 2) {
+      const input = await parseBody(req, reviewSchema.extend({ appealId: z.string().min(1) }));
+      return ok(await reviewAppeal(input.appealId, input));
     }
   }
   if (head === "leave") {

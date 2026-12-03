@@ -417,6 +417,13 @@ export interface StudentOverview {
   enrollments?: EnrollmentLike[] | null;
   attendanceRate?: MaybeNumber;
   pendingAssignments?: MaybeNumber;
+  nextAssignment?: {
+    id?: string;
+    title?: MaybeString;
+    dueAt?: MaybeString;
+    courseId?: MaybeString;
+    course?: CourseRef | null;
+  } | null;
   upcomingSessions?: SessionItem[] | null;
   alerts?: AlertItem[] | null;
   milestones?: MilestoneProgress[] | null;

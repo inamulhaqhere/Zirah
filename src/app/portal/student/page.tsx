@@ -6,7 +6,7 @@ import { Deferred, LoadError } from "@/components/portal";
 import { AttendanceHeatmap } from "@/components/portal/student/attendance-heatmap";
 import { NextClassHero } from "@/components/portal/student/next-class";
 import { WeekBoard } from "@/components/portal/student/week-board";
-import { dateAttributes, formatDateTime, formatPercent, labelize } from "@/lib/client/format";
+import { dateAttributes, dueState, formatDateTime, formatPercent, labelize } from "@/lib/client/format";
 import { load, sessionUser } from "@/lib/client/server";
 import {
   courseLabel,
@@ -179,6 +179,50 @@ function StartPath() {
   );
 }
 
+/**
+ * The one thing worth doing next, named plainly: an open student should never
+ * have to scan four sections to work out what is due.
+ */
+function NextAction({ assignment }: { assignment: NonNullable<StudentOverview["nextAssignment"]> }) {
+  const due = dueState(assignment.dueAt);
+  const course = courseLabel(assignment);
+
+  return (
+    <section
+      aria-labelledby="next-action-heading"
+      className="flex flex-col gap-3 rounded-card border border-line bg-surface-2 p-5 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="min-w-0">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Next step</p>
+        <h2 id="next-action-heading" className="mt-1.5 truncate font-display text-lg leading-tight text-ink">
+          {assignment.title || "Assignment"}
+        </h2>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
+          {course && <span className="truncate">{course}</span>}
+          {due && (
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                due.tone === "soon" ? "bg-amber-100 text-amber-900" : "bg-surface text-muted"
+              )}
+            >
+              {due.label}
+            </span>
+          )}
+          {assignment.dueAt && (
+            <time {...dateAttributes(assignment.dueAt)} className="text-xs text-muted">
+              {formatDateTime(assignment.dueAt)}
+            </time>
+          )}
+        </p>
+      </div>
+      <ButtonLink href="/portal/student/assignments" variant="accent" rightIcon={<ArrowRight />} className="shrink-0">
+        Open assignment
+      </ButtonLink>
+    </section>
+  );
+}
+
 function OverviewContent({
   data,
   attendanceRows = [],
@@ -198,6 +242,7 @@ function OverviewContent({
   const current = [...active].sort((a, b) => num(b.progressPct) - num(a.progressPct))[0];
   const progress = current ? num(current.progressPct) : 0;
   const next = sessions[0];
+  const nextAssignment = data.nextAssignment ?? null;
 
   // A brand-new student gets the guided band and a short page, not a stack of
   // empty sections. Anyone with a programme keeps the full desk.
@@ -218,6 +263,12 @@ function OverviewContent({
           </h2>
           <StandingStrip active={active.length} attendanceRate={data.attendanceRate} pending={pending} alerts={alerts.length} />
         </section>
+      )}
+
+      {showStanding && nextAssignment && (
+        <div className="animate-rise stagger-1">
+          <NextAction assignment={nextAssignment} />
+        </div>
       )}
 
       <div

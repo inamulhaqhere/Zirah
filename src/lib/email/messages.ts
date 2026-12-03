@@ -77,6 +77,23 @@ export async function sendPaymentReceivedEmail(input: {
   return deliver(to, "payment.verified", subject, text, html);
 }
 
+export async function sendGradedEmail(input: {
+  to: string;
+  firstName: string;
+  assignmentTitle: string;
+  courseTitle: string;
+  score: string;
+  feedback?: string | null;
+}): Promise<SendResult> {
+  const { to, firstName, assignmentTitle, courseTitle, score, feedback } = input;
+  const href = siteUrl("/portal/student/assignments");
+  const subject = `Graded: ${assignmentTitle} — ${score}`;
+  const lines = [`Your work on <strong>${assignmentTitle}</strong> (${courseTitle}) has been marked: <strong>${score}</strong>.`];
+  if (feedback) lines.push(`Feedback: ${feedback}`);
+  const text = `Hi ${firstName},\n\n${assignmentTitle} (${courseTitle}) has been marked: ${score}.${feedback ? `\n\nFeedback: ${feedback}` : ""}\n\n${href}\n\n${FOOTER}`;
+  return deliver(to, "assignment.graded", subject, text, wrap("Your work has been marked", [`Hi ${firstName},`, ...lines], { label: "View feedback", href }));
+}
+
 export async function sendCertificateEmail(input: {
   to: string;
   firstName: string;

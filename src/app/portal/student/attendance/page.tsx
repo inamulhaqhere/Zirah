@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CalendarCheck } from "lucide-react";
-import { PortalPage, StatCard } from "@/components/ui";
+import { PortalPage, StatCard, ButtonLink } from "@/components/ui";
 import { DataTable, Deferred, LoadError, StatusBadge, type Column } from "@/components/portal";
 import { dateAttributes, formatDate, formatMinutes, formatTime, labelize, num, toDate } from "@/lib/client/format";
 import { rowsOf } from "@/lib/client/api";
@@ -45,7 +45,11 @@ async function Attendance() {
   const recentRate = recent.length > 0 ? Math.round((recent.filter((row) => joined(row.status)).length / recent.length) * 100) : null;
 
   return (
-    <PortalPage title="Attendance" description="Every class on record, with the time you attended.">
+    <PortalPage
+      title="Attendance"
+      description="Every class on record, with the time you attended."
+      actions={<ButtonLink href="/portal/student/attendance/appeals" variant="secondary" size="sm">Request a correction</ButtonLink>}
+    >
       {!result.ok ? (
         <LoadError error={result.error} />
       ) : (

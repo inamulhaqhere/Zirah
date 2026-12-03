@@ -12,7 +12,8 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 const minutes = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 
 type Slot = { id: string; dayOfWeek: number; startMinute: number; endMinute: number; timezone: string };
-type OfficeHour = { id: string; startsAt: string; endsAt: string; status: string; mode: string; location: string | null; course: { title: string } | null; batch: { name: string } | null };
+type Booking = { id: string; status: string; note: string | null; student: { id: string; firstName: string; lastName: string; email: string } };
+type OfficeHour = { id: string; startsAt: string; endsAt: string; status: string; mode: string; location: string | null; capacity: number; course: { title: string } | null; batch: { name: string } | null; bookings: Booking[] };
 
 export default async function MentorAvailabilityPage() {
   const [slots, officeHours] = await Promise.all([
@@ -70,6 +71,25 @@ export default async function MentorAvailabilityPage() {
               { key: "where", header: "Where", cell: (o) => o.location || o.mode },
               { key: "course", header: "Course", hideOnMobile: true, cell: (o) => o.course?.title ?? o.batch?.name ?? "—" },
               { key: "status", header: "Status", cell: (o) => o.status },
+              {
+                key: "bookings", header: "Booked",
+                cell: (o) => (o.bookings.length === 0 ? <span className="text-xs text-muted">No seats taken</span> : (
+                  <span className="flex flex-col gap-1">
+                    <span className="text-xs text-muted">{o.bookings.filter((b) => b.status === "BOOKED").length} of {o.capacity} seats</span>
+                    {o.bookings.map((b) => (
+                      <span key={b.id} className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className={b.status === "CANCELLED" ? "text-muted line-through" : "text-ink"}>{b.student.firstName} {b.student.lastName}</span>
+                        {b.status === "BOOKED" && (
+                          <ActionButton path={`/api/mentor/office-hours/bookings/${b.id}`} method="POST" body={{ status: "ATTENDED" }} label="Attended" size="sm" variant="ghost" />
+                        )}
+                        {b.status === "BOOKED" && (
+                          <ActionButton path={`/api/mentor/office-hours/bookings/${b.id}`} method="POST" body={{ status: "CANCELLED" }} label="Cancel" size="sm" variant="ghost" confirm={`Cancel ${b.student.firstName}'s seat?`} />
+                        )}
+                      </span>
+                    ))}
+                  </span>
+                )),
+              },
               { key: "cancel", header: "", cell: (o) => (o.status === "SCHEDULED" ? <ActionButton path={`/api/mentor/office-hours/${o.id}/cancel`} method="POST" body={{}} label="Cancel" size="sm" variant="outline" /> : null) },
             ]}
           />

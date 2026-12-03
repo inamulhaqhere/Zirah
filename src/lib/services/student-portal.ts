@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as Err } from "@/lib/api/handler";
 import { courseThumbnailUrl } from "@/lib/services/course-images";
 import { sendEnrollmentEmail } from "@/lib/email/messages";
-import { NOTIFICATION_TYPES } from "./notifications";
+import { NOTIFICATION_TYPES, notify } from "./notifications";
 
 const LIVE = ["APPROVED", "ACTIVE", "COMPLETED"] as const;
 const COURSE_SELECT = {
@@ -211,6 +211,17 @@ const paymentClaimSchema = z.object({
   receiptAssetId: z.string().max(64).optional(),
 });
 const heartbeatSchema = z.object({ sessionId: z.string().min(1) });
+const doubtSchema = z.object({
+  title: z.string().min(3).max(200),
+  message: z.string().min(3).max(8000),
+  courseId: z.string().max(64).optional(),
+});
+const doubtReplySchema = z.object({ content: z.string().min(1).max(8000) });
+const officeHourNoteSchema = z.object({ note: z.string().max(1000).optional() });
+const appealSchema = z.object({
+  reason: z.string().min(10).max(2000),
+  requestedStatus: z.enum(["PRESENT", "ABSENT", "EXCUSED", "LATE"]),
+});
 
 const MAX_HEARTBEAT_GAP = 45;
 
@@ -311,6 +322,89 @@ export async function submitPaymentClaim(
   return { payment: paymentOut(payment), created: !placeholder };
 }
 
+/**
+ * Everything the printable report card shows, computed from graded work only:
+ * a course with nothing marked yet publishes no mark rather than a zero.
+ */
+async function reportCard(userId: string) {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { studentId: userId, status: { in: [...LIVE] } },
+    include: {
+      course: { select: COURSE_SELECT },
+      batch: { select: batchRef },
+      division: { select: { id: true, name: true } },
+    },
+    orderBy: { enrolledAt: "asc" },
+  });
+  const courseIds = enrollments.map((e) => e.courseId);
+
+  const [submissions, attempts, records, certificates] = await Promise.all([
+    courseIds.length
+      ? prisma.submission.findMany({
+          where: { studentId: userId, score: { not: null }, assignment: { courseId: { in: courseIds } } },
+          select: { score: true, assignment: { select: { courseId: true, maxScore: true } } },
+        })
+      : Promise.resolve([]),
+    courseIds.length
+      ? prisma.quizAttempt.findMany({
+          where: { studentId: userId, score: { not: null }, quiz: { courseId: { in: courseIds } } },
+          select: { score: true, maxScore: true, quiz: { select: { courseId: true } } },
+        })
+      : Promise.resolve([]),
+    prisma.attendanceRecord.findMany({
+      where: { studentId: userId },
+      select: { presentSeconds: true, sessionSeconds: true, session: { select: { courseId: true } } },
+    }),
+    prisma.certificate.findMany({ where: { studentId: userId }, select: { courseId: true, status: true } }),
+  ]);
+
+  const byCourse = new Map<string, { earned: number; possible: number; graded: number }>();
+  const add = (courseId: string, earned: number, possible: number) => {
+    if (possible <= 0) return;
+    const row = byCourse.get(courseId) ?? { earned: 0, possible: 0, graded: 0 };
+    row.earned += earned;
+    row.possible += possible;
+    row.graded += 1;
+    byCourse.set(courseId, row);
+  };
+  for (const s of submissions) {
+    add(s.assignment.courseId, Number(s.score ?? 0), Number(s.assignment.maxScore));
+  }
+  for (const a of attempts) {
+    add(a.quiz.courseId, Number(a.score ?? 0), Number(a.maxScore ?? 0));
+  }
+
+  const present = records.reduce((sum, r) => sum + r.presentSeconds, 0);
+  const total = records.reduce((sum, r) => sum + r.sessionSeconds, 0);
+
+  return {
+    rows: enrollments.map((e) => {
+      const mark = byCourse.get(e.courseId);
+      const courseRecords = records.filter((r) => r.session.courseId === e.courseId);
+      const courseTotal = courseRecords.reduce((sum, r) => sum + r.sessionSeconds, 0);
+      const coursePresent = courseRecords.reduce((sum, r) => sum + r.presentSeconds, 0);
+      return {
+        course: courseOut(e.course),
+        division: e.division?.name ?? null,
+        status: e.status,
+        progressPct: Number(e.progressPct),
+        finalGrade: e.finalGrade === null ? null : Number(e.finalGrade),
+        gradedCount: mark?.graded ?? 0,
+        averagePct: mark && mark.possible > 0 ? mark.earned / mark.possible : null,
+        attendanceRate: courseTotal > 0 ? coursePresent / courseTotal : null,
+        certificate: certificates.some((c) => c.courseId === e.courseId && (c.status ?? "ACTIVE") === "ACTIVE"),
+      };
+    }),
+    overall: {
+      attendanceRate: total > 0 ? present / total : null,
+      averagePct:
+        [...byCourse.values()].reduce((sum, r) => sum + r.earned, 0) /
+        Math.max(1, [...byCourse.values()].reduce((sum, r) => sum + r.possible, 0)),
+      gradedCount: [...byCourse.values()].reduce((sum, r) => sum + r.graded, 0),
+    },
+  };
+}
+
 export async function studentDispatch(method: string, req: NextRequest, path: string[]): Promise<Response> {
   const { user } = await requireRole(["STUDENT"]);
   const [head, second, third] = path;
@@ -333,6 +427,13 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
           where: { courseId: { in: courseIds }, dueAt: { gte: new Date() }, submissions: { none: { studentId: user.id } } },
         })
       : 0;
+    const nextAssignment = courseIds.length
+      ? await prisma.assignment.findFirst({
+          where: { courseId: { in: courseIds }, dueAt: { gte: new Date() }, submissions: { none: { studentId: user.id } } },
+          select: { id: true, title: true, dueAt: true, courseId: true, course: { select: COURSE_SELECT } },
+          orderBy: { dueAt: "asc" },
+        })
+      : null;
     const milestones = await prisma.studentMilestone.findMany({
       where: { studentId: user.id }, include: { milestone: { include: { course: { select: COURSE_SELECT } } } },
       orderBy: { achievedAt: "desc" }, take: 10,
@@ -341,6 +442,7 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
       enrollments: enrollments.map(enrollmentOut),
       attendanceRate: sessionSeconds > 0 ? presentSeconds / sessionSeconds : null,
       pendingAssignments,
+      nextAssignment: nextAssignment ? { ...nextAssignment, course: courseOut(nextAssignment.course) } : null,
       upcomingSessions,
       alerts: alerts.map((a) => ({ ...a, course: courseOut(a.course) })),
       milestones: milestones.map((m) => ({
@@ -348,6 +450,10 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
         achievedAt: m.achievedAt, achieved: !!m.achievedAt, course: courseOut(m.milestone.course), courseId: m.milestone.courseId,
       })),
     });
+  }
+
+  if (method === "GET" && head === "report-card" && path.length === 1) {
+    return ok(await reportCard(user.id));
   }
 
   if (method === "GET" && head === "courses" && path.length === 1) {
@@ -679,6 +785,171 @@ export async function studentDispatch(method: string, req: NextRequest, path: st
     const input = await parseBody(req, paymentClaimSchema);
     const { payment, created } = await submitPaymentClaim(user, second, input);
     return ok(payment, created ? 201 : 200);
+  }
+
+  if (head === "doubts") {
+    if (method === "GET" && path.length === 1) {
+      const rows = await prisma.doubtThread.findMany({
+        where: { studentId: user.id },
+        include: {
+          course: { select: { id: true, title: true, code: true } },
+          mentor: { select: userRef },
+          messages: { orderBy: { createdAt: "desc" }, take: 1 },
+          _count: { select: { messages: true } },
+        },
+        orderBy: { lastMessageAt: "desc" }, take: 60,
+      });
+      return ok(rows.map((t) => ({
+        id: t.id, title: t.title, status: t.status, createdAt: t.createdAt, lastMessageAt: t.lastMessageAt,
+        course: t.course, mentor: t.mentor, messageCount: t._count.messages,
+        lastMessage: t.messages[0] ? { role: t.messages[0].role, content: t.messages[0].content, createdAt: t.messages[0].createdAt } : null,
+        unread: !!t.studentReadAt && t.studentReadAt < t.lastMessageAt,
+      })));
+    }
+    if (method === "POST" && path.length === 1) {
+      const input = await parseBody(req, doubtSchema);
+      if (input.courseId) await myEnrollment(user.id, input.courseId);
+      const now = new Date();
+      const created = await prisma.doubtThread.create({
+        data: {
+          studentId: user.id, title: input.title, courseId: input.courseId ?? null,
+          lastMessageAt: now, studentReadAt: now,
+          messages: { create: { role: "student", authorId: user.id, content: input.message } },
+        },
+      });
+      return ok(created, 201);
+    }
+    if (method === "GET" && second && path.length === 2) {
+      const thread = await prisma.doubtThread.findFirst({
+        where: { id: second, studentId: user.id },
+        include: {
+          course: { select: { id: true, title: true, code: true } },
+          mentor: { select: userRef },
+          messages: { orderBy: { createdAt: "asc" }, include: { author: { select: userRef } } },
+        },
+      });
+      if (!thread) throw notFound("Thread not found.");
+      if (!thread.studentReadAt || thread.studentReadAt < thread.lastMessageAt) {
+        await prisma.doubtThread.update({ where: { id: thread.id }, data: { studentReadAt: new Date() } });
+      }
+      return ok(thread);
+    }
+    if (method === "POST" && second && third === "messages") {
+      const input = await parseBody(req, doubtReplySchema);
+      const thread = await prisma.doubtThread.findFirst({ where: { id: second, studentId: user.id } });
+      if (!thread) throw notFound("Thread not found.");
+      if (thread.status === "CLOSED") throw conflict("This thread is closed. Start a new question instead.");
+      const now = new Date();
+      const [message] = await prisma.$transaction([
+        prisma.doubtMessage.create({ data: { threadId: thread.id, role: "student", authorId: user.id, content: input.content } }),
+        prisma.doubtThread.update({
+          where: { id: thread.id },
+          data: { status: "OPEN", lastMessageAt: now, studentReadAt: now, mentorReadAt: null },
+        }),
+      ]);
+      return ok(message, 201);
+    }
+    if (method === "POST" && second && third === "close") {
+      const thread = await prisma.doubtThread.findFirst({ where: { id: second, studentId: user.id } });
+      if (!thread) throw notFound("Thread not found.");
+      await prisma.doubtThread.update({ where: { id: thread.id }, data: { status: "CLOSED" } });
+      return ok({ closed: true });
+    }
+  }
+
+  if (head === "office-hours") {
+    if (method === "GET" && path.length === 1) {
+      const courseIds = await myCourseIds(user.id);
+      const now = new Date();
+      const rows = await prisma.officeHour.findMany({
+        where: {
+          startsAt: { gte: now },
+          status: "SCHEDULED",
+          ...(courseIds.length ? { OR: [{ courseId: { in: courseIds } }, { courseId: null }] } : { courseId: null }),
+        },
+        include: {
+          mentor: { select: userRef },
+          course: { select: { id: true, title: true, code: true } },
+          bookings: { where: { status: "BOOKED" }, select: { id: true, studentId: true, status: true } },
+        },
+        orderBy: { startsAt: "asc" }, take: 40,
+      });
+      return ok(rows.map((o) => ({
+        id: o.id, startsAt: o.startsAt, endsAt: o.endsAt, mode: o.mode, location: o.location,
+        mentor: o.mentor, course: o.course, capacity: o.capacity, status: o.status,
+        booked: o.bookings.length,
+        myBooking: o.bookings.find((b) => b.studentId === user.id) ?? null,
+        full: o.bookings.length >= o.capacity,
+      })));
+    }
+    if (method === "POST" && second && third === "book") {
+      const input = await parseBody(req, officeHourNoteSchema);
+      const slot = await prisma.officeHour.findUnique({ where: { id: second }, include: { bookings: { where: { status: "BOOKED" }, select: { id: true } } } });
+      if (!slot) throw notFound("Office hour not found.");
+      if (slot.status !== "SCHEDULED") throw conflict("This office hour is no longer open.");
+      if (slot.startsAt <= new Date()) throw conflict("This office hour has already started.");
+      const enrolled = await prisma.enrollment.findFirst({ where: { studentId: user.id, status: { in: [...LIVE] } }, select: { id: true } });
+      if (!enrolled) throw forbidden("Office hours are open to enrolled students only.");
+      if (slot.courseId) await myEnrollment(user.id, slot.courseId);
+      if (slot.bookings.length >= slot.capacity) throw conflict("This office hour is full.");
+      const booking = await prisma.officeHourBooking.upsert({
+        where: { officeHourId_studentId: { officeHourId: slot.id, studentId: user.id } },
+        create: { officeHourId: slot.id, studentId: user.id, note: input.note ?? null },
+        update: { status: "BOOKED", note: input.note ?? null },
+      });
+      return ok(booking, 201);
+    }
+    if (method === "DELETE" && second && third === "book") {
+      const updated = await prisma.officeHourBooking.updateMany({
+        where: { officeHourId: second, studentId: user.id, status: "BOOKED" },
+        data: { status: "CANCELLED" },
+      });
+      if (!updated.count) throw notFound("No booking found.");
+      return ok({ cancelled: true });
+    }
+  }
+
+  if (head === "attendance" && second === "appeals" && path.length === 2) {
+    if (method === "GET") {
+      return ok(await prisma.attendanceAppeal.findMany({
+        where: { studentId: user.id },
+        include: {
+          attendance: { include: { session: { include: sessionInclude } } },
+          reviewedBy: { select: userRef },
+        },
+        orderBy: { createdAt: "desc" }, take: 100,
+      }).then((rows) => rows.map((a) => ({
+        ...a,
+        sessionTitle: a.attendance.session.title,
+        sessionStartsAt: a.attendance.session.startsAt,
+        currentStatus: a.attendance.status,
+        course: courseOut(a.attendance.session.course),
+      }))));
+    }
+  }
+  if (method === "POST" && head === "attendance" && second && third === "appeal") {
+    const input = await parseBody(req, appealSchema);
+    const record = await prisma.attendanceRecord.findFirst({
+      where: { id: second, studentId: user.id },
+      include: { session: { select: { title: true, courseId: true } } },
+    });
+    if (!record) throw notFound("Attendance record not found.");
+    if (record.status === input.requestedStatus) throw conflict("That is already the recorded status.");
+    const pending = await prisma.attendanceAppeal.findFirst({ where: { attendanceId: record.id, status: "PENDING" }, select: { id: true } });
+    if (pending) throw conflict("You already have a pending appeal for this class.");
+    const appeal = await prisma.attendanceAppeal.create({
+      data: { attendanceId: record.id, studentId: user.id, reason: input.reason, requestedStatus: input.requestedStatus },
+    });
+    const mentor = await prisma.classSession.findUnique({ where: { id: record.sessionId }, select: { mentorId: true } });
+    if (mentor?.mentorId) {
+      await notify({
+        userId: mentor.mentorId, type: NOTIFICATION_TYPES.appeal,
+        title: "New attendance appeal",
+        body: `${record.session.title}: a student asked to change ${record.status} to ${input.requestedStatus}.`,
+        href: "/portal/mentor/appeals",
+      });
+    }
+    return ok(appeal, 201);
   }
 
   if (method === "POST" && head === "presence" && second === "heartbeat") {
