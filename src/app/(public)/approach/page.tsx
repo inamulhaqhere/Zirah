@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ClipboardCheck, Flag, MessagesSquare, Presentation, type LucideIcon } from "lucide-react";
 import { Alert } from "@/components/ui";
 import { PHILOSOPHY } from "@/components/public/philosophy-section";
+import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { Container, Eyebrow, Section } from "@/components/public/section";
 
 export const metadata: Metadata = pageMetadata({
@@ -100,6 +101,7 @@ export default function ApproachPage() {
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-24">
         <Container>
+          <Breadcrumbs items={[{ label: "Learning approach" }]} />
           <Eyebrow>LEARNING APPROACH</Eyebrow>
           <h1 className="mt-4 max-w-3xl text-balance">Learn by discovering. Master it by doing.</h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import { ArrowRight, BadgeCheck, Check, FileCheck, Languages, Search, Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui";
+import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { getDivisions, type PublicDivision } from "@/components/public/data";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 
@@ -54,6 +55,7 @@ export default async function DivisionsPage() {
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-24">
         <Container>
+          <Breadcrumbs items={[{ label: "Divisions" }]} />
           <Eyebrow>DIVISIONS</Eyebrow>
           <h1 className="mt-4 max-w-3xl text-balance">Two divisions, one Academy</h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">

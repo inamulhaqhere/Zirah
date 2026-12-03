@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpenText, Clock3, Search } from "lucide-react";
+import { ArrowRight, BookOpenText, Clock3, Search } from "lucide-react";
 import { pageMetadata } from "@/lib/seo";
 import { connection } from "next/server";
 import { Alert, Badge, EmptyState } from "@/components/ui";
 import { Container, Eyebrow } from "@/components/public/section";
+import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { listPublishedTutorials, publishedTutorialTags, readingMinutes, tutorialBlocks } from "@/lib/services/tutorials";
 import { formatDate } from "@/lib/client/format";
 
@@ -40,8 +41,9 @@ export default async function TutorialsPage({ searchParams }: { searchParams: Se
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-20">
         <Container>
+          <Breadcrumbs items={[{ label: "Blog" }]} />
           <Eyebrow>FIELD NOTES</Eyebrow>
-          <h1 className="mt-4">Tutorials</h1>
+          <h1 className="mt-4">Blog</h1>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
             Short, practical guides written by Zirah mentors — the setup steps, the code that finally worked, and
             the exam habits that actually earn marks.
@@ -142,6 +144,22 @@ export default async function TutorialsPage({ searchParams }: { searchParams: Se
             </div>
           ) : (
             <>
+              {!filtered && rows.length > 1 ? (
+                <Link
+                  href={`/blog/${rows[0].slug}`}
+                  className="group mt-8 grid gap-6 overflow-hidden rounded-2xl border border-border bg-surface p-5 transition hover:border-ink-300 sm:grid-cols-[minmax(0,1fr)_16rem] sm:p-6"
+                >
+                  <div className="flex flex-col justify-center">
+                    <span className="text-xs font-semibold tracking-[0.16em] text-accent uppercase">Latest article</span>
+                    <span className="mt-2 font-display text-2xl leading-snug tracking-tight text-text group-hover:text-accent">{rows[0].title}</span>
+                    <span className="mt-2 line-clamp-2 text-sm text-muted">{rows[0].excerpt}</span>
+                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent">
+                      Read the article <ArrowRight className="size-4" aria-hidden />
+                    </span>
+                  </div>
+                  <div className="hidden rounded-xl bg-mist sm:block" aria-hidden />
+                </Link>
+              ) : null}
               <p className="mt-6 text-sm text-muted" role="status" aria-live="polite">
                 {filtered ? `${rows.length} ${rows.length === 1 ? "guide" : "guides"} matching these filters` : `${rows.length} published ${rows.length === 1 ? "guide" : "guides"}`}
               </p>

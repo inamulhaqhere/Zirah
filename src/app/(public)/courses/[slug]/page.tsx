@@ -9,9 +9,10 @@ import { Alert, Badge, ButtonLink, Skeleton } from "@/components/ui";
 import { CourseFacts } from "@/components/public/course-meta";
 import { EnrollCta } from "@/components/public/enroll-cta";
 import { CourseEnrollBar } from "@/components/public/course-enroll-bar";
-import { getCourse, type PublicCourseDetail } from "@/components/public/data";
+import { getCourse, getCourseList, type PublicCourseDetail } from "@/components/public/data";
 import { LESSON_TYPE_LABEL, LEVEL_LABEL, formatMinutes, formatPrice, formatWeeks, paragraphs, totalMinutes } from "@/components/public/format";
 import { Container } from "@/components/public/section";
+import { ShareRow } from "@/components/public/site-tools";
 
 type Params = Promise<{ slug: string }>;
 
@@ -39,7 +40,7 @@ export default function CoursePage({ params }: { params: Params }) {
 
 async function CourseDetail({ params }: { params: Params }) {
   const { slug } = await params;
-  const { items, available } = await getCourse(slug);
+  const [{ items, available }, catalogue] = await Promise.all([getCourse(slug), getCourseList()]);
 
   if (!available) {
     return (
@@ -56,6 +57,9 @@ async function CourseDetail({ params }: { params: Params }) {
 
   const course = items[0];
   if (!course) notFound();
+  const related = catalogue.available
+    ? catalogue.items.filter((item) => item.slug !== course.slug && item.level === course.level).slice(0, 3)
+    : [];
 
   return (
     <>
@@ -75,6 +79,33 @@ async function CourseDetail({ params }: { params: Params }) {
       />
       <CourseHeader course={course} />
       <CourseBody course={course} />
+      {related.length > 0 ? (
+        <section aria-labelledby="related-heading" className="border-t border-line bg-mist/40 py-16">
+          <Container>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">Keep going</p>
+                <h2 id="related-heading" className="mt-2 text-2xl tracking-tight sm:text-3xl">Other programmes you may like</h2>
+              </div>
+              <Link href="/courses" className="text-sm font-semibold text-accent underline-offset-4 hover:underline">All courses</Link>
+            </div>
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {related.map((other) => (
+                <li key={other.id}>
+                  <Link
+                    href={`/courses/${other.slug}`}
+                    className="group flex h-full flex-col rounded-2xl border border-line bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                  >
+                    <span className="text-[11px] font-bold tracking-[0.14em] text-red-700 uppercase">{other.code}</span>
+                    <span className="mt-2 font-semibold text-ink group-hover:text-accent">{other.title}</span>
+                    <span className="mt-2 line-clamp-2 text-sm text-muted">{other.shortDescription}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      ) : null}
       <Suspense fallback={null}>
         <CourseEnrollBar course={course} />
       </Suspense>
@@ -119,6 +150,9 @@ function CourseHeader({ course }: { course: PublicCourseDetail }) {
               {course.title}
             </h1>
             <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{course.shortDescription}</p>
+            <div className="mt-5">
+              <ShareRow title={course.title} path={`/courses/${course.slug}`} label="Share this course" />
+            </div>
           </div>
           {course.thumbnailUrl && (
             <div className="overflow-hidden rounded-card border border-line bg-white shadow-soft">

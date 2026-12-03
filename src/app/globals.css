@@ -1065,6 +1065,34 @@
   display: none;
 }
 
+/* Blog articles: printing drops the marketing shell and keeps the prose. */
+@media print {
+  body:has(article[data-article]) header,
+  body:has(article[data-article]) footer,
+  article[data-article] [data-print-hide],
+  article[data-article] nav {
+    display: none !important;
+  }
+  article[data-article] {
+    max-width: none !important;
+    font-size: 11.5pt;
+    color: #000 !important;
+  }
+  article[data-article] a {
+    color: #000 !important;
+    text-decoration: underline;
+  }
+  article[data-article] pre {
+    border: 1px solid #ccc;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  article[data-article] h2,
+  article[data-article] h3 {
+    break-after: avoid;
+  }
+}
+
 /* Inside the desk the brand red resolves to green, so the hard-coded red
    glow on primary buttons would tint a green action. */
 .zirah-desk [data-slot="button"][data-variant="primary"],

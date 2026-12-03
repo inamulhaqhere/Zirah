@@ -3,9 +3,12 @@ import { PublicFooter, PublicHeader } from "@/components/ui";
 import { getCurrentYear } from "@/components/public/data";
 import { MaintenanceScreen } from "@/components/public/maintenance-screen";
 import { PublicNoticeBar } from "@/components/public/public-notice-bar";
+import { BackToTop, ContactDock } from "@/components/public/site-tools";
 import { readMaintenance } from "@/lib/services/maintenance";
 import { listPublicAnnouncements } from "@/lib/services/announcements";
 import { getCurrentSession } from "@/lib/auth/session";
+
+export const instant = false;
 
 const STAFF_ROLES = new Set(["SUPER_ADMIN", "ADMIN", "MENTOR"]);
 
@@ -48,6 +51,8 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
       {children}
 
       <PublicFooter year={year} />
+      <BackToTop />
+      <ContactDock />
     </div>
   );
 }

@@ -13,6 +13,10 @@ import { StatBand, type StatBandFigure } from "@/components/public/stat-band";
 import { getCourseList, getDivisions, getNewestCourses } from "@/components/public/data";
 import { listPublishedTestimonials } from "@/lib/services/testimonials";
 import { MISSION, PROMISE } from "@/content/brand";
+import { FaqSection, HOME_FAQS } from "@/components/public/faq-section";
+import { HowItWorks } from "@/components/public/how-it-works";
+import { JsonLd, faqJsonLd, organizationJsonLd } from "@/components/public/json-ld";
+import { absoluteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Zirah Academy",
@@ -47,6 +51,8 @@ export default async function HomePage() {
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <HomeHero />
       <FeatureStrip />
+      <JsonLd data={organizationJsonLd(absoluteUrl("/"), "ZIRAH Academy", PROMISE)} />
+      <JsonLd data={faqJsonLd(HOME_FAQS)} />
       <AboutSection />
       <ProgramsSection result={newest} />
       <StatBand figures={statFigures} />
@@ -55,6 +61,8 @@ export default async function HomePage() {
       <Suspense fallback={null}>
         <PublishedVoices />
       </Suspense>
+      <HowItWorks />
+      <FaqSection />
       <ClosingCta />
     </main>
   );

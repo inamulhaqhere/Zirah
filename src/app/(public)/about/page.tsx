@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Card, CardBody } from "@/components/ui";
+import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { ClosingCta } from "@/components/public/closing-cta";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 import { BELIEF, MISSION, PROMISE, VISION } from "@/content/brand";
@@ -68,6 +69,7 @@ export default function AboutPage() {
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-24">
         <Container>
+          <Breadcrumbs items={[{ label: "About" }]} />
           <Eyebrow>ABOUT ZIRAH ACADEMY</Eyebrow>
           <h1 className="mt-4 max-w-3xl text-balance">Build a stronger, smarter, and more open community.</h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">

@@ -3,6 +3,7 @@ import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { MailCheck, Clock, Inbox, type LucideIcon } from "lucide-react";
 import { InquiryForm } from "@/components/public/inquiry-form";
+import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { Container, Eyebrow } from "@/components/public/section";
 
 export const metadata: Metadata = pageMetadata({
@@ -35,6 +36,7 @@ export default function ContactPage() {
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-24">
         <Container>
+          <Breadcrumbs items={[{ label: "Contact" }]} />
           <Eyebrow>CONTACT</Eyebrow>
           <h1 className="mt-4 max-w-3xl text-balance">How can we help?</h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">

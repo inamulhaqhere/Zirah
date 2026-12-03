@@ -7,6 +7,10 @@ import { connection } from "next/server";
 import { Badge } from "@/components/ui";
 import { Container, Eyebrow } from "@/components/public/section";
 import { CopyCodeButton } from "@/components/public/copy-code-button";
+import { ReadingProgress, ShareRow } from "@/components/public/site-tools";
+import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { JsonLd, articleJsonLd } from "@/components/public/json-ld";
+import { absoluteUrl } from "@/lib/seo";
 import { getPublishedTutorial, readingMinutes, tutorialBlocks, tutorialNeighbours } from "@/lib/services/tutorials";
 import { formatDate } from "@/lib/client/format";
 
@@ -34,11 +38,26 @@ export default async function TutorialPage({ params }: { params: Params }) {
   const blocks = tutorialBlocks(tutorial);
   const minutes = readingMinutes(blocks);
   const { previous, next } = await tutorialNeighbours(tutorial);
+  const headings = tutorialBlocks(tutorial)
+    .filter((block): block is { type: "heading"; text: string } => block.type === "heading")
+    .map((block, index) => ({ id: `section-${index + 1}`, text: block.text }));
 
   return (
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+      <ReadingProgress />
+      <JsonLd
+        data={articleJsonLd({
+          headline: tutorial.title,
+          description: tutorial.excerpt,
+          url: absoluteUrl(`/blog/${tutorial.slug}`),
+          author: tutorial.authorName,
+          datePublished: tutorial.publishedAt ? tutorial.publishedAt.toISOString() : null,
+          site: "ZIRAH Academy",
+        })}
+      />
       <div className="border-b border-border bg-mist">
         <Container className="py-4">
+          <Breadcrumbs items={[{ label: "Blog", href: "/blog" }, { label: tutorial.title }]} />
           <Link href="/blog" className="inline-flex min-h-9 items-center gap-1.5 text-sm text-muted hover:text-text">
             <ArrowLeft className="size-4" aria-hidden />
             All articles
@@ -46,7 +65,7 @@ export default async function TutorialPage({ params }: { params: Params }) {
         </Container>
       </div>
 
-      <article className="pb-16">
+      <article data-article className="pb-16">
         <Container className="max-w-3xl">
           <header className="pt-12">
             <Eyebrow>Tutorial</Eyebrow>
@@ -69,7 +88,25 @@ export default async function TutorialPage({ params }: { params: Params }) {
                 <Badge variant="neutral" size="sm">{tutorial.division === "NATIONAL" ? "National" : "International"}</Badge>
               ) : null}
             </div>
+            <div className="mt-5">
+              <ShareRow title={tutorial.title} path={`/blog/${tutorial.slug}`} />
+            </div>
           </header>
+
+          {headings.length > 1 ? (
+            <nav aria-label="On this page" className="mt-8 rounded-lg border border-border bg-mist p-5">
+              <p className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">On this page</p>
+              <ol className="mt-3 space-y-1.5 text-sm">
+                {headings.map((heading) => (
+                  <li key={heading.id}>
+                    <a href={`#${heading.id}`} className="text-muted underline-offset-4 hover:text-accent hover:underline">
+                      {heading.text}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
 
           {tutorial.coverAssetId ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -85,8 +122,9 @@ export default async function TutorialPage({ params }: { params: Params }) {
           <div className="mt-10 space-y-6 text-[1.0625rem] leading-[1.75] text-text">
             {blocks.map((block, index) => {
               if (block.type === "heading") {
+                const headingIndex = blocks.slice(0, index).filter((b) => b.type === "heading").length;
                 return (
-                  <h2 key={index} className="!mt-10 text-2xl leading-snug tracking-tight text-text">
+                  <h2 key={index} id={`section-${headingIndex + 1}`} className="!mt-10 scroll-mt-24 text-2xl leading-snug tracking-tight text-text">
                     {block.text}
                   </h2>
                 );

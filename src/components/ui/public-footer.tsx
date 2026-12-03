@@ -47,7 +47,11 @@ const DEFAULT_GROUPS: FooterLinkGroup[] = [
   },
   {
     title: "Programs",
-    links: [{ label: "Courses", href: "/courses" }],
+    links: [
+      { label: "Courses", href: "/courses" },
+      { label: "Blog", href: "/blog" },
+      { label: "Blog RSS", href: "/blog/rss.xml" },
+    ],
   },
   {
     title: "Get started",
