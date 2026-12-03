@@ -19,6 +19,7 @@ export const metadata: Metadata = pageMetadata({
   description:
     "Practical guides from Zirah Academy mentors: setup walkthroughs, code samples and exam technique you can work through today.",
   path: "/blog",
+  feed: "/blog/rss.xml",
 });
 
 type SearchParams = Promise<{ tag?: string; q?: string }>;

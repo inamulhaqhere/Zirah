@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIE = "zirah_session";
 
 /** Pages that need a session before anything is rendered. */
-const GUARDED_PREFIXES = ["/portal", "/admin"];
+const GUARDED_PREFIXES = ["/portal", "/admin", "/preview"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

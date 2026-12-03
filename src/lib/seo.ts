@@ -23,12 +23,15 @@ export function absoluteUrl(path = "/"): string {
  * Page metadata with a canonical URL, OpenGraph and Twitter card filled in the
  * same way on every public page.
  */
-export function pageMetadata(input: { title: string; description: string; path: string }): Metadata {
+export function pageMetadata(input: { title: string; description: string; path: string; feed?: string }): Metadata {
   const url = absoluteUrl(input.path);
   return {
     title: input.title,
     description: input.description,
-    alternates: { canonical: input.path },
+    alternates: {
+      canonical: input.path,
+      ...(input.feed ? { types: { "application/rss+xml": input.feed } } : {}),
+    },
     openGraph: {
       type: "website",
       siteName: SITE_NAME,

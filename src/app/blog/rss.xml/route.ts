@@ -26,13 +26,23 @@ export async function GET() {
     )
     .join("\n");
 
+  const newest = articles.reduce<Date | undefined>(
+    (latest, article) =>
+      article.publishedAt && (!latest || article.publishedAt > latest) ? article.publishedAt : latest,
+    undefined
+  );
+  const built = (newest ?? new Date()).toUTCString();
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>ZIRAH Academy Blog</title>
+    <title>Zirah Academy Blog</title>
     <link>${absoluteUrl("/blog")}</link>
-    <description>Practical guides from ZIRAH Academy mentors.</description>
+    <atom:link href="${absoluteUrl("/blog/rss.xml")}" rel="self" type="application/rss+xml" />
+    <description>Practical guides from Zirah Academy mentors.</description>
     <language>en</language>
+    <lastBuildDate>${built}</lastBuildDate>
+    <ttl>60</ttl>
 ${items}
   </channel>
 </rss>`;
