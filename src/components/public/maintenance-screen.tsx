@@ -32,7 +32,7 @@ export function MaintenanceScreen({ maintenance, supportEmail }: { maintenance: 
         <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-1.5 text-xs font-semibold tracking-[0.18em] text-[#a8e6c0] uppercase">
           <Wrench className="h-3.5 w-3.5" aria-hidden="true" /> Scheduled maintenance
         </span>
-        <h1 className="mt-6 font-display text-4xl leading-[1.05] tracking-tight sm:text-6xl">{maintenance.title}</h1>
+        <h1 className="mt-6 font-display text-4xl leading-[1.05] tracking-tight text-white sm:text-6xl">{maintenance.title}</h1>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">{maintenance.message}</p>
 
         <dl className="mt-10 grid gap-4 sm:grid-cols-2">
@@ -42,7 +42,7 @@ export function MaintenanceScreen({ maintenance, supportEmail }: { maintenance: 
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-5">
             <dt className="text-xs font-semibold tracking-[0.14em] text-white/50 uppercase">Expected back</dt>
-            <dd className="mt-2 text-lg font-medium">{maintenance.until || "Shortly — we will notify you"}</dd>
+            <dd className="mt-2 text-lg font-medium text-white">{maintenance.until || "Shortly — we will notify you"}</dd>
           </div>
         </dl>
 

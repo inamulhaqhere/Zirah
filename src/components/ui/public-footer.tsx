@@ -32,6 +32,9 @@ export interface PublicFooterProps {
   /** Year for the copyright line. Omit to leave the copyright undated. */
   year?: number;
   className?: string;
+  logoSrc?: string | null;
+  tagline?: string;
+  copyright?: string;
 }
 
 const DEFAULT_GROUPS: FooterLinkGroup[] = [
@@ -71,16 +74,19 @@ export function PublicFooter({
   legalLinks = [],
   year,
   className,
+  logoSrc,
+  tagline,
+  copyright,
 }: PublicFooterProps) {
   return (
     <footer className={className}>
       <div className="border-t-4 border-red bg-ink text-white">
         <div className="mx-auto grid max-w-7xl gap-x-8 gap-y-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:px-8 lg:py-16">
           <div className="max-w-sm">
-            <Logo variant="stacked" tone="light" height={84} />
+            <Logo variant="stacked" tone="light" height={84} srcHref={logoSrc} />
             <p className="mt-5 font-sans text-sm font-bold tracking-[0.14em] text-white">MASTERY. ORIGINALITY. BELONGING.</p>
             <p className="mt-3 text-sm leading-relaxed text-white/70">
-              Your starting point does not determine how far you can go.
+              {tagline ?? "Your starting point does not determine how far you can go."}
             </p>
           </div>
 
@@ -121,7 +127,7 @@ export function PublicFooter({
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <p className="text-sm text-white/60">
               © {year ? `${year} ` : ""}
-              Zirah Academy. All rights reserved.
+              {copyright ?? "Zirah Academy. All rights reserved."}
             </p>
             {legalLinks.length > 0 && (
               <ul className="flex items-center gap-5">

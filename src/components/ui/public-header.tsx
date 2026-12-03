@@ -35,6 +35,8 @@ export const PUBLIC_HEADER_LINKS = {
 export interface PublicHeaderProps {
   links?: readonly PublicNavLink[];
   className?: string;
+  /** Uploaded header logo from the site editor; falls back to the built-in mark. */
+  logoSrc?: string | null;
 }
 
 function isActive(pathname: string, href: string): boolean {
@@ -106,7 +108,7 @@ const ICON_BUTTON =
  * Sticky glass header of the public site. It shows the Zirah | ACADEMY lockup
  * and nothing else as a brand mark.
  */
-export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProps) {
+export function PublicHeader({ links = PUBLIC_NAV, className, logoSrc }: PublicHeaderProps) {
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -134,7 +136,7 @@ export function PublicHeader({ links = PUBLIC_NAV, className }: PublicHeaderProp
   return (
     <header ref={panelRef} className={cn("sticky top-0 z-40 border-b border-line/70 zirah-glass", className)}>
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-18 lg:gap-4 lg:px-8">
-        <Logo variant="lockup" tone="dark" height={32} className="h-7 w-auto sm:h-8" />
+        <Logo variant="lockup" tone="dark" height={32} className="h-7 w-auto sm:h-8" srcHref={logoSrc} />
 
         <nav aria-label="Main" className="hidden xl:block">
           <div className="rounded-full border border-line/70 bg-white/70 p-1">

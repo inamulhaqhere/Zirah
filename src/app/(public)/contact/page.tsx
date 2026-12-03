@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MailCheck, Clock, Inbox, type LucideIcon } from "lucide-react";
 import { InquiryForm } from "@/components/public/inquiry-form";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { PageBlocks } from "@/components/public/page-blocks";
 import { Container, Eyebrow } from "@/components/public/section";
 
 export const metadata: Metadata = pageMetadata({
@@ -86,6 +87,7 @@ export default function ContactPage() {
           </aside>
         </Container>
       </section>
+      <PageBlocks page="/contact" />
     </main>
   );
 }

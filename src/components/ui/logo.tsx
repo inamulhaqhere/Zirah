@@ -185,6 +185,8 @@ export interface LogoProps {
   /** Link target; pass `null` to render the mark without a link. Defaults to `/`. */
   href?: string | null;
   className?: string;
+  /** Uploaded brand artwork; when set it replaces the inline mark. */
+  srcHref?: string | null;
 }
 
 /**
@@ -193,7 +195,7 @@ export interface LogoProps {
  * and sizes are unchanged; only the font-family name follows the page stack.
  * Never redraw or reshape it.
  */
-export function Logo({ variant = "lockup", tone = "dark", height, href = "/", className }: LogoProps) {
+export function Logo({ variant = "lockup", tone = "dark", height, href = "/", className, srcHref }: LogoProps) {
   const h = height ?? DEFAULT_HEIGHT[variant];
   const mark = MARKS[variant][tone];
   const w = Math.round((mark.width / mark.height) * h);
@@ -202,7 +204,10 @@ export function Logo({ variant = "lockup", tone = "dark", height, href = "/", cl
   // standalone it is an image with its own name.
   const standalone = href === null;
 
-  const image = (
+  const image = srcHref ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={srcHref} alt={standalone ? mark.alt : ""} aria-hidden={standalone ? undefined : true} style={{ height: h }} className={cn("block w-auto shrink-0 object-contain", className)} />
+  ) : (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={mark.viewBox}

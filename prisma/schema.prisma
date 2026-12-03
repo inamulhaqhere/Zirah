@@ -370,6 +370,8 @@ model User {
   resources                 Resource[]
   assignmentsCreated        Assignment[]
   announcements             Announcement[]
+  siteContentEdits          SiteContent[]
+  siteAssetEdits            SiteAsset[]
   avatarImage               AvatarImage?
   submissions               Submission[]           @relation("SubmissionStudent")
   submissionsGraded         Submission[]           @relation("SubmissionGrader")
@@ -1550,4 +1552,40 @@ model AvatarImage {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Editable copy for the public site, keyed by a stable field id. Code holds the default.
+model SiteContent {
+  key         String   @id
+  value       String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+/// Uploaded brand artwork (header logo, footer logo, favicon) stored in Postgres.
+model SiteAsset {
+  slot        String   @id
+  mimeType    String
+  bytes       Bytes
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+/// Extra content blocks an admin adds to a public page, rendered after the page body.
+model PageBlock {
+  id          String   @id @default(cuid())
+  page        String
+  kind        String
+  text        String
+  href        String?
+  position    Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([page, position])
 }

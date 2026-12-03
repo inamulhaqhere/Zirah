@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Card, CardBody } from "@/components/ui";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { PageBlocks } from "@/components/public/page-blocks";
 import { ClosingCta } from "@/components/public/closing-cta";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 import { BELIEF, MISSION, PROMISE, VISION } from "@/content/brand";
@@ -160,6 +161,7 @@ export default function AboutPage() {
       </Section>
 
       <ClosingCta />
+      <PageBlocks page="/about" />
     </main>
   );
 }

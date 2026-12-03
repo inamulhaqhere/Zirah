@@ -10,7 +10,7 @@ const ICONS: Record<(typeof PURPOSE)[number]["key"], LucideIcon> = {
 };
 
 /** Home "About" section: the story in brief, the Vision, Belief and Mission verbatim, and the campus. */
-export function AboutSection() {
+export function AboutSection({ copy = {} }: { copy?: { title?: string; body?: string; link?: string } }) {
   return (
     <section aria-labelledby="home-about-title" className="bg-white py-20 lg:py-28">
       <Container>
@@ -18,13 +18,13 @@ export function AboutSection() {
           <div>
             <Eyebrow>ABOUT ZIRAH ACADEMY</Eyebrow>
             <h2 id="home-about-title" className="mt-4 text-balance">
-              Build a stronger, smarter, and more open <span className="text-red">community.</span>
+              {copy.title ?? "Build a stronger, smarter, and more open community."}
             </h2>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-muted">
-              A learning community where people discover the field, practise it properly and help each other go further.
+              {copy.body ?? "A learning community where people discover the field, practise it properly and help each other go further."}
             </p>
             <ArrowLink href="/about" className="mt-8">
-              Our Story
+              {copy.link ?? "Our Story"}
             </ArrowLink>
           </div>
 

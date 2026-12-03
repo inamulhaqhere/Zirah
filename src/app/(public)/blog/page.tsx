@@ -6,6 +6,8 @@ import { connection } from "next/server";
 import { Alert, Badge, EmptyState } from "@/components/ui";
 import { Container, Eyebrow } from "@/components/public/section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { getHiddenSections, getSiteContent, isSectionVisible } from "@/lib/services/site-content";
+import { PageBlocks } from "@/components/public/page-blocks";
 import { listPublishedTutorials, publishedTutorialTags, readingMinutes, tutorialBlocks } from "@/lib/services/tutorials";
 import { formatDate } from "@/lib/client/format";
 
@@ -35,6 +37,8 @@ export default async function TutorialsPage({ searchParams }: { searchParams: Se
     failed = true;
   }
 
+  const [copy, hidden] = await Promise.all([getSiteContent(), getHiddenSections()]);
+  const showFeatured = isSectionVisible(hidden, "/blog", "featured");
   const filtered = Boolean(tag || q);
 
   return (
@@ -42,12 +46,9 @@ export default async function TutorialsPage({ searchParams }: { searchParams: Se
       <section className="bg-mist py-16 lg:py-20">
         <Container>
           <Breadcrumbs items={[{ label: "Blog" }]} />
-          <Eyebrow>FIELD NOTES</Eyebrow>
-          <h1 className="mt-4">Blog</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-            Short, practical guides written by Zirah mentors — the setup steps, the code that finally worked, and
-            the exam habits that actually earn marks.
-          </p>
+          <Eyebrow>{copy["blog.eyebrow"]}</Eyebrow>
+          <h1 className="mt-4">{copy["blog.title"]}</h1>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{copy["blog.intro"]}</p>
         </Container>
       </section>
 
@@ -144,7 +145,7 @@ export default async function TutorialsPage({ searchParams }: { searchParams: Se
             </div>
           ) : (
             <>
-              {!filtered && rows.length > 1 ? (
+              {!filtered && rows.length > 1 && showFeatured ? (
                 <Link
                   href={`/blog/${rows[0].slug}`}
                   className="group mt-8 grid gap-6 overflow-hidden rounded-2xl border border-border bg-surface p-5 transition hover:border-ink-300 sm:grid-cols-[minmax(0,1fr)_16rem] sm:p-6"
@@ -184,6 +185,7 @@ export default async function TutorialsPage({ searchParams }: { searchParams: Se
           )}
         </Container>
       </section>
+      <PageBlocks page="/blog" />
     </main>
   );
 }

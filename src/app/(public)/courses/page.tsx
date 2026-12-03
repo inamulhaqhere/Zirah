@@ -10,6 +10,8 @@ import { COURSE_SORTS, getCourseList, getDivisions } from "@/components/public/d
 import { DIVISION_LABEL, oneOf } from "@/components/public/format";
 import { Container, Eyebrow } from "@/components/public/section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { getSiteContent } from "@/lib/services/site-content";
+import { PageBlocks } from "@/components/public/page-blocks";
 
 export const metadata: Metadata = pageMetadata({
   title: "Courses",
@@ -29,18 +31,16 @@ const DIVISIONS = ["NATIONAL", "INTERNATIONAL"] as const;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export default function CoursesPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function CoursesPage({ searchParams }: { searchParams: SearchParams }) {
+  const copy = await getSiteContent();
   return (
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-20">
         <Container>
           <Breadcrumbs items={[{ label: "Courses" }]} />
-          <Eyebrow>COURSE CATALOGUE</Eyebrow>
-          <h1 className="mt-4">Courses</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-            Programs published by Zirah Academy across its divisions. Filter by division, level or
-            keyword to find the right starting point.
-          </p>
+          <Eyebrow>{copy["courses.eyebrow"]}</Eyebrow>
+          <h1 className="mt-4">{copy["courses.title"]}</h1>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{copy["courses.intro"]}</p>
         </Container>
       </section>
 
@@ -52,6 +52,7 @@ export default function CoursesPage({ searchParams }: { searchParams: SearchPara
           </Suspense>
         </Container>
       </section>
+      <PageBlocks page="/courses" />
     </main>
   );
 }

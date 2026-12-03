@@ -17,6 +17,8 @@ import { FaqSection, HOME_FAQS } from "@/components/public/faq-section";
 import { HowItWorks } from "@/components/public/how-it-works";
 import { JsonLd, faqJsonLd, organizationJsonLd } from "@/components/public/json-ld";
 import { absoluteUrl } from "@/lib/seo";
+import { getHiddenSections, getSiteContent, isSectionVisible } from "@/lib/services/site-content";
+import { PageBlocks } from "@/components/public/page-blocks";
 
 export const metadata: Metadata = pageMetadata({
   title: "Zirah Academy",
@@ -26,11 +28,14 @@ export const metadata: Metadata = pageMetadata({
 
 export default async function HomePage() {
   // Same result for every visitor, so the cached reads can be part of the static shell.
-  const [newest, courses, divisions] = await Promise.all([
+  const [newest, courses, divisions, copy, hidden] = await Promise.all([
     getNewestCourses(4),
     getCourseList(),
     getDivisions(),
+    getSiteContent(),
+    getHiddenSections(),
   ]);
+  const show = (section: string) => isSectionVisible(hidden, "/", section);
 
   // Only figures that the live catalogue can actually prove — no estimates.
   const statFigures: StatBandFigure[] = [];
@@ -49,21 +54,39 @@ export default async function HomePage() {
 
   return (
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-      <HomeHero />
-      <FeatureStrip />
+      {show("hero") ? (
+        <HomeHero
+          copy={{
+            eyebrow: copy["home.hero.eyebrow"],
+            title: copy["home.hero.title"],
+            accent: copy["home.hero.accent"],
+            promise: copy["home.hero.promise"],
+            primary: copy["home.hero.primary"],
+            primaryHref: copy["home.hero.primaryHref"],
+            secondary: copy["home.hero.secondary"],
+            secondaryHref: copy["home.hero.secondaryHref"],
+          }}
+        />
+      ) : null}
+      {show("features") ? <FeatureStrip /> : null}
       <JsonLd data={organizationJsonLd(absoluteUrl("/"), "ZIRAH Academy", PROMISE)} />
       <JsonLd data={faqJsonLd(HOME_FAQS)} />
-      <AboutSection />
-      <ProgramsSection result={newest} />
-      <StatBand figures={statFigures} />
-      <CommunityBand />
-      <PhilosophySection />
-      <Suspense fallback={null}>
-        <PublishedVoices />
-      </Suspense>
-      <HowItWorks />
-      <FaqSection />
-      <ClosingCta />
+      {show("about") ? (
+        <AboutSection copy={{ title: copy["home.about.title"], body: copy["home.about.body"], link: copy["home.about.link"] }} />
+      ) : null}
+      {show("programs") ? <ProgramsSection result={newest} /> : null}
+      {show("stats") ? <StatBand figures={statFigures} /> : null}
+      {show("community") ? <CommunityBand /> : null}
+      {show("philosophy") ? <PhilosophySection /> : null}
+      {show("voices") ? (
+        <Suspense fallback={null}>
+          <PublishedVoices />
+        </Suspense>
+      ) : null}
+      {show("how") ? <HowItWorks /> : null}
+      {show("faq") ? <FaqSection /> : null}
+      {show("cta") ? <ClosingCta /> : null}
+      <PageBlocks page="/" />
     </main>
   );
 }

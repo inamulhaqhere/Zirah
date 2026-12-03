@@ -5,6 +5,7 @@ import { MaintenanceScreen } from "@/components/public/maintenance-screen";
 import { PublicNoticeBar } from "@/components/public/public-notice-bar";
 import { BackToTop, ContactDock } from "@/components/public/site-tools";
 import { readMaintenance } from "@/lib/services/maintenance";
+import { assetUrl, getSiteContent } from "@/lib/services/site-content";
 import { listPublicAnnouncements } from "@/lib/services/announcements";
 import { getCurrentSession } from "@/lib/auth/session";
 
@@ -20,7 +21,14 @@ const STAFF_ROLES = new Set(["SUPER_ADMIN", "ADMIN", "MENTOR"]);
  */
 export default async function PublicLayout({ children }: LayoutProps<"/">) {
   await connection();
-  const [year, maintenance, session] = await Promise.all([getCurrentYear(), readMaintenance(), getCurrentSession()]);
+  const [year, maintenance, session, content, headerLogo, footerLogo] = await Promise.all([
+    getCurrentYear(),
+    readMaintenance(),
+    getCurrentSession(),
+    getSiteContent(),
+    assetUrl("logo-header"),
+    assetUrl("logo-footer"),
+  ]);
   const staffBypass = maintenance.enabled && maintenance.allowStaff && session && STAFF_ROLES.has(session.user.roleKey);
 
   if (maintenance.enabled && !staffBypass) {
@@ -46,11 +54,11 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
 
       <PublicNoticeBar notices={notices} />
 
-      <PublicHeader />
+      <PublicHeader logoSrc={headerLogo} />
 
       {children}
 
-      <PublicFooter year={year} />
+      <PublicFooter year={year} logoSrc={footerLogo} tagline={content["footer.tagline"]} copyright={content["footer.copyright"]} />
       <BackToTop />
       <ContactDock />
     </div>

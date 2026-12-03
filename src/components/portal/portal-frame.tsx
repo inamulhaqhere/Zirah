@@ -97,6 +97,7 @@ export const ADMIN_NAV: PortalNavItemDef[] = [
   { href: "/admin/blog", label: "Blogs", icon: "BookOpen", permission: "settings.manage", section: "Operations" },
   { href: "/admin/announcements", label: "Announcements", icon: "Megaphone", permission: "settings.manage", section: "Operations" },
   { href: "/admin/maintenance", label: "Maintenance", icon: "Wrench", permission: "settings.manage", section: "Operations" },
+  { href: "/admin/content", label: "Site editor", icon: "LayoutPanelTop", permission: "settings.manage", section: "Operations" },
   { href: "/admin/audit", label: "Audit Logs", icon: "History", permission: "audit.view", section: "Operations" },
   { href: "/admin/settings", label: "Settings", icon: "Settings", permission: "settings.manage", section: "Operations" },
   { href: "/admin/ai", label: "AI Features", icon: "BrainCircuit", permission: "ai.manage", section: "Operations" },

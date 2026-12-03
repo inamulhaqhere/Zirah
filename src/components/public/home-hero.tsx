@@ -11,7 +11,18 @@ const FACTS: { icon: LucideIcon; label: string }[] = [
 ];
 
 /** Home hero: promise-led headline on the left, classroom photo on the right. */
-export function HomeHero() {
+export type HeroCopy = {
+  eyebrow?: string;
+  title?: string;
+  accent?: string;
+  promise?: string;
+  primary?: string;
+  primaryHref?: string;
+  secondary?: string;
+  secondaryHref?: string;
+};
+
+export function HomeHero({ copy = {} }: { copy?: HeroCopy }) {
   return (
     <section
       aria-labelledby="hero-title"
@@ -25,25 +36,25 @@ export function HomeHero() {
 
       <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:pl-8 lg:pr-0">
         <div className="py-4 lg:py-24">
-          <Eyebrow>LEARN · BUILD · BELONG</Eyebrow>
+          <Eyebrow>{copy.eyebrow ?? "LEARN · BUILD · BELONG"}</Eyebrow>
 
           <h1
             id="hero-title"
             className="mt-6 font-display text-[2.75rem] leading-[1.04] tracking-tight text-ink sm:text-6xl lg:text-[4.25rem]"
           >
-            Mastery. Originality.
+            {copy.title ?? "Mastery. Originality."}
             <br />
-            <span className="text-red">Belonging.</span>
+            <span className="text-red">{copy.accent ?? "Belonging."}</span>
           </h1>
 
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">{PROMISE}</p>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">{copy.promise ?? PROMISE}</p>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink href="/courses" size="lg" rightIcon={<ArrowRight />}>
-              Explore Programs
+            <ButtonLink href={copy.primaryHref ?? "/courses"} size="lg" rightIcon={<ArrowRight />}>
+              {copy.primary ?? "Explore Programs"}
             </ButtonLink>
-            <ButtonLink href="/register" size="lg" variant="secondary">
-              Join the Academy
+            <ButtonLink href={copy.secondaryHref ?? "/register"} size="lg" variant="secondary">
+              {copy.secondary ?? "Join the Academy"}
             </ButtonLink>
           </div>
         </div>
