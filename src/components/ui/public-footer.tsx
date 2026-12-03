@@ -60,6 +60,8 @@ const DEFAULT_GROUPS: FooterLinkGroup[] = [
   {
     title: "Get started",
     links: [
+      { label: "Apply online", href: "/apply" },
+      { label: "Track an application", href: "/apply/status" },
       { label: "Join the Academy", href: "/register" },
       { label: "Log in", href: "/login" },
     ],

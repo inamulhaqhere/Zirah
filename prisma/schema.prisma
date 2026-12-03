@@ -233,6 +233,25 @@ enum InquiryStatus {
   RESOLVED
 }
 
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  WAITLISTED
+  ADMITTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum ApplicationEventType {
+  STARTED
+  STEP
+  RESUMED
+  SUBMITTED
+  DECIDED
+  CONVERTED
+}
+
 enum TimelineEventType {
   ENROLLMENT
   ATTENDANCE
@@ -422,6 +441,8 @@ model User {
   officeHourBookings        OfficeHourBooking[]    @relation("OfficeHourBookingStudent")
   attendanceAppeals         AttendanceAppeal[]     @relation("AppealStudent")
   attendanceAppealsReviewed AttendanceAppeal[]     @relation("AppealReviewer")
+  applicationsDecided       Application[]          @relation("ApplicationDecider")
+  applicationsAsStudent     Application[]          @relation("ApplicationStudent")
 
   @@index([roleId])
   @@index([divisionId])
@@ -589,6 +610,61 @@ model Inquiry {
   @@index([status, createdAt])
 }
 
+/// Online admission application. A draft is created the moment an applicant gives a name and
+/// email, so the wizard can be resumed from any device with the emailed resume link. The token
+/// in that link is the only secret; only its SHA-256 hash is stored.
+model Application {
+  id           String            @id @default(cuid())
+  reference    String            @unique
+  tokenHash    String            @unique
+  firstName    String?
+  lastName     String?
+  email        String?
+  phone        String?
+  divisionCode DivisionCode?
+  courseId     String?
+  education    String?
+  motivation   String?
+  availability String?
+  consentAt    DateTime?
+  currentStep  Int               @default(1)
+  status       ApplicationStatus @default(DRAFT)
+  submittedAt  DateTime?
+  decidedAt    DateTime?
+  decidedById  String?
+  decisionNote String?
+  studentId    String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  course    Course?            @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  decidedBy User?              @relation("ApplicationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  student   User?              @relation("ApplicationStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  events    ApplicationEvent[]
+
+  @@index([status, submittedAt])
+  @@index([email])
+}
+
+/// Funnel step recorded server-side for one application. This table is the funnel source of
+/// truth: every stage the admissions report counts comes from here, never from client-side pings.
+model ApplicationEvent {
+  id            String               @id @default(cuid())
+  applicationId String?
+  type          ApplicationEventType
+  /**
+   * Client-generated id kept in localStorage, so one applicant's repeat visits group together.
+   */
+  sessionKey    String?
+  meta          Json?
+  createdAt     DateTime             @default(now())
+
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([type, createdAt])
+  @@index([applicationId])
+}
+
 // ---------- Courses and curriculum ----------
 
 model Course {
@@ -640,6 +716,7 @@ model Course {
   sessions      ClassSession[]
   alerts        InterventionAlert[]
   thumbnail     CourseThumbnail?
+  applications  Application[]
 
   @@index([divisionId, status])
   @@index([status])

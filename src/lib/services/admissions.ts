@@ -1,0 +1,545 @@
+// Online admissions: a resumable public application wizard, the staff review queue and the
+// funnel report. Every stage is recorded in ApplicationEvent, which is the funnel's source of
+// truth — the report never counts anything that was not written here by the server.
+import { createHash, randomBytes } from "node:crypto";
+import type { ApplicationEventType, ApplicationStatus, DivisionCode, Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db/client";
+import { audit } from "@/lib/audit";
+import { badRequest, conflict, notFound } from "@/lib/api/handler";
+import { logEvent } from "@/lib/observability/logger";
+import { assertDivisionAccess, divisionScope, type SessionUser } from "@/lib/rbac/guard";
+import { normalizeEmail } from "@/lib/services/auth-shared";
+import { hashPassword } from "@/lib/auth/password";
+import { requestPasswordReset } from "@/lib/services/auth-password";
+import { sendApplicationReceivedEmail, sendApplicationDecisionEmail } from "@/lib/email/admissions";
+
+const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function newReference(): string {
+  let tail = "";
+  const bytes = randomBytes(6);
+  for (const b of bytes) tail += REFERENCE_ALPHABET[b % REFERENCE_ALPHABET.length];
+  return `ZA-${new Date().getFullYear()}-${tail}`;
+}
+
+const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Statuses that mean "this person already has an application in flight". */
+const OPEN_STATUSES: ApplicationStatus[] = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "WAITLISTED"];
+
+export type ApplicationStatusView = {
+  reference: string;
+  status: ApplicationStatus;
+  firstName: string | null;
+  currentStep: number;
+  courseTitle: string | null;
+  submittedAt: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+};
+
+/** One funnel step. Failures are logged, never thrown: a lost event must not break a submit. */
+async function recordEvent(
+  type: ApplicationEventType,
+  applicationId: string | null,
+  sessionKey: string | null | undefined,
+  meta?: Prisma.InputJsonValue,
+): Promise<void> {
+  try {
+    await prisma.applicationEvent.create({ data: { applicationId, type, sessionKey: sessionKey ?? null, meta } });
+    logEvent("info", "admissions.event", { type, applicationId });
+  } catch (error) {
+    logEvent("warn", "admissions.event_failed", { type, applicationId, error: error instanceof Error ? error.message : "unknown" });
+  }
+}
+
+export async function startApplication(input: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  divisionCode: DivisionCode;
+  sessionKey?: string;
+}): Promise<{ reference: string; token: string }> {
+  const email = normalizeEmail(input.email);
+  const existing = await prisma.application.findFirst({
+    where: { email, status: { in: OPEN_STATUSES } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, reference: true },
+  });
+  if (existing) {
+    // Returning applicant: keep the one open application instead of stacking duplicates.
+    const token = randomBytes(32).toString("base64url");
+    await prisma.application.update({ where: { id: existing.id }, data: { tokenHash: hashToken(token) } });
+    await recordEvent("RESUMED", existing.id, input.sessionKey, { via: "new-attempt" });
+    return { reference: existing.reference, token };
+  }
+  const token = randomBytes(32).toString("base64url");
+  const created = await prisma.application.create({
+    data: {
+      reference: newReference(),
+      tokenHash: hashToken(token),
+      firstName: input.firstName,
+      lastName: input.lastName,
+      email,
+      phone: input.phone ?? null,
+      divisionCode: input.divisionCode,
+      currentStep: 1,
+    },
+    select: { id: true, reference: true },
+  });
+  await recordEvent("STARTED", created.id, input.sessionKey, { divisionCode: input.divisionCode });
+  return { reference: created.reference, token };
+}
+
+async function findByToken(token: string) {
+  const application = await prisma.application.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { course: { select: { id: true, title: true, slug: true } } },
+  });
+  if (!application) throw notFound("This application link is not valid. Start a new application or check your email.");
+  return application;
+}
+
+export type ResumeView = ApplicationStatusView & {
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  divisionCode: DivisionCode | null;
+  courseId: string | null;
+  education: string | null;
+  motivation: string | null;
+  availability: string | null;
+};
+
+/** Loads a draft for the wizard. Only the hashed token is stored, so this is the one read path. */
+export async function resumeApplication(token: string, sessionKey?: string): Promise<ResumeView> {
+  const a = await findByToken(token);
+  await recordEvent("RESUMED", a.id, sessionKey, { via: "draft" });
+  return {
+    reference: a.reference,
+    status: a.status,
+    firstName: a.firstName,
+    currentStep: a.currentStep,
+    courseTitle: a.course?.title ?? null,
+    submittedAt: a.submittedAt?.toISOString() ?? null,
+    decidedAt: a.decidedAt?.toISOString() ?? null,
+    decisionNote: a.decisionNote,
+    createdAt: a.createdAt.toISOString(),
+    lastName: a.lastName,
+    email: a.email,
+    phone: a.phone,
+    divisionCode: a.divisionCode,
+    courseId: a.courseId,
+    education: a.education,
+    motivation: a.motivation,
+    availability: a.availability,
+  };
+}
+
+export async function saveApplicationStep(input: {
+  token: string;
+  step: number;
+  firstName?: string;
+  lastName?: string;
+  phone?: string | null;
+  divisionCode?: DivisionCode;
+  courseId?: string | null;
+  education?: string | null;
+  motivation?: string | null;
+  availability?: string | null;
+  sessionKey?: string;
+}): Promise<{ reference: string; currentStep: number }> {
+  const a = await findByToken(input.token);
+  if (a.status !== "DRAFT") throw conflict("This application has already been submitted.");
+  const updated = await prisma.application.update({
+    where: { id: a.id },
+    data: {
+      ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
+      ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.divisionCode !== undefined ? { divisionCode: input.divisionCode } : {}),
+      ...(input.courseId !== undefined ? { courseId: input.courseId } : {}),
+      ...(input.education !== undefined ? { education: input.education } : {}),
+      ...(input.motivation !== undefined ? { motivation: input.motivation } : {}),
+      ...(input.availability !== undefined ? { availability: input.availability } : {}),
+      currentStep: Math.max(a.currentStep, input.step),
+    },
+    select: { reference: true, currentStep: true },
+  });
+  await recordEvent("STEP", a.id, input.sessionKey, { step: input.step });
+  return updated;
+}
+
+export async function submitApplication(input: {
+  token: string;
+  courseId: string;
+  education: string;
+  motivation: string;
+  availability: string;
+  sessionKey?: string;
+}): Promise<{ reference: string }> {
+  const a = await findByToken(input.token);
+  if (a.status !== "DRAFT") throw conflict("This application has already been submitted. Open your status page to check it.");
+  if (!a.email || !a.firstName) throw badRequest("Add your name and email before submitting.");
+  const course = await prisma.course.findUnique({ where: { id: input.courseId }, select: { id: true, title: true } });
+  if (!course) throw badRequest("Choose a course from the list.");
+  const updated = await prisma.application.update({
+    where: { id: a.id },
+    data: {
+      courseId: course.id,
+      education: input.education,
+      motivation: input.motivation,
+      availability: input.availability,
+      consentAt: new Date(),
+      status: "SUBMITTED",
+      submittedAt: new Date(),
+      currentStep: 4,
+    },
+    select: { id: true, reference: true, firstName: true, email: true },
+  });
+  await recordEvent("SUBMITTED", updated.id, input.sessionKey, { courseId: course.id });
+  if (updated.email && updated.firstName) {
+    await sendApplicationReceivedEmail({
+      to: updated.email,
+      firstName: updated.firstName,
+      reference: updated.reference,
+      courseTitle: course.title,
+      token: input.token,
+    });
+  }
+  return { reference: updated.reference };
+}
+
+export async function applicationStatusByToken(token: string): Promise<ApplicationStatusView> {
+  const a = await findByToken(token);
+  return {
+    reference: a.reference,
+    status: a.status,
+    firstName: a.firstName,
+    currentStep: a.currentStep,
+    courseTitle: a.course?.title ?? null,
+    submittedAt: a.submittedAt?.toISOString() ?? null,
+    decidedAt: a.decidedAt?.toISOString() ?? null,
+    decisionNote: a.decisionNote,
+    createdAt: a.createdAt.toISOString(),
+  };
+}
+
+/** Status lookup without the emailed link: reference + the email it was filed under. */
+export async function applicationStatusByReference(reference: string, email: string): Promise<ApplicationStatusView> {
+  const a = await prisma.application.findFirst({
+    where: { reference: reference.toUpperCase(), email: normalizeEmail(email) },
+    include: { course: { select: { title: true } } },
+  });
+  if (!a) throw notFound("No application matches that reference and email.");
+  return {
+    reference: a.reference,
+    status: a.status,
+    firstName: a.firstName,
+    currentStep: a.currentStep,
+    courseTitle: a.course?.title ?? null,
+    submittedAt: a.submittedAt?.toISOString() ?? null,
+    decidedAt: a.decidedAt?.toISOString() ?? null,
+    decisionNote: a.decisionNote,
+    createdAt: a.createdAt.toISOString(),
+  };
+}
+
+// ---------- Staff queue ----------
+
+export type StaffApplicationRow = {
+  id: string;
+  reference: string;
+  name: string;
+  email: string | null;
+  divisionCode: DivisionCode | null;
+  courseTitle: string | null;
+  status: ApplicationStatus;
+  submittedAt: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+};
+
+/** Codes the actor may see; undefined = every division. */
+function allowedDivisionCodes(user: SessionUser, codes: { id: string; code: DivisionCode }[]): DivisionCode[] | undefined {
+  const ids = divisionScope(user);
+  if (!ids) return undefined;
+  return codes.filter((c) => ids.includes(c.id)).map((c) => c.code);
+}
+
+export async function listApplications(
+  user: SessionUser,
+  query: { status?: ApplicationStatus | "ALL"; q?: string; page?: number; pageSize?: number },
+): Promise<{ rows: StaffApplicationRow[]; total: number; page: number; pageSize: number; counts: Record<string, number> }> {
+  const codes = await prisma.division.findMany({ select: { id: true, code: true } });
+  const allowed = allowedDivisionCodes(user, codes);
+  const page = query.page ?? 1;
+  const pageSize = Math.min(query.pageSize ?? 20, 100);
+  const where: Prisma.ApplicationWhereInput = {
+    ...(allowed ? { divisionCode: { in: allowed } } : {}),
+    ...(query.status && query.status !== "ALL" ? { status: query.status } : { status: { not: "DRAFT" } }),
+    ...(query.q
+      ? {
+          OR: [
+            { reference: { contains: query.q, mode: "insensitive" } },
+            { email: { contains: query.q, mode: "insensitive" } },
+            { firstName: { contains: query.q, mode: "insensitive" } },
+            { lastName: { contains: query.q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+  const [rows, total, grouped] = await Promise.all([
+    prisma.application.findMany({
+      where,
+      orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: { course: { select: { title: true } } },
+    }),
+    prisma.application.count({ where }),
+    prisma.application.groupBy({
+      by: ["status"],
+      where: { ...(allowed ? { divisionCode: { in: allowed } } : {}), status: { not: "DRAFT" } },
+      _count: { _all: true },
+    }),
+  ]);
+  const counts: Record<string, number> = Object.fromEntries(grouped.map((g) => [g.status, g._count._all]));
+  counts.ALL = grouped.reduce((sum, g) => sum + g._count._all, 0);
+  return {
+    rows: rows.map((a) => ({
+      id: a.id,
+      reference: a.reference,
+      name: [a.firstName, a.lastName].filter(Boolean).join(" ") || "Unnamed applicant",
+      email: a.email,
+      divisionCode: a.divisionCode,
+      courseTitle: a.course?.title ?? null,
+      status: a.status,
+      submittedAt: a.submittedAt?.toISOString() ?? null,
+      decidedAt: a.decidedAt?.toISOString() ?? null,
+      createdAt: a.createdAt.toISOString(),
+    })),
+    total,
+    page,
+    pageSize,
+    counts,
+  };
+}
+
+export async function applicationDetail(user: SessionUser, id: string) {
+  const a = await prisma.application.findUnique({
+    where: { id },
+    include: {
+      course: { select: { id: true, title: true, price: true, currency: true } },
+      decidedBy: { select: { firstName: true, lastName: true } },
+      events: { orderBy: { createdAt: "asc" }, select: { type: true, createdAt: true, meta: true } },
+    },
+  });
+  if (!a) throw notFound("Application not found.");
+  const codes = await prisma.division.findMany({ select: { id: true, code: true } });
+  const allowed = allowedDivisionCodes(user, codes);
+  if (allowed && a.divisionCode && !allowed.includes(a.divisionCode)) throw notFound("Application not found.");
+  return {
+    id: a.id,
+    reference: a.reference,
+    firstName: a.firstName,
+    lastName: a.lastName,
+    email: a.email,
+    phone: a.phone,
+    divisionCode: a.divisionCode,
+    course: a.course ? { id: a.course.id, title: a.course.title, price: Number(a.course.price), currency: a.course.currency } : null,
+    education: a.education,
+    motivation: a.motivation,
+    availability: a.availability,
+    status: a.status,
+    submittedAt: a.submittedAt?.toISOString() ?? null,
+    decidedAt: a.decidedAt?.toISOString() ?? null,
+    decisionNote: a.decisionNote,
+    decidedBy: a.decidedBy ? `${a.decidedBy.firstName} ${a.decidedBy.lastName}` : null,
+    studentId: a.studentId,
+    createdAt: a.createdAt.toISOString(),
+    events: a.events.map((e) => ({ type: e.type, at: e.createdAt.toISOString(), meta: e.meta })),
+  };
+}
+
+export async function decideApplication(
+  user: SessionUser,
+  id: string,
+  input: { status: "UNDER_REVIEW" | "WAITLISTED" | "ADMITTED" | "DECLINED"; note?: string; notify?: boolean },
+): Promise<{ status: ApplicationStatus }> {
+  const a = await prisma.application.findUnique({ where: { id }, include: { course: { select: { title: true } } } });
+  if (!a) throw notFound("Application not found.");
+  if (a.status === "DRAFT") throw badRequest("This application is still a draft and has not been submitted.");
+  if (a.status === "WITHDRAWN") throw badRequest("This application was withdrawn.");
+  const codes = await prisma.division.findMany({ select: { id: true, code: true } });
+  const allowed = allowedDivisionCodes(user, codes);
+  if (allowed && a.divisionCode && !allowed.includes(a.divisionCode)) throw notFound("Application not found.");
+  const status = input.status;
+  const decidedAt = status === "UNDER_REVIEW" ? a.decidedAt : new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.application.update({
+      where: { id },
+      data: {
+        status,
+        decisionNote: input.note ?? a.decisionNote,
+        decidedAt,
+        ...(status === "UNDER_REVIEW" ? {} : { decidedById: user.id }),
+      },
+    });
+    await audit(tx, {
+      actor: user,
+      action: `application.${status.toLowerCase()}`,
+      entityType: "Application",
+      entityId: id,
+      divisionId: null,
+      before: { status: a.status },
+      after: { status, note: input.note ?? null },
+    });
+  });
+  await recordEvent("DECIDED", id, null, { status });
+  if (input.notify !== false && a.email && a.firstName) {
+    await sendApplicationDecisionEmail({
+      to: a.email,
+      firstName: a.firstName,
+      reference: a.reference,
+      status,
+      courseTitle: a.course?.title ?? "your chosen course",
+      note: input.note ?? null,
+    });
+  }
+  return { status };
+}
+
+/**
+ * Turns an admitted application into an enrolled student: creates the account when the email
+ * is new (and emails a set-password link), then creates the enrollment with the same rules the
+ * admin enroll form uses — paid courses open as PAYMENT_PENDING with a pending payment record.
+ */
+export async function convertApplicationToStudent(
+  user: SessionUser,
+  id: string,
+): Promise<{ studentId: string; enrollmentId: string; created: boolean }> {
+  const a = await prisma.application.findUnique({ where: { id }, include: { course: true } });
+  if (!a) throw notFound("Application not found.");
+  if (a.status !== "ADMITTED") throw badRequest("Admit the application before converting it to an enrollment.");
+  if (a.studentId) throw conflict("This application has already been converted.");
+  if (!a.email || !a.firstName || !a.lastName) throw badRequest("The application is missing the applicant's name or email.");
+  if (!a.course) throw badRequest("The application has no course to enroll into.");
+  assertDivisionAccess(user, a.course.divisionId);
+
+  const result = await prisma.$transaction(async (tx) => {
+    let student = await tx.user.findUnique({ where: { email: a.email! }, select: { id: true, divisionId: true } });
+    const created = !student;
+    if (!student) {
+      const passwordHash = hashPassword(randomBytes(24).toString("base64url"));
+      const role = await tx.role.findUniqueOrThrow({ where: { key: "STUDENT" }, select: { id: true } });
+      student = await tx.user.create({
+        data: {
+          email: a.email!,
+          passwordHash,
+          firstName: a.firstName!,
+          lastName: a.lastName!,
+          phone: a.phone,
+          roleId: role.id,
+          divisionId: a.course!.divisionId,
+          status: "ACTIVE",
+          mustChangePassword: true,
+        },
+        select: { id: true, divisionId: true },
+      });
+    }
+    const paid = Number(a.course!.price) > 0;
+    const enrollment = await tx.enrollment.create({
+      data: {
+        studentId: student.id,
+        courseId: a.course!.id,
+        divisionId: a.course!.divisionId,
+        type: student.divisionId === a.course!.divisionId ? "DIRECT" : "CROSS_DIVISION",
+        status: paid ? "PAYMENT_PENDING" : "ACTIVE",
+        paymentStatus: paid ? "AWAITING_PAYMENT" : "NOT_REQUIRED",
+        approvedById: user.id,
+        approvedAt: new Date(),
+      },
+      select: { id: true },
+    });
+    if (paid) {
+      await tx.paymentRecord.create({
+        data: { enrollmentId: enrollment.id, studentId: student.id, amount: a.course!.price, currency: a.course!.currency, status: "PENDING" },
+      });
+    }
+    await tx.timelineEvent.create({
+      data: { studentId: student.id, enrollmentId: enrollment.id, type: "ENROLLMENT", title: `Enrolled in ${a.course!.title} (admissions)` },
+    });
+    await tx.application.update({ where: { id }, data: { studentId: student.id } });
+    await audit(tx, {
+      actor: user,
+      action: "application.convert",
+      entityType: "Application",
+      entityId: id,
+      divisionId: a.course!.divisionId,
+      subjectUserId: student.id,
+      after: { studentId: student.id, enrollmentId: enrollment.id },
+    });
+    return { studentId: student.id, enrollmentId: enrollment.id, created };
+  });
+  await recordEvent("CONVERTED", id, null, { studentId: result.studentId, enrollmentId: result.enrollmentId });
+  if (result.created && a.email) {
+    // Best effort: the student sets their own password through the normal reset flow.
+    await requestPasswordReset(a.email, { ip: null, userAgent: "admissions-conversion", headers: null }).catch((error) => {
+      logEvent("warn", "admissions.reset_email_failed", { applicationId: id, error: error instanceof Error ? error.message : "unknown" });
+    });
+  }
+  return result;
+}
+
+// ---------- Funnel report ----------
+
+export type FunnelStage = { key: string; label: string; count: number; rate: number | null };
+export type FunnelReport = {
+  since: string;
+  stages: FunnelStage[];
+  decisions: { admitted: number; waitlisted: number; declined: number; pending: number };
+  weekly: { week: string; started: number; submitted: number }[];
+};
+
+/** Counts the applicant funnel over the last `days`: started → submitted → reviewed → admitted. */
+export async function admissionsFunnel(days = 30): Promise<FunnelReport> {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const [started, submitted, reviewed, admitted, byStatus, weekly] = await Promise.all([
+    prisma.application.count({ where: { createdAt: { gte: since } } }),
+    prisma.application.count({ where: { submittedAt: { gte: since } } }),
+    prisma.application.count({ where: { submittedAt: { gte: since }, status: { in: ["UNDER_REVIEW", "WAITLISTED", "ADMITTED", "DECLINED"] } } }),
+    prisma.application.count({ where: { submittedAt: { gte: since }, status: "ADMITTED" } }),
+    prisma.application.groupBy({ by: ["status"], where: { submittedAt: { gte: since } }, _count: { _all: true } }),
+    prisma.$queryRaw<{ week: Date; started: bigint; submitted: bigint }[]>`
+      SELECT date_trunc('week', "createdAt") AS week,
+             COUNT(*)::bigint AS started,
+             COUNT("submittedAt")::bigint AS submitted
+      FROM "Application"
+      WHERE "createdAt" >= ${since}
+      GROUP BY 1
+      ORDER BY 1 ASC
+    `,
+  ]);
+  const statusCount = (s: ApplicationStatus) => byStatus.find((b) => b.status === s)?._count._all ?? 0;
+  const rate = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : null);
+  return {
+    since: since.toISOString(),
+    stages: [
+      { key: "started", label: "Started", count: started, rate: 100 },
+      { key: "submitted", label: "Submitted", count: submitted, rate: rate(submitted, started) },
+      { key: "reviewed", label: "Reviewed", count: reviewed, rate: rate(reviewed, submitted) },
+      { key: "admitted", label: "Admitted", count: admitted, rate: rate(admitted, submitted) },
+    ],
+    decisions: {
+      admitted: statusCount("ADMITTED"),
+      waitlisted: statusCount("WAITLISTED"),
+      declined: statusCount("DECLINED"),
+      pending: statusCount("SUBMITTED") + statusCount("UNDER_REVIEW"),
+    },
+    weekly: weekly.map((w) => ({ week: w.week.toISOString().slice(0, 10), started: Number(w.started), submitted: Number(w.submitted) })),
+  };
+}
+
