@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Eye, HeartHandshake, Rocket, type LucideIcon } from "lucide-react";
 import { PURPOSE } from "@/content/brand";
 import { ArrowLink, Container, Eyebrow } from "./section";
+import { EditableText } from "./visual-editor";
 
 const ICONS: Record<(typeof PURPOSE)[number]["key"], LucideIcon> = {
   vision: Eye,
@@ -17,14 +18,24 @@ export function AboutSection({ copy = {} }: { copy?: { title?: string; body?: st
         <div className="grid gap-12 lg:grid-cols-[1.05fr_1px_1fr] lg:gap-12 xl:grid-cols-[1fr_1px_1.05fr_1.1fr] xl:gap-14">
           <div>
             <Eyebrow>ABOUT ZIRAH ACADEMY</Eyebrow>
-            <h2 id="home-about-title" className="mt-4 text-balance">
-              {copy.title ?? "Build a stronger, smarter, and more open community."}
-            </h2>
+            <EditableText
+              contentKey="home.about.title"
+              fallback={copy.title ?? "Build a stronger, smarter, and more open community."}
+              as="h2"
+              className="mt-4 text-balance"
+              label="About heading"
+            />
             <p className="mt-5 max-w-md text-lg leading-relaxed text-muted">
-              {copy.body ?? "A learning community where people discover the field, practise it properly and help each other go further."}
+              <EditableText
+                contentKey="home.about.body"
+                fallback={copy.body ?? "A learning community where people discover the field, practise it properly and help each other go further."}
+                as="span"
+                multiline
+                label="About paragraph"
+              />
             </p>
             <ArrowLink href="/about" className="mt-8">
-              {copy.link ?? "Our Story"}
+              <EditableText contentKey="home.about.link" fallback={copy.link ?? "Our Story"} as="span" label="About link label" />
             </ArrowLink>
           </div>
 

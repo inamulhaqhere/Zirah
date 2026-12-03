@@ -12,6 +12,7 @@ import { Container, Eyebrow } from "@/components/public/section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { getSiteContent } from "@/lib/services/site-content";
 import { PageBlocks } from "@/components/public/page-blocks";
+import { EditableText } from "@/components/public/visual-editor";
 
 export const metadata: Metadata = pageMetadata({
   title: "Courses",
@@ -38,9 +39,13 @@ export default async function CoursesPage({ searchParams }: { searchParams: Sear
       <section className="bg-mist py-16 lg:py-20">
         <Container>
           <Breadcrumbs items={[{ label: "Courses" }]} />
-          <Eyebrow>{copy["courses.eyebrow"]}</Eyebrow>
-          <h1 className="mt-4">{copy["courses.title"]}</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{copy["courses.intro"]}</p>
+          <Eyebrow>
+            <EditableText contentKey="courses.eyebrow" fallback={copy["courses.eyebrow"]} label="Courses eyebrow" />
+          </Eyebrow>
+          <EditableText contentKey="courses.title" fallback={copy["courses.title"]} as="h1" className="mt-4" label="Courses heading" />
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
+            <EditableText contentKey="courses.intro" fallback={copy["courses.intro"]} as="span" multiline label="Courses introduction" />
+          </p>
         </Container>
       </section>
 

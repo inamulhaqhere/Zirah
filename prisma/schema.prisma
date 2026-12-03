@@ -372,6 +372,8 @@ model User {
   announcements             Announcement[]
   siteContentEdits          SiteContent[]
   siteAssetEdits            SiteAsset[]
+  siteDraftEdits            SiteDraft[]
+  siteRevisions             SiteRevision[]
   avatarImage               AvatarImage?
   submissions               Submission[]           @relation("SubmissionStudent")
   submissionsGraded         Submission[]           @relation("SubmissionGrader")
@@ -1588,4 +1590,28 @@ model PageBlock {
   updatedAt   DateTime @updatedAt
 
   @@index([page, position])
+}
+
+/// Unpublished edits from the visual editor. Merged over the published copy in the preview,
+/// and copied into SiteContent on publish. Visitors never read this table.
+model SiteDraft {
+  key         String   @id
+  value       String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+/// Snapshot of the published copy taken on every publish, so a bad edit can be restored.
+model SiteRevision {
+  id          String   @id @default(cuid())
+  label       String?
+  snapshot    Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
 }

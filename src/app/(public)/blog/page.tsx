@@ -8,6 +8,7 @@ import { Container, Eyebrow } from "@/components/public/section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { getHiddenSections, getSiteContent, isSectionVisible } from "@/lib/services/site-content";
 import { PageBlocks } from "@/components/public/page-blocks";
+import { EditableText } from "@/components/public/visual-editor";
 import { listPublishedTutorials, publishedTutorialTags, readingMinutes, tutorialBlocks } from "@/lib/services/tutorials";
 import { formatDate } from "@/lib/client/format";
 
@@ -46,9 +47,13 @@ export default async function TutorialsPage({ searchParams }: { searchParams: Se
       <section className="bg-mist py-16 lg:py-20">
         <Container>
           <Breadcrumbs items={[{ label: "Blog" }]} />
-          <Eyebrow>{copy["blog.eyebrow"]}</Eyebrow>
-          <h1 className="mt-4">{copy["blog.title"]}</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{copy["blog.intro"]}</p>
+          <Eyebrow>
+            <EditableText contentKey="blog.eyebrow" fallback={copy["blog.eyebrow"]} label="Blog eyebrow" />
+          </Eyebrow>
+          <EditableText contentKey="blog.title" fallback={copy["blog.title"]} as="h1" className="mt-4" label="Blog heading" />
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
+            <EditableText contentKey="blog.intro" fallback={copy["blog.intro"]} as="span" multiline label="Blog introduction" />
+          </p>
         </Container>
       </section>
 

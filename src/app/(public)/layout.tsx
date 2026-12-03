@@ -4,10 +4,12 @@ import { getCurrentYear } from "@/components/public/data";
 import { MaintenanceScreen } from "@/components/public/maintenance-screen";
 import { PublicNoticeBar } from "@/components/public/public-notice-bar";
 import { BackToTop, ContactDock } from "@/components/public/site-tools";
+import { EditableText, VisualEditor } from "@/components/public/visual-editor";
 import { readMaintenance } from "@/lib/services/maintenance";
-import { assetUrl, getSiteContent } from "@/lib/services/site-content";
+import { assetUrl, getDraftMap, getSiteContent } from "@/lib/services/site-content";
 import { listPublicAnnouncements } from "@/lib/services/announcements";
 import { getCurrentSession } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/rbac/guard";
 
 export const instant = false;
 
@@ -36,8 +38,11 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
   }
 
   const notices = await listPublicAnnouncements(2);
+  // Editors get the pencil layer; everyone else gets exactly the published page.
+  const canEdit = Boolean(session && hasPermission(session.user, "settings.manage"));
+  const draft = canEdit ? await getDraftMap() : {};
 
-  return (
+  const shell = (
     <div className="flex min-h-dvh flex-1 flex-col bg-white font-sans text-ink">
       <a
         href="#main-content"
@@ -58,9 +63,21 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
 
       {children}
 
-      <PublicFooter year={year} logoSrc={footerLogo} tagline={content["footer.tagline"]} copyright={content["footer.copyright"]} />
+      <PublicFooter
+        year={year}
+        logoSrc={footerLogo}
+        tagline={<EditableText contentKey="footer.tagline" fallback={content["footer.tagline"]} as="span" multiline label="Footer tagline" />}
+        copyright={<EditableText contentKey="footer.copyright" fallback={content["footer.copyright"]} as="span" label="Copyright line" />}
+      />
       <BackToTop />
       <ContactDock />
     </div>
+  );
+
+  if (!canEdit) return shell;
+  return (
+    <VisualEditor initialDraft={draft} initialSaved={content}>
+      {shell}
+    </VisualEditor>
   );
 }

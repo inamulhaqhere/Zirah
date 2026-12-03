@@ -33,8 +33,9 @@ export interface PublicFooterProps {
   year?: number;
   className?: string;
   logoSrc?: string | null;
-  tagline?: string;
-  copyright?: string;
+  /** Copy may be plain text or an in-place editable node. */
+  tagline?: ReactNode;
+  copyright?: ReactNode;
 }
 
 const DEFAULT_GROUPS: FooterLinkGroup[] = [

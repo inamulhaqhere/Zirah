@@ -2,17 +2,17 @@
 
 // Site editor: change marketing copy, hide sections, add blocks, upload the logo.
 // Everything here writes through /api/admin/content and is live on the next page load.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, ImagePlus, Loader2, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Eye, EyeOff, History, ImagePlus, Loader2, PenLine, Plus, RotateCcw, Save, Trash2, Undo2 } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
-import { apiSend, errorMessage } from "@/lib/client/api";
-import type { ContentField, PageBlockRow, SiteContent } from "@/lib/services/site-content";
+import { apiFetch, apiSend, errorMessage } from "@/lib/client/api";
+import type { ContentField, PageBlockRow, RevisionRow, SiteContent } from "@/lib/services/site-content";
 import { cn } from "@/components/ui/cn";
 
 type AssetInfo = { slot: string; mimeType: string; updatedAt: string };
-type Tab = "text" | "sections" | "blocks" | "brand";
+type Tab = "text" | "sections" | "blocks" | "brand" | "history";
 
 const BLOCK_PAGES = [
   { value: "/", label: "Home" },
@@ -56,7 +56,70 @@ export function SiteEditor({
   const [blockBusy, setBlockBusy] = useState(false);
   const [assetState, setAssetState] = useState(assets);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<SiteContent>({});
+  const [revisions, setRevisions] = useState<RevisionRow[]>([]);
+  const [historyBusy, setHistoryBusy] = useState<string | null>(null);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const pending = Object.keys(drafts).filter((key) => drafts[key] !== content[key]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [draftResult, revisionResult] = await Promise.all([
+          apiFetch<{ draft: SiteContent }>("/api/admin/content/drafts", { cache: "no-store" }),
+          apiFetch<{ items: RevisionRow[] }>("/api/admin/content/revisions", { cache: "no-store" }),
+        ]);
+        setDrafts(draftResult.draft ?? {});
+        setRevisions(revisionResult.items ?? []);
+      } catch {
+        // A migration that has not run yet simply means no drafts and no history.
+      }
+    })();
+  }, []);
+
+  async function publishDrafts() {
+    setHistoryBusy("publish");
+    try {
+      const result = await apiSend<{ published: number }>("/api/admin/content/publish", "POST", {});
+      setDrafts({});
+      toast.push({ tone: "success", title: `Published ${result.published} change${result.published === 1 ? "" : "s"}`, description: "Visitors now see the new copy." });
+      router.refresh();
+    } catch (err) {
+      toast.push({ tone: "error", title: "Could not publish", description: errorMessage(err) });
+    } finally {
+      setHistoryBusy(null);
+    }
+  }
+
+  async function discardAllDrafts() {
+    setHistoryBusy("discard");
+    try {
+      await apiSend("/api/admin/content/drafts", "DELETE", {});
+      setDrafts({});
+      toast.push({ tone: "success", title: "Drafts discarded" });
+      router.refresh();
+    } catch (err) {
+      toast.push({ tone: "error", title: "Could not discard", description: errorMessage(err) });
+    } finally {
+      setHistoryBusy(null);
+    }
+  }
+
+  async function restore(revision: RevisionRow) {
+    setHistoryBusy(revision.id);
+    try {
+      await apiSend(`/api/admin/content/revisions/${revision.id}/restore`, "POST", {});
+      const fresh = await fetch("/api/admin/content/revisions", { cache: "no-store" }).then((response) => response.json());
+      setRevisions((fresh as { items: RevisionRow[] }).items ?? []);
+      toast.push({ tone: "success", title: "Revision restored", description: "The published copy is back to that snapshot." });
+      router.refresh();
+    } catch (err) {
+      toast.push({ tone: "error", title: "Could not restore", description: errorMessage(err) });
+    } finally {
+      setHistoryBusy(null);
+    }
+  }
 
   const set = (id: string, value: string) => {
     setValues((prev) => ({ ...prev, [id]: value }));
@@ -181,6 +244,7 @@ export function SiteEditor({
     { id: "sections", label: "Sections" },
     { id: "blocks", label: "Blocks" },
     { id: "brand", label: "Logo & brand" },
+    { id: "history", label: pending.length > 0 ? `Drafts & history (${pending.length})` : "Drafts & history" },
   ];
 
   const groups = [...new Set(fields.map((f) => f.group))];
@@ -204,6 +268,12 @@ export function SiteEditor({
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2">
+          <a
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+          >
+            <PenLine className="size-4" aria-hidden /> Edit on the page
+          </a>
           {tab === "text" ? (
             <Button onClick={saveText} disabled={saving || dirty.size === 0} leftIcon={saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}>
               {dirty.size > 0 ? `Save ${dirty.size} change${dirty.size === 1 ? "" : "s"}` : "Saved"}
@@ -211,6 +281,28 @@ export function SiteEditor({
           ) : null}
         </div>
       </div>
+
+      {pending.length > 0 && tab !== "history" ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <span className="font-semibold">
+            {pending.length} unpublished draft change{pending.length === 1 ? "" : "s"} from the visual editor.
+          </span>
+          <span className="text-amber-900/80">Visitors still see the published copy.</span>
+          <span className="ml-auto flex flex-wrap items-center gap-2">
+            <a href="/preview" className="rounded-md border border-amber-400 px-2.5 py-1 text-xs font-semibold hover:bg-amber-100">
+              Preview
+            </a>
+            <button
+              type="button"
+              onClick={publishDrafts}
+              disabled={historyBusy !== null}
+              className="rounded-md bg-amber-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-950 disabled:opacity-50"
+            >
+              Publish
+            </button>
+          </span>
+        </div>
+      ) : null}
 
       {tab === "text" ? (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -410,6 +502,86 @@ export function SiteEditor({
               </Card>
             );
           })}
+        </div>
+      ) : null}
+      {tab === "history" ? (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
+          <Card>
+            <CardHeader title="Pending drafts" description="Saved from the in-place editor. Nothing here is public yet." />
+            <CardBody className="flex flex-col gap-4">
+              {pending.length === 0 ? (
+                <p className="text-sm text-muted">No drafts waiting. Open any page and use “Edit page” to change copy in place.</p>
+              ) : (
+                <>
+                  <p className="text-sm text-ink">
+                    <span className="font-semibold">{pending.length}</span> change{pending.length === 1 ? "" : "s"} staged.
+                  </p>
+                  <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto text-xs text-muted">
+                    {pending.map((key) => (
+                      <li key={key} className="truncate rounded border border-line bg-surface px-2 py-1 font-mono">
+                        {key}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  onClick={publishDrafts}
+                  disabled={historyBusy !== null || pending.length === 0}
+                  leftIcon={historyBusy === "publish" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                >
+                  Publish drafts
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={discardAllDrafts}
+                  disabled={historyBusy !== null || pending.length === 0}
+                  leftIcon={historyBusy === "discard" ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                >
+                  Discard
+                </Button>
+                <a
+                  href="/preview"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted transition hover:border-ink/30 hover:text-ink"
+                >
+                  <Eye className="size-4" aria-hidden /> Preview
+                </a>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title={`Publish history (${revisions.length})`} description="The last 20 publishes. Restore puts that snapshot back on the live site." />
+            <CardBody className="p-0">
+              {revisions.length === 0 ? (
+                <p className="p-6 text-sm text-muted">Nothing published yet. Each publish stores a snapshot you can come back to.</p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {revisions.map((revision) => (
+                    <li key={revision.id} className="flex flex-wrap items-center gap-3 p-4">
+                      <History className="size-4 shrink-0 text-muted" aria-hidden />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink">{revision.label ?? "Published snapshot"}</p>
+                        <p className="text-xs text-muted">
+                          {new Date(revision.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · {revision.keys} keys
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => restore(revision)}
+                        disabled={historyBusy !== null}
+                        leftIcon={historyBusy === revision.id ? <Loader2 className="size-4 animate-spin" /> : <Undo2 className="size-4" />}
+                      >
+                        Restore
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
         </div>
       ) : null}
     </div>

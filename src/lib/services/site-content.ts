@@ -67,6 +67,127 @@ export async function getSiteContent(): Promise<SiteContent> {
   }
 }
 
+/* ── Drafts: in-place edits stay private until an admin publishes ──────────── */
+
+export type DraftMap = Record<string, string>;
+
+/** Pending edits sitting on top of the published copy. Never throws. */
+export async function getDraftMap(): Promise<DraftMap> {
+  try {
+    const rows = await prisma.siteDraft.findMany({ select: { key: true, value: true } });
+    const draft: DraftMap = {};
+    for (const row of rows) {
+      if (row.key in CONTENT_DEFAULTS) draft[row.key] = row.value;
+    }
+    return draft;
+  } catch (err) {
+    reportError("siteContent.drafts", err);
+    return {};
+  }
+}
+
+/** What the preview renders: defaults, then published rows, then unpublished drafts. */
+export async function getPreviewContent(): Promise<{ copy: SiteContent; draft: DraftMap }> {
+  const [copy, draft] = await Promise.all([getSiteContent(), getDraftMap()]);
+  return { copy: { ...copy, ...draft }, draft };
+}
+
+/**
+ * Saves edits as drafts. `saved` is the published value for the key, so the editor can
+ * tell an edit apart from a value that was changed back to what visitors already see.
+ */
+export async function saveDrafts(values: DraftMap, actorId: string, saved: SiteContent): Promise<{ draft: DraftMap; removed: number }> {
+  const entries = Object.entries(values).filter(([key]) => key in CONTENT_DEFAULTS);
+  let removed = 0;
+  for (const [key, value] of entries) {
+    if (value === saved[key]) {
+      // Editing a string back to its published value clears the pending change.
+      const result = await prisma.siteDraft.deleteMany({ where: { key } });
+      removed += result.count;
+      continue;
+    }
+    await prisma.siteDraft.upsert({
+      where: { key },
+      create: { key, value, updatedById: actorId },
+      update: { value, updatedById: actorId },
+    });
+  }
+  return { draft: await getDraftMap(), removed };
+}
+
+/** Drops pending edits, all of them or just the listed keys. */
+export async function discardDrafts(keys?: string[]): Promise<number> {
+  const where = keys && keys.length > 0 ? { key: { in: keys.filter((key) => key in CONTENT_DEFAULTS) } } : {};
+  const result = await prisma.siteDraft.deleteMany({ where });
+  return result.count;
+}
+
+const MAX_REVISIONS = 20;
+
+async function captureRevision(actorId: string, label: string) {
+  const rows = await prisma.siteContent.findMany({ select: { key: true, value: true } });
+  const snapshot: SiteContent = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  const revision = await prisma.siteRevision.create({ data: { label: label.slice(0, 120), snapshot, createdById: actorId } });
+  const stale = await prisma.siteRevision.findMany({ orderBy: { createdAt: "desc" }, skip: MAX_REVISIONS, select: { id: true } });
+  if (stale.length > 0) await prisma.siteRevision.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
+  return revision;
+}
+
+/** Copies every pending draft into the live copy, then records a restorable revision. */
+export async function publishDrafts(actorId: string, label?: string): Promise<{ published: number; revisionId: string | null }> {
+  const drafts = await prisma.siteDraft.findMany({ select: { key: true, value: true } });
+  for (const row of drafts) {
+    await prisma.siteContent.upsert({
+      where: { key: row.key },
+      create: { key: row.key, value: row.value, updatedById: actorId },
+      update: { value: row.value, updatedById: actorId },
+    });
+  }
+  await prisma.siteDraft.deleteMany({});
+  const revision = drafts.length > 0 ? await captureRevision(actorId, label ?? `Published ${drafts.length} change${drafts.length === 1 ? "" : "s"}`) : null;
+  return { published: drafts.length, revisionId: revision?.id ?? null };
+}
+
+export type RevisionRow = { id: string; label: string | null; createdAt: string; keys: number };
+
+export async function listRevisions(): Promise<RevisionRow[]> {
+  try {
+    const rows = await prisma.siteRevision.findMany({ orderBy: { createdAt: "desc" }, take: MAX_REVISIONS, select: { id: true, label: true, createdAt: true, snapshot: true } });
+    return rows.map((row) => ({
+      id: row.id,
+      label: row.label,
+      createdAt: row.createdAt.toISOString(),
+      keys: row.snapshot && typeof row.snapshot === "object" ? Object.keys(row.snapshot as Record<string, unknown>).length : 0,
+    }));
+  } catch (err) {
+    reportError("siteContent.revisions", err);
+    return [];
+  }
+}
+
+/** Puts a snapshot back on the live site. The state being replaced is kept as a revision itself. */
+export async function restoreRevision(id: string, actorId: string): Promise<{ restored: number }> {
+  const revision = await prisma.siteRevision.findUnique({ where: { id } });
+  if (!revision) throw notFound("That revision no longer exists.");
+  const snapshot = (revision.snapshot ?? {}) as SiteContent;
+  const editable = Object.entries(snapshot).filter(([key]) => key in CONTENT_DEFAULTS || key.startsWith("section."));
+
+  await captureRevision(actorId, "Before restore");
+  for (const [key, value] of editable) {
+    await prisma.siteContent.upsert({
+      where: { key },
+      create: { key, value: String(value), updatedById: actorId },
+      update: { value: String(value), updatedById: actorId },
+    });
+  }
+  // Keys added since that snapshot go back to their code default.
+  const keep = new Set(editable.map(([key]) => key));
+  const extra = await prisma.siteContent.findMany({ where: { OR: [{ key: { in: Object.keys(CONTENT_DEFAULTS) } }, { key: { startsWith: "section." } }] }, select: { key: true } });
+  const drop = extra.map((row) => row.key).filter((key) => !keep.has(key));
+  if (drop.length > 0) await prisma.siteContent.deleteMany({ where: { key: { in: drop } } });
+  return { restored: editable.length };
+}
+
 /** Sections that can be hidden from the admin without touching code. */
 export const SECTION_CATALOGUE: { page: string; pageLabel: string; sections: { id: string; label: string }[] }[] = [
   {
@@ -316,6 +437,59 @@ export async function contentDispatch(method: string, req: NextRequest, path: st
       await prisma.siteAsset.deleteMany({ where: { slot } }).catch(migrationHint);
       return ok({ slot, deleted: true });
     }
+  }
+
+  if (head === "drafts") {
+    const { user } = await requirePermission("settings.manage");
+    if (method === "GET") {
+      const [draft, saved] = await Promise.all([getDraftMap(), getSiteContent()]);
+      return ok({ draft, saved });
+    }
+    if (method === "PUT" || method === "POST") {
+      const { values } = await parseBody(req, saveSchema);
+      const saved = await getSiteContent();
+      const result = await saveDrafts(values, user.id, saved).catch(migrationHint);
+      return ok(result);
+    }
+    if (method === "DELETE") {
+      const input = await parseBody(req, z.object({ keys: z.array(z.string().max(120)).max(200).optional() }));
+      const removed = await discardDrafts(input.keys).catch(migrationHint);
+      return ok({ removed, draft: await getDraftMap() });
+    }
+    throw badRequest("Unsupported draft request.");
+  }
+
+  if (head === "publish" && method === "POST") {
+    const { user } = await requirePermission("settings.manage");
+    const input = await parseBody(req, z.object({ label: z.string().trim().max(120).optional() }));
+    const result = await publishDrafts(user.id, input.label).catch(migrationHint);
+    await audit(prisma, {
+      actor: user,
+      action: "sitecontent.published",
+      entityType: "site_content",
+      entityId: result.revisionId ?? "-",
+      after: sanitizeSnapshot({ published: result.published }),
+      request: auditRequest(clientInfo(req)),
+    }).catch(() => undefined);
+    return ok(result);
+  }
+
+  if (head === "revisions") {
+    const { user } = await requirePermission("settings.manage");
+    if (method === "GET" && !second) return ok({ items: await listRevisions() });
+    if (method === "POST" && second && path[2] === "restore") {
+      const result = await restoreRevision(second, user.id).catch(migrationHint);
+      await audit(prisma, {
+        actor: user,
+        action: "sitecontent.restored",
+        entityType: "site_content",
+        entityId: second,
+        after: sanitizeSnapshot(result),
+        request: auditRequest(clientInfo(req)),
+      }).catch(() => undefined);
+      return ok(result);
+    }
+    throw badRequest("Unsupported revision request.");
   }
 
   throw badRequest("Unsupported site editor request.");
