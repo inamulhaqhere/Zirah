@@ -81,6 +81,7 @@ export const ADMIN_NAV: PortalNavItemDef[] = [
   { href: "/admin/roles", label: "Roles", icon: "ShieldCheck", permission: "roles.view", section: "Organisation" },
   { href: "/admin/mentors", label: "Mentors", icon: "UserCog", permission: "mentors.assign", section: "Organisation" },
   { href: "/admin/students", label: "Students", icon: "GraduationCap", permission: "students.view", section: "Organisation" },
+  { href: "/admin/applications", label: "Applications", icon: "ClipboardList", permission: ["students.enroll", "inquiries.manage"], section: "Organisation" },
   { href: "/admin/admissions", label: "Admissions", icon: "FileCheck2", permission: ["students.enroll", "crossdivision.approve"], section: "Organisation" },
   { href: "/admin/courses", label: "Courses", icon: "BookOpen", permission: "courses.view", section: "Learning" },
   { href: "/admin/curriculum", label: "Curriculum", icon: "ScrollText", permission: "curriculum.approve", section: "Learning" },

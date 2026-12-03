@@ -13,6 +13,8 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/roles": ["roles.view"],
   "/admin/mentors": ["mentors.assign"],
   "/admin/students": ["students.view"],
+  "/admin/applications": ["students.enroll", "inquiries.manage"],
+  "/admin/applications/funnel": ["students.enroll", "inquiries.manage"],
   "/admin/admissions": ["students.enroll", "crossdivision.approve"],
   "/admin/courses": ["courses.view"],
   "/admin/curriculum": ["curriculum.approve"],
