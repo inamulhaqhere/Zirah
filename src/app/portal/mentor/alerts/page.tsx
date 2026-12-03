@@ -47,7 +47,7 @@ export default async function MentorAlertsPage() {
         caption="Student alerts"
         rows={alerts}
         rowKey={(a) => a.id}
-        empty={{ icon: TriangleAlert, title: "No alerts", description: "Everything looks healthy." }}
+        empty={{ icon: TriangleAlert, title: "No alerts", art: "alerts", description: "Everything looks healthy." }}
         columns={[
           { key: "student", header: "Student", cell: (a) => <span className="font-medium text-ink">{a.student.firstName} {a.student.lastName}<span className="block text-xs font-normal text-muted">{a.course?.code ?? a.student.email}</span></span> },
           { key: "type", header: "Type", cell: (a) => a.type.replace(/_/g, " ").toLowerCase() },

@@ -51,7 +51,7 @@ async function Certificates() {
             columns={columns(timeZone)}
             empty={{
               icon: Award,
-              art: "courses",
+              art: "certificates",
               title: "No certificates yet",
               description: "A certificate is issued when you complete a course.",
             }}

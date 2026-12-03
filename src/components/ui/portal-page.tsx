@@ -19,9 +19,9 @@ export interface PortalPageProps {
 /** Page body for the portals: `PageHeader` plus content inside a centred container on mist. */
 export function PortalPage({ title, description, actions, breadcrumbs, eyebrow, children, className }: PortalPageProps) {
   return (
-    <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8", className)}>
+    <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8", className)} data-portal-page>
       <PageHeader title={title} description={description} actions={actions} breadcrumbs={breadcrumbs} eyebrow={eyebrow} />
-      <div className="mt-6 lg:mt-8 [&>*:first-child]:animate-rise">{children}</div>
+      <div data-portal-body className="mt-6 lg:mt-8 [&>*:first-child]:animate-rise">{children}</div>
     </div>
   );
 }

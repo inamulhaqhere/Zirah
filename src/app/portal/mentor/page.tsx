@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ClipboardCheck, Clock3, TriangleAlert, Users, Video } from "lucide-react";
-import { PortalPage, Badge, ButtonLink } from "@/components/ui";
+import { PortalPage, Badge, ButtonLink, FigureStrip, ColumnTrend } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
 import { load } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
 import { sessionDisplayStatus } from "@/lib/client/session-status";
-import { cn } from "@/components/ui/cn";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -150,22 +149,45 @@ export default async function MentorOverviewPage() {
         </div>
       </section>
 
-      <dl className="mt-6 grid grid-cols-2 gap-y-5 sm:grid-cols-4">
-        {[
-          { label: "Sessions ahead", value: String(active.length), note: active.length === 1 ? "on the calendar" : "on the calendar" },
+      <FigureStrip
+        className="mt-6"
+        items={[
+          { label: "Sessions ahead", value: String(active.length), note: "on the calendar" },
           { label: "Learners", value: String(learners), note: "across your batches" },
-          { label: "To grade", value: String(data.pendingSubmissions + data.pendingLabs), note: data.pendingSubmissions + data.pendingLabs === 0 ? "queue is clear" : "items waiting" },
-          { label: "Open alerts", value: String(data.openAlerts), note: data.openAlerts === 0 ? "nothing raised" : "need a look" },
-        ].map((figure, index) => (
-          <div key={figure.label} className={cn("min-w-0 sm:border-l sm:border-line sm:px-5", index === 0 && "sm:border-l-0 sm:pl-0")}>
-            <dt className="text-[11px] font-semibold uppercase tracking-[0.13em] text-muted">{figure.label}</dt>
-            <dd className="mt-1 flex items-baseline gap-2">
-              <span className="desk-figure text-2xl leading-none text-ink">{figure.value}</span>
-              <span className="truncate text-xs text-muted">{figure.note}</span>
-            </dd>
+          {
+            label: "To grade",
+            value: String(data.pendingSubmissions + data.pendingLabs),
+            note: data.pendingSubmissions + data.pendingLabs === 0 ? "queue is clear" : "items waiting",
+            attention: data.pendingSubmissions + data.pendingLabs > 0,
+          },
+          {
+            label: "Open alerts",
+            value: String(data.openAlerts),
+            note: data.openAlerts === 0 ? "nothing raised" : "need a look",
+            attention: data.openAlerts > 0,
+          },
+        ]}
+      />
+
+      <section aria-labelledby="week-heading" className="desk-section mt-7">
+        <div className="pt-7">
+          <SectionHead title="The week ahead" href="/portal/mentor/schedule" action="Full schedule">
+            <span className="text-sm text-muted">Sessions per day</span>
+          </SectionHead>
+          <div className="chart-block mt-4 rounded-card border border-line bg-surface p-4 sm:p-5">
+            <ColumnTrend
+              label="Sessions in the next seven days"
+              points={Array.from({ length: 7 }, (_, offset) => {
+                const day = new Date();
+                day.setDate(day.getDate() + offset);
+                const count = active.filter((session) => new Date(session.startsAt).toDateString() === day.toDateString()).length;
+                return { label: day.toLocaleDateString(undefined, { weekday: "short" }), value: count };
+              })}
+            />
+            {active.length === 0 ? <p className="mt-3 text-sm text-muted">No session is booked yet; the week fills as you schedule.</p> : null}
           </div>
-        ))}
-      </dl>
+        </div>
+      </section>
 
       <section aria-labelledby="needs-you-heading" className="desk-section mt-7">
         <div className="pt-7">

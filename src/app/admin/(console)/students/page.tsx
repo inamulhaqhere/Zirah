@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
-import { PortalPage, Badge, Progress, FilterTabs, PaginationLinks } from "@/components/ui";
+import { PortalPage, Badge, Progress, FilterTabs, PaginationLinks, RowMenu } from "@/components/ui";
 import { DataTable, PageLoadError, type SortDirection } from "@/components/portal";
 import { load } from "@/lib/client/server";
 
@@ -96,13 +96,27 @@ export default async function StudentsPage({
         rows={rows}
         rowKey={(e) => e.student.id}
         sort={{ column: sortKey, dir: sortDir, href: (column, dir) => hrefFor({ sort: column, dir, page: undefined }) }}
-        empty={{ title: status ? "No students with this status" : "No students yet", description: status ? "Try another status filter or show all students." : "Enroll students from the Admissions page." }}
+        empty={{ title: status ? "No students with this status" : "No students yet", art: "students", description: status ? "Try another status filter or show all students." : "Enroll students from the Admissions page." }}
         columns={[
           { key: "name", header: "Student", sortable: true, cell: (e) => <Link href={`/admin/students/${e.student.id}`} className="group block rounded font-medium text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><span className="group-hover:text-accent group-hover:underline underline-offset-4">{e.student.firstName} {e.student.lastName}</span><span className="block text-xs font-normal text-muted">{e.student.email}</span></Link> },
           { key: "division", header: "Division", sortable: true, cell: (e) => <Badge variant="neutral">{e.division.code}</Badge> },
           { key: "courses", header: "Courses", cell: (e) => <span className="text-sm">{coursesByStudent.get(e.student.id)?.join(", ")}</span> },
           { key: "progress", header: "Progress", sortable: true, cell: (e) => <span className="flex min-w-32 items-center gap-2"><Progress value={Number(e.progressPct)} showValue={false} className="flex-1" /><span className="text-xs text-muted tabular-nums">{Math.round(Number(e.progressPct))}%</span></span> },
           { key: "status", header: "Status", sortable: true, cell: (e) => <span className="capitalize">{e.status.replace(/_/g, " ").toLowerCase()}</span> },
+          {
+            key: "actions",
+            header: "Actions",
+            align: "right",
+            cell: (e) => (
+              <RowMenu
+                label={`Actions for ${e.student.firstName} ${e.student.lastName}`}
+                items={[
+                  { label: "Open record", href: `/admin/students/${e.student.id}` },
+                  { label: "Email student", href: `mailto:${e.student.email}` },
+                ]}
+              />
+            ),
+          },
         ]}
       />
       <PaginationLinks page={page} pageCount={pageCount} total={students.length} pageSize={PAGE_SIZE} href={(next) => hrefFor({ page: next })} />

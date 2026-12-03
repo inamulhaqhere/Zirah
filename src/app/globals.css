@@ -1065,3 +1065,44 @@
 .zirah-desk [data-slot="button"][data-variant="accent"]:hover {
   box-shadow: 0 8px 20px rgb(31 111 92 / 0.24);
 }
+
+/* ---- Density ---------------------------------------------------------
+   A tighter vertical rhythm for people who scan long lists all day. The
+   shell sets data-density on its root; nothing changes in the markup. */
+[data-density="compact"] [data-portal-body] {
+  margin-top: 1.25rem !important;
+}
+[data-density="compact"] [data-portal-body] > * + * {
+  margin-top: 1rem !important;
+}
+[data-density="compact"] #portal-content :is(th, td) {
+  padding-block: 0.45rem;
+}
+[data-density="compact"] #portal-content .desk-lift {
+  padding-block: 0.9rem;
+}
+[data-density="compact"] #portal-content [data-portal-page] > header {
+  margin-bottom: 0.75rem;
+}
+
+/* Charts carry colour, so ask the printer to keep it and never split one. */
+@media print {
+  .zirah-desk svg {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .chart-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* One press response for every tappable card in the desk. */
+.desk-lift:active {
+  transform: translateY(0) scale(0.995);
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-lift:active {
+    transform: none;
+  }
+}

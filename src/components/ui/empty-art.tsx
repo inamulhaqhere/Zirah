@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 // Line drawings for empty states. One stroke weight, one accent, no text, so a
 // missing list reads as a designed pause rather than a failed load.
-export type EmptyArtKind = "courses" | "payments" | "notifications" | "schedule" | "default";
+export type EmptyArtKind = "courses" | "payments" | "notifications" | "schedule" | "students" | "grading" | "alerts" | "labs" | "certificates" | "messages" | "default";
 
 const scenes: Record<EmptyArtKind, ReactNode> = {
   courses: (
@@ -35,6 +35,49 @@ const scenes: Record<EmptyArtKind, ReactNode> = {
       <rect x="22" y="32" width="76" height="62" rx="7" />
       <path d="M22 48h76M38 24v14M82 24v14" />
       <path d="M36 62h12M56 62h12M76 62h8M36 76h12M56 76h12" />
+    </>
+  ),
+  students: (
+    <>
+      <circle cx="46" cy="48" r="13" />
+      <path d="M26 82c0-11 9-18 20-18s20 7 20 18" />
+      <circle cx="84" cy="52" r="10" />
+      <path d="M72 78c2-8 6-12 12-12s10 4 12 11" />
+    </>
+  ),
+  grading: (
+    <>
+      <rect x="26" y="28" width="60" height="70" rx="6" />
+      <path d="M40 44h32M40 56h32" />
+      <path d="M40 70h14" />
+      <circle cx="88" cy="76" r="17" />
+      <path d="M81 76l5 5 10-11" />
+    </>
+  ),
+  alerts: (
+    <>
+      <path d="M60 28l34 60H26z" />
+      <path d="M60 50v16M60 74v2" />
+    </>
+  ),
+  labs: (
+    <>
+      <path d="M46 28h28M52 28v22l-16 30a9 9 0 008 14h32a9 9 0 008-14L68 50V28" />
+      <path d="M44 72h32" />
+    </>
+  ),
+  certificates: (
+    <>
+      <rect x="24" y="34" width="72" height="48" rx="5" />
+      <path d="M24 46h72M38 58h26M38 68h18" />
+      <circle cx="86" cy="74" r="12" />
+      <path d="M82 84l-3 10 6-3 6 3-3-10" />
+    </>
+  ),
+  messages: (
+    <>
+      <path d="M28 34h64a5 5 0 015 5v34a5 5 0 01-5 5H56l-16 12V78h-12a5 5 0 01-5-5V39a5 5 0 015-5z" />
+      <path d="M42 52h36M42 64h24" />
     </>
   ),
   default: (

@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { PortalShell, Skeleton, type LogoTone, type PortalNavItem } from "@/components/ui";
 import { ToastProvider } from "@/components/ui/toast";
@@ -149,6 +150,9 @@ async function PortalChrome({ roles, nav, homeHref, title, navLabel, profileHref
   const items = nav.filter((item) => canSee(item.permission, user));
   if (items.length === 0) redirect("/forbidden");
 
+  const densityCookie = (await cookies()).get("zirah-density")?.value;
+  const density = densityCookie === "compact" ? "compact" : "comfortable";
+
   const desk: DeskKey | undefined =
     homeHref === STUDENT_HOME ? "student" : homeHref.includes("/mentor") ? "mentor" : homeHref.includes("admin") ? "admin" : undefined;
   const tabs = items.slice(0, 5).map(({ href, label, icon }) => ({ href, label, icon }));
@@ -165,6 +169,7 @@ async function PortalChrome({ roles, nav, homeHref, title, navLabel, profileHref
           profileHref={profileHref ?? `${homeHref}/profile`}
           title={title}
           navLabel={navLabel ?? title}
+          density={density}
           notificationsHref={`${homeHref}/notifications`}
         >
           {children}

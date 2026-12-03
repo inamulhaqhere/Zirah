@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   Printer,
+  Rows3,
   UserRound,
   X,
 } from "lucide-react";
@@ -66,6 +67,8 @@ export interface PortalShellProps {
   actions?: ReactNode;
   /** Label for the navigation landmark. */
   navLabel?: string;
+  /** Starts in a tighter vertical rhythm; the user menu can flip it. */
+  density?: "comfortable" | "compact";
   /** "See all notifications" destination; the row is hidden when omitted. */
   notificationsHref?: string;
   /**
@@ -202,11 +205,15 @@ function UserMenu({
   profileHref,
   onLogout,
   onShowShortcuts,
+  density,
+  onToggleDensity,
 }: {
   user: PortalUser;
   profileHref: string;
   onLogout: () => void;
   onShowShortcuts: () => void;
+  density: "comfortable" | "compact";
+  onToggleDensity: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -330,6 +337,16 @@ function UserMenu({
             <button
               type="button"
               role="menuitem"
+              onClick={onToggleDensity}
+              className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-mist"
+            >
+              <Rows3 className="size-[18px]" strokeWidth={1.75} aria-hidden />
+              {density === "compact" ? "Comfortable layout" : "Compact layout"}
+              <span className="ml-auto rounded border border-line px-1.5 text-[11px] text-muted">{density === "compact" ? "on" : "off"}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
               onClick={() => {
                 setOpen(false);
                 onShowShortcuts();
@@ -405,10 +422,12 @@ export function PortalShell({
   title,
   actions,
   navLabel = "Portal",
+  density = "comfortable",
   children,
   className,
 }: PortalShellProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [layout, setLayout] = useState<"comfortable" | "compact">(density);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const wide = useMediaQuery("(min-width: 1024px)");
   // Under 1024px the rail stays on screen but sheds its labels: icons only,
@@ -438,6 +457,18 @@ export function PortalShell({
         window.localStorage.setItem(RAIL_KEY, next ? "1" : "0");
       } catch {
         // Storage denied: the choice lasts for this visit.
+      }
+      return next;
+    });
+  };
+
+  const toggleLayout = () => {
+    setLayout((value) => {
+      const next = value === "compact" ? "comfortable" : "compact";
+      try {
+        document.cookie = `zirah-density=${next}; path=/; max-age=31536000; samesite=lax`;
+      } catch {
+        // Cookie denied: the choice lasts for this page only.
       }
       return next;
     });
@@ -596,7 +627,7 @@ export function PortalShell({
   );
 
   return (
-    <div className={cn("zirah-desk min-h-dvh bg-surface-2 text-ink", className)}>
+    <div data-density={layout} className={cn("zirah-desk min-h-dvh bg-surface-2 text-ink", className)}>
       <a
         href="#portal-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
@@ -732,7 +763,7 @@ export function PortalShell({
               )}
               <ThemeToggle className="hover:bg-mist hover:text-ink" />
               <NotificationBell seeAllHref={notificationsHref} />
-              <UserMenu user={user} profileHref={profileHref} onLogout={logout} onShowShortcuts={() => setShortcutsOpen(true)} />
+              <UserMenu user={user} profileHref={profileHref} onLogout={logout} onShowShortcuts={() => setShortcutsOpen(true)} density={layout} onToggleDensity={toggleLayout} />
             </div>
           </div>
         </header>

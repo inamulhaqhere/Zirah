@@ -1,11 +1,10 @@
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { ArrowRight, BookOpen, ClipboardCheck, TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
-import { PortalPage, Badge } from "@/components/ui";
+import { PortalPage, FigureStrip, BarList, Donut } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { load } from "@/lib/client/server";
 import { formatMoney, labelize } from "@/lib/client/format";
-import { cn } from "@/components/ui/cn";
 
 type Overview = {
   users: { byRole: Record<string, number>; total: number; activeStudents: number };
@@ -95,8 +94,9 @@ export default async function AdminOverviewPage() {
         </div>
       </section>
 
-      <dl className="mt-6 grid grid-cols-2 gap-y-5 sm:grid-cols-4">
-        {[
+      <FigureStrip
+        className="mt-6"
+        items={[
           { label: "Active students", value: String(report.users.activeStudents), icon: Users },
           { label: "Published courses", value: String(report.courses.byStatus.PUBLISHED ?? 0), icon: BookOpen },
           { label: "Enrolments", value: String(report.enrollments.total), icon: ClipboardCheck },
@@ -104,20 +104,15 @@ export default async function AdminOverviewPage() {
             label: "Completion",
             value: report.enrollments.completionRatePct == null ? "—" : `${report.enrollments.completionRatePct}%`,
             icon: TriangleAlert,
+            note:
+              report.enrollments.completionRatePct == null
+                ? report.enrollments.total === 0
+                  ? "no enrolments yet"
+                  : "none completed yet"
+                : "of all enrolments",
           },
-        ].map((figure, index) => (
-          <div
-            key={figure.label}
-            className={cn("min-w-0 sm:border-l sm:border-line sm:px-5", index === 0 && "sm:border-l-0 sm:pl-0")}
-          >
-            <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-muted">
-              <figure.icon className="size-3.5 shrink-0" strokeWidth={2} aria-hidden />
-              <span className="truncate">{figure.label}</span>
-            </dt>
-            <dd className="desk-figure mt-1 text-2xl leading-none text-ink">{figure.value}</dd>
-          </div>
-        ))}
-      </dl>
+        ]}
+      />
 
       <section aria-labelledby="enrolments-heading" className="desk-section mt-7">
         <div className="pt-7">
@@ -132,19 +127,16 @@ export default async function AdminOverviewPage() {
           {enrollments.length === 0 ? (
             <p className="mt-4 border-t border-line py-4 text-sm text-muted">No enrolment has been recorded yet.</p>
           ) : (
-            <ul className="mt-2">
-              {enrollments.map(([status, count]) => (
-                <li key={status} className="border-b border-line py-3 last:border-b-0">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm font-medium text-ink">{labelize(status)}</span>
-                    <span className="desk-figure text-sm text-ink tabular-nums">{count}</span>
-                  </div>
-                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink-100" aria-hidden>
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((count / enrollmentMax) * 100)}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <BarList
+              className="mt-2"
+              label="Enrolments by stage"
+              max={enrollmentMax}
+              items={enrollments.map(([status, count]) => ({
+                label: labelize(status),
+                value: count,
+                hint: report.enrollments.total > 0 ? `${Math.round((count / report.enrollments.total) * 100)}% of all enrolments` : undefined,
+              }))}
+            />
           )}
         </div>
       </section>
@@ -160,19 +152,29 @@ export default async function AdminOverviewPage() {
             </span>
           </div>
           {report.attendance ? (
-            <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-4 border-t border-line pt-4">
+            <div className="mt-4 flex flex-wrap items-center gap-x-10 gap-y-6 border-t border-line pt-5">
+              <Donut
+                label="Attendance by status"
+                centerValue={report.attendance.avgRatio === null ? "—" : `${Math.round(report.attendance.avgRatio * 100)}%`}
+                centerLabel="verified presence"
+                segments={Object.entries(report.attendance.byStatus).map(([status, count]) => {
+                  const tone =
+                    status === "PRESENT"
+                      ? { toneClass: "stroke-emerald-600", swatchClass: "bg-emerald-600" }
+                      : status === "LATE"
+                        ? { toneClass: "stroke-amber-500", swatchClass: "bg-amber-500" }
+                        : status === "ABSENT"
+                          ? { toneClass: "stroke-red-500", swatchClass: "bg-red-500" }
+                          : { toneClass: "stroke-ink-300", swatchClass: "bg-ink-300" };
+                  return { label: labelize(status), value: count, ...tone };
+                })}
+              />
               <div>
-                <p className="desk-figure text-4xl leading-none text-ink">
-                  {report.attendance.avgRatio === null ? "—" : `${Math.round(report.attendance.avgRatio * 100)}%`}
+                <p className="desk-figure text-4xl leading-none text-ink">{report.attendance.records}</p>
+                <p className="mt-1 text-sm text-muted">settled records</p>
+                <p className="mt-3 max-w-xs text-sm text-muted">
+                  Presence is verified when a mentor ends a live class; it feeds every student&apos;s attendance figure.
                 </p>
-                <p className="mt-1 text-sm text-muted">average verified presence</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(report.attendance.byStatus).map(([status, count]) => (
-                  <Badge key={status} variant="neutral">
-                    {labelize(status)}: {count}
-                  </Badge>
-                ))}
               </div>
             </div>
           ) : (

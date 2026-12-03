@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Milestone } from "lucide-react";
-import { Card, CardBody, CardHeader, EmptyState, PortalPage } from "@/components/ui";
+import { Card, CardBody, CardHeader, EmptyState, PortalPage, Timeline } from "@/components/ui";
 import { Deferred, LoadError } from "@/components/portal";
-import { dateAttributes, formatDateTime, formatMonthYear, labelize, monthKey, toDate } from "@/lib/client/format";
+import { formatDateTime, formatMonthYear, labelize, monthKey, toDate } from "@/lib/client/format";
 import { rowsOf } from "@/lib/client/api";
 import { load, sessionUser } from "@/lib/client/server";
 import { detailText, type TimelineItem } from "@/lib/client/student";
@@ -12,13 +12,13 @@ export const metadata: Metadata = { title: "Timeline" };
 export default function TimelinePage() {
   return (
     <Deferred>
-      <Timeline />
+      <TimelineContent />
     </Deferred>
   );
 }
 
 // The session and the API are read inside the Suspense boundary set by `Deferred`.
-async function Timeline() {
+async function TimelineContent() {
   const user = await sessionUser();
   const timeZone = user?.timezone ?? null;
   const result = await load<unknown[]>("/api/student/timeline");
@@ -50,21 +50,18 @@ async function Timeline() {
             <Card key={month}>
               <CardHeader as="h2" title={month === "unknown" ? "Earlier" : formatMonthYear(events[0].occurredAt, timeZone)} />
               <CardBody>
-                <ol className="relative flex flex-col gap-5 border-l border-line pl-5">
-                  {events.map((event, index) => (
-                    <li key={event.id ?? index} className="relative">
-                      <span className="absolute top-1.5 -left-[26px] size-2.5 rounded-full border-2 border-white bg-red" aria-hidden />
-                      <p className="font-medium text-ink">{event.title || (event.type ? labelize(event.type) : "Event")}</p>
-                      <p className="mt-0.5 text-sm text-muted">
-                        <time {...dateAttributes(event.occurredAt)}>{formatDateTime(event.occurredAt, timeZone)}</time>
-                        {event.type && <span> · {labelize(event.type)}</span>}
-                      </p>
-                      {(event.description || detailText(event.metadata)) && (
-                        <p className="mt-1 text-sm text-ink-700">{event.description || detailText(event.metadata)}</p>
-                      )}
-                    </li>
-                  ))}
-                </ol>
+                <Timeline
+                  label={`Events in ${month === "unknown" ? "earlier months" : formatMonthYear(events[0].occurredAt, timeZone)}`}
+                  items={events.map((event) => ({
+                    title: event.title || (event.type ? labelize(event.type) : "Event"),
+                    time: formatDateTime(event.occurredAt, timeZone),
+                    description:
+                      [event.type ? labelize(event.type) : null, event.description || detailText(event.metadata) || null]
+                        .filter(Boolean)
+                        .join(" · ") || undefined,
+                    tone: event.type === "grade" || event.type === "certificate" ? "accent" : "muted",
+                  }))}
+                />
               </CardBody>
             </Card>
           ))}

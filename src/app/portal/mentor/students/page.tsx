@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
-import { PortalPage, Progress } from "@/components/ui";
+import { PortalPage, Progress, RowMenu } from "@/components/ui";
 import { DataTable, ExportCsv, StatusBadge } from "@/components/portal";
 import { apiGet } from "@/lib/client/server";
 
@@ -122,8 +122,8 @@ export default async function MentorStudentsPage({
             key: "progress", header: "Progress",
             cell: (e) => (
               <span className="flex items-center gap-2">
-                <Progress value={Number(e.progressPct)} className="w-24" />
-                <span className="text-xs text-muted">{Math.round(Number(e.progressPct))}%</span>
+                <Progress value={Number(e.progressPct)} showValue={false} className="w-24" />
+                <span className="text-xs text-muted tabular-nums">{Math.round(Number(e.progressPct))}%</span>
               </span>
             ),
           },
@@ -146,6 +146,21 @@ export default async function MentorStudentsPage({
             },
           },
           { key: "status", header: "Status", cell: (e) => <StatusBadge status={e.status} /> },
+          {
+            key: "actions",
+            header: "Actions",
+            align: "right",
+            cell: (e) => (
+              <RowMenu
+                label={`Actions for ${e.student.firstName} ${e.student.lastName}`}
+                items={[
+                  { label: "Open record", href: `/portal/mentor/students/${e.student.id}` },
+                  { label: "Message", href: `mailto:${e.student.email}` },
+                  { label: "Grading queue", href: "/portal/mentor/grading" },
+                ]}
+              />
+            ),
+          },
         ]}
       />
     </PortalPage>

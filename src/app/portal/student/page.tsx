@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarDays, CircleCheck, Megaphone, TriangleAlert } from "lucide-react";
-import { ButtonLink, PortalPage, Progress } from "@/components/ui";
+import { ButtonLink, FigureStrip, PortalPage, Progress } from "@/components/ui";
 import { Deferred, LoadError } from "@/components/portal";
 import { AttendanceHeatmap } from "@/components/portal/student/attendance-heatmap";
 import { NextClassHero } from "@/components/portal/student/next-class";
@@ -85,45 +85,61 @@ function SectionHead({
   );
 }
 
-/** One flat reading of the student's standing — no four equal boxes. */
-function StandingStrip({ active, attendanceRate, pending, alerts }: { active: number; attendanceRate: unknown; pending: number; alerts: number }) {
+/** Weekly presence ratio for the last eight weeks, oldest first; null weeks skipped. */
+function weeklyPresence(rows: AttendanceRow[]): number[] {
+  const buckets = new Map<string, { present: number; total: number }>();
+  for (const row of rows) {
+    if (!row.startsAt || !row.status) continue;
+    const date = new Date(row.startsAt);
+    if (Number.isNaN(date.getTime())) continue;
+    const monday = new Date(date);
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const key = monday.toISOString().slice(0, 10);
+    const bucket = buckets.get(key) ?? { present: 0, total: 0 };
+    bucket.total += 1;
+    if (row.status === "PRESENT") bucket.present += 1;
+    buckets.set(key, bucket);
+  }
+  return [...buckets.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-8)
+    .map(([, bucket]) => (bucket.total > 0 ? bucket.present / bucket.total : 0));
+}
+
+function StandingStrip({
+  active,
+  attendanceRate,
+  pending,
+  alerts,
+  presence,
+}: {
+  active: number;
+  attendanceRate: unknown;
+  pending: number;
+  alerts: number;
+  presence?: number[];
+}) {
   const attendance = attendanceRate == null ? null : formatPercent(attendanceRate as number | string);
-  const figures: Array<{ label: string; value: string; note: string; tone?: "warn" | "quiet" }> = [
-    { label: "Active courses", value: String(active), note: active === 1 ? "programme running" : "programmes running" },
-    {
-      label: "Attendance",
-      value: attendance ?? "Not marked",
-      note: attendance ? "across your classes" : "first class not marked yet",
-      tone: attendance ? undefined : "quiet",
-    },
-    {
-      label: "To do",
-      value: String(pending),
-      note: pending === 0 ? "nothing pending" : pending === 1 ? "assignment due" : "assignments due",
-      tone: pending > 0 ? "warn" : undefined,
-    },
-    { label: "Open alerts", value: String(alerts), note: alerts === 0 ? "nothing raised" : "from your mentors", tone: alerts > 0 ? "warn" : undefined },
-  ];
 
   return (
-    <dl className="grid grid-cols-2 gap-y-5 sm:grid-cols-4">
-      {figures.map((figure, index) => (
-        <div key={figure.label} className={cn("min-w-0 sm:border-l sm:border-line sm:px-5", index === 0 && "sm:border-l-0 sm:pl-0")}>
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.13em] text-muted">{figure.label}</dt>
-          <dd className="mt-1">
-            <span
-              className={cn(
-                "desk-figure block text-[22px] leading-tight",
-                figure.tone === "warn" ? "text-ink" : figure.tone === "quiet" ? "text-[15px] font-normal text-muted" : "text-ink"
-              )}
-            >
-              {figure.value}
-            </span>
-            <span className="block text-xs text-muted">{figure.note}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <FigureStrip
+      items={[
+        { label: "Active courses", value: String(active), note: active === 1 ? "programme running" : "programmes running" },
+        {
+          label: "Attendance",
+          value: attendance ?? "Not marked",
+          note: attendance ? "across your classes" : "first class not marked yet",
+          spark: presence && presence.length >= 2 ? { values: presence, label: "Weekly attendance, last eight weeks" } : null,
+        },
+        {
+          label: "To do",
+          value: String(pending),
+          note: pending === 0 ? "nothing pending" : pending === 1 ? "assignment due" : "assignments due",
+          attention: pending > 0,
+        },
+        { label: "Open alerts", value: String(alerts), note: alerts === 0 ? "nothing raised" : "from your mentors", attention: alerts > 0 },
+      ]}
+    />
   );
 }
 
@@ -261,7 +277,13 @@ function OverviewContent({
           <h2 id="standing-heading" className="sr-only">
             Where you stand
           </h2>
-          <StandingStrip active={active.length} attendanceRate={data.attendanceRate} pending={pending} alerts={alerts.length} />
+          <StandingStrip
+            active={active.length}
+            attendanceRate={data.attendanceRate}
+            pending={pending}
+            alerts={alerts.length}
+            presence={weeklyPresence(attendanceRows)}
+          />
         </section>
       )}
 

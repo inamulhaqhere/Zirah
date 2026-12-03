@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { EmptyState, Table, TBody, TD, TH, THead, TR, type EmptyStateProps } from "@/components/ui";
+import { EmptyState, Table, TBody, TD, TH, THead, TR, cn, type EmptyStateProps } from "@/components/ui";
 
 export type SortDirection = "asc" | "desc";
 
@@ -16,6 +16,8 @@ export interface Column<T> {
   hideOnMobile?: boolean;
   /** Renders the header as a sort link. Needs `sort` on the table. */
   sortable?: boolean;
+  /** Alignment of the desktop cell and header. */
+  align?: "left" | "right";
 }
 
 export interface TableSort {
@@ -78,7 +80,7 @@ export function DataTable<T>({
                   <TH
                     key={column.key}
                     scope="col"
-                    className={column.className}
+                    className={cn(column.className, column.align === "right" && "text-right")}
                     aria-sort={
                       activeSort
                         ? isActive
@@ -121,7 +123,7 @@ export function DataTable<T>({
             {rows.map((row, index) => (
               <TR key={rowKey(row, index)}>
                 {columns.map((column) => (
-                  <TD key={column.key} className={column.className}>
+                  <TD key={column.key} className={cn(column.className, column.align === "right" && "text-right")}>
                     {column.cell(row)}
                   </TD>
                 ))}

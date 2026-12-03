@@ -22,6 +22,8 @@ const LABEL: Record<string, string> = {
   EXCUSED: "Excused",
 };
 
+const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 /** Twelve weeks of classes as a GitHub-style grid: one square per class, coloured by outcome. */
 export function AttendanceHeatmap({ rows, weeks = 12, timeZone }: { rows: HeatmapRow[]; weeks?: number; timeZone?: string | null }) {
   const today = new Date();
@@ -56,30 +58,50 @@ export function AttendanceHeatmap({ rows, weeks = 12, timeZone }: { rows: Heatma
 
   const counts: Record<string, number> = {};
   for (const bucket of byDay.values()) for (const row of bucket) counts[row.status ?? "ABSENT"] = (counts[row.status ?? "ABSENT"] ?? 0) + 1;
+  const marked = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const presentRate = marked > 0 ? Math.round(((counts.PRESENT ?? 0) + (counts.LATE ?? 0)) / marked * 100) : null;
+
+  const monthLabels = columns.map((week, index) => {
+    const month = week[0].date.getMonth();
+    const previous = index === 0 ? -1 : columns[index - 1][0].date.getMonth();
+    return month !== previous ? MONTH[month] : "";
+  });
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid max-w-md grid-cols-12 gap-1" role="img" aria-label={`Attendance for the last ${weeks} weeks: ${Object.entries(counts).map(([status, n]) => `${n} ${LABEL[status] ?? status}`).join(", ")}`}>
-        {columns.map((week, index) => (
-          <div key={index} className="flex flex-col gap-1">
-            {week.map((cell) => {
-              const bucket = byDay.get(cell.key);
-              const status = bucket?.[0]?.status ?? null;
-              const tone = status ? TONE[status] ?? "bg-ink/20" : "bg-ink/[0.06]";
-              const title = bucket
-                ? `${formatDay(cell.date, timeZone)} · ${bucket.map((row) => LABEL[row.status ?? "ABSENT"] ?? row.status).join(", ")}`
-                : formatDay(cell.date, timeZone);
-              return (
-                <span
-                  key={cell.key}
-                  title={title}
-                  className={`aspect-square w-full rounded-[3px] ${tone}`}
-                  {...(bucket ? { "aria-label": title } : {})}
-                />
-              );
-            })}
-          </div>
-        ))}
+      <div className="flex flex-col gap-1">
+        <div aria-hidden className="mb-1 grid grid-cols-12 gap-1 text-[10px] leading-none text-muted">
+          {monthLabels.map((label, index) => (
+            <span key={index} className="truncate">{label}</span>
+          ))}
+        </div>
+        <div
+          role="group"
+          aria-label={`Attendance for the last ${weeks} weeks${presentRate === null ? "" : `, ${presentRate}% present`}: ${Object.entries(counts).map(([status, n]) => `${n} ${LABEL[status] ?? status}`).join(", ")}`}
+          className="grid max-w-md grid-cols-12 gap-1"
+        >
+          {columns.map((week, index) => (
+            <div key={index} className="flex flex-col gap-1">
+              {week.map((cell) => {
+                const bucket = byDay.get(cell.key);
+                const status = bucket?.[0]?.status ?? null;
+                const tone = status ? TONE[status] ?? "bg-ink/20" : "bg-ink/[0.06]";
+                const title = bucket
+                  ? `${formatDay(cell.date, timeZone)} · ${bucket.map((row) => LABEL[row.status ?? "ABSENT"] ?? row.status).join(", ")}`
+                  : formatDay(cell.date, timeZone);
+                return (
+                  <span
+                    key={cell.key}
+                    title={title}
+                    aria-label={title}
+                    tabIndex={bucket ? 0 : undefined}
+                    className={`aspect-square w-full rounded-[3px] ${tone} ${bucket ? "ring-offset-1 transition-shadow hover:ring-2 hover:ring-accent/40 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none" : ""}`}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
@@ -96,6 +118,8 @@ export function AttendanceHeatmap({ rows, weeks = 12, timeZone }: { rows: Heatma
         </li>
       </ul>
       <p className="text-xs text-muted">
+        {presentRate === null ? null : <span className="font-semibold text-ink">{presentRate}% present</span>}
+        {presentRate === null ? null : " · "}
         Last {weeks} weeks · <time {...dateAttributes(start.toISOString())}>{formatDay(start.toISOString(), timeZone)}</time> to today
       </p>
     </div>
