@@ -16,6 +16,8 @@ import { ShareRow } from "@/components/public/site-tools";
 
 type Params = Promise<{ slug: string }>;
 
+export const instant = false;
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
   const course = (await getCourse(slug)).items[0];

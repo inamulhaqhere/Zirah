@@ -7,6 +7,8 @@ import { PHILOSOPHY } from "@/components/public/philosophy-section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { Container, Eyebrow, Section } from "@/components/public/section";
 
+export const instant = false;
+
 export const metadata: Metadata = pageMetadata({
   title: "Learning Approach",
   description:

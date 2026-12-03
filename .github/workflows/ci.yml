@@ -1,0 +1,65 @@
+name: CI
+
+# Every push to main and every PR: type check, integration tests, production build.
+# The suite and the build both talk to Postgres, so the job starts the repo's own
+# embedded Postgres (scripts/db.mjs) against a throwaway .env — no shared database.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: typecheck, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Write throwaway .env
+        run: |
+          cat > .env <<'EOF'
+          DATABASE_URL="postgresql://postgres:ci-only@127.0.0.1:5433/postgres?schema=public"
+          DIRECT_URL="postgresql://postgres:ci-only@127.0.0.1:5433/postgres?schema=public"
+          PG_PASSWORD="ci-only"
+          PG_PORT=5433
+          PG_DATA_DIR="../.pgdata"
+          APP_NAME="ZIRAH Academy CI"
+          AUTH_SECRET="ci-only-not-a-production-secret"
+          NEXT_PUBLIC_APP_URL="http://localhost:3000"
+          EOF
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start embedded Postgres
+        run: npm run db:start
+
+      - name: Apply migrations
+        run: npm run db:deploy
+
+      - name: Generate route types
+        run: npx next typegen
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Stop Postgres
+        if: always()
+        run: npm run db:stop
