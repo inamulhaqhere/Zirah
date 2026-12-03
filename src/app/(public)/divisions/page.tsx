@@ -6,6 +6,8 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { getDivisions, type PublicDivision } from "@/components/public/data";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 
+export const instant = false;
+
 export const metadata: Metadata = pageMetadata({
   title: "Divisions",
   description:

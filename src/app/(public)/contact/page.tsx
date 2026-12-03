@@ -7,6 +7,8 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { PageBlocks } from "@/components/public/page-blocks";
 import { Container, Eyebrow } from "@/components/public/section";
 
+export const instant = false;
+
 export const metadata: Metadata = pageMetadata({
   title: "Contact",
   description:

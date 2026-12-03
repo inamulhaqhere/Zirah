@@ -12,14 +12,14 @@ import { EditableText } from "@/components/public/visual-editor";
 import { listPublishedTutorials, publishedTutorialTags, readingMinutes, tutorialBlocks } from "@/lib/services/tutorials";
 import { formatDate } from "@/lib/client/format";
 
+export const instant = false;
+
 export const metadata: Metadata = pageMetadata({
   title: "Blog",
   description:
     "Practical guides from Zirah Academy mentors: setup walkthroughs, code samples and exam technique you can work through today.",
   path: "/blog",
 });
-
-export const instant = false;
 
 type SearchParams = Promise<{ tag?: string; q?: string }>;
 

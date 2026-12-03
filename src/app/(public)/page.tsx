@@ -4,6 +4,8 @@ import { HomeComposition } from "@/components/public/home-composition";
 import { MISSION, PROMISE } from "@/content/brand";
 import { getHiddenSections, getSiteContent } from "@/lib/services/site-content";
 
+export const instant = false;
+
 export const metadata: Metadata = pageMetadata({
   title: "Zirah Academy",
   description: `${PROMISE} ${MISSION}`,

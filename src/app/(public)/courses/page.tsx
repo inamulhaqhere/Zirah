@@ -14,6 +14,8 @@ import { getSiteContent } from "@/lib/services/site-content";
 import { PageBlocks } from "@/components/public/page-blocks";
 import { EditableText } from "@/components/public/visual-editor";
 
+export const instant = false;
+
 export const metadata: Metadata = pageMetadata({
   title: "Courses",
   description:

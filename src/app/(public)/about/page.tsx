@@ -19,6 +19,8 @@ import { ClosingCta } from "@/components/public/closing-cta";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 import { BELIEF, MISSION, PROMISE, VISION } from "@/content/brand";
 
+export const instant = false;
+
 export const metadata: Metadata = pageMetadata({
   title: "About the Academy",
   description: VISION,
