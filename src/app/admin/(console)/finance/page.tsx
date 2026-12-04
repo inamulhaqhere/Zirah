@@ -115,6 +115,64 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         )}
       </section>
 
+      <section className="rounded-card border border-line bg-surface">
+        <div className="border-b border-line px-5 py-4">
+          <h2 className="font-display text-lg font-semibold text-ink">By receiving account</h2>
+          <p className="text-sm text-muted">Verified transfers per account in this window, so each bank statement can be reconciled on its own.</p>
+        </div>
+        {overview.byAccount.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">
+            No account has received a recorded transfer yet. Add the academy&apos;s accounts under{" "}
+            <Link href="/admin/payment-accounts" className="font-medium text-accent underline-offset-4 hover:underline">Payment accounts</Link>.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                  <th className="px-5 py-3 font-medium">Account</th>
+                  <th className="px-5 py-3 text-right font-medium">Received</th>
+                  <th className="px-5 py-3 text-right font-medium">Transfers</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.byAccount.map((row) => (
+                  <tr key={row.id} className="border-b border-line/60 last:border-0">
+                    <td className="px-5 py-3 font-medium text-ink">
+                      {row.label}
+                      {row.missing ? <span className="ml-2 rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-muted">no longer listed</span> : null}
+                    </td>
+                    <td className="px-5 py-3 text-right tabular-nums text-ink">{fmt(row.collected, currency)}</td>
+                    <td className="px-5 py-3 text-right tabular-nums text-muted">{row.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-card border border-line bg-surface p-5">
+        <h2 className="font-display text-lg font-semibold text-ink">Repeated transfer references</h2>
+        <p className="mb-3 text-sm text-muted">
+          Two claims quoting one reference usually mean a copied slip or a mistyped number. Check these in Payments before verifying.
+        </p>
+        {overview.duplicates.length === 0 ? (
+          <p className="text-sm text-muted">No reference appears more than once in this window.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {overview.duplicates.map((row) => (
+              <li key={row.reference} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
+                <span className="font-mono text-ink">{row.reference}</span>
+                <span className="text-muted">
+                  {row.count} claims · {fmt(row.amount, currency)} · last {new Date(row.lastAt).toLocaleDateString("en-GB")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="rounded-card border border-line bg-surface p-5">
         <h2 className="font-display text-lg font-semibold text-ink">Online checkout</h2>
         <p className="mb-3 text-sm text-muted">

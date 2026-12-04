@@ -273,6 +273,39 @@ export async function listStudentPayments(user: SessionUser) {
 }
 
 /**
+ * One payment record for its own student, with everything a printable receipt needs: the course,
+ * the enrollment, the receiving account and the verification stamp.
+ */
+export async function paymentReceipt(user: SessionUser, paymentId: string) {
+  const payment = await prisma.paymentRecord.findFirst({
+    where: { id: paymentId, studentId: user.id },
+    include: {
+      enrollment: { select: { id: true, course: { select: { title: true, code: true } } } },
+      student: { select: { firstName: true, lastName: true, email: true } },
+    },
+  });
+  if (!payment) throw notFound("Payment not found.");
+  const accounts = await listPaymentAccounts();
+  const account = payment.paymentAccountId ? accounts.find((a) => a.id === payment.paymentAccountId) : undefined;
+  return {
+    id: payment.id,
+    amount: Number(payment.amount),
+    currency: payment.currency,
+    status: payment.status,
+    reference: payment.providerReference,
+    notes: payment.notes,
+    createdAt: payment.createdAt.toISOString(),
+    verifiedAt: payment.verifiedAt?.toISOString() ?? null,
+    course: payment.enrollment.course.title,
+    courseCode: payment.enrollment.course.code,
+    enrollmentReference: payment.enrollment.id.slice(-8).toUpperCase(),
+    studentName: `${payment.student.firstName} ${payment.student.lastName}`.trim(),
+    studentEmail: payment.student.email,
+    accountLabel: account ? `${account.label} · ${account.bankName} · ${account.accountNumber}` : null,
+  };
+}
+
+/**
  * Records a student's own bank-transfer claim against one of their enrollments.
  * Provider and status are fixed here: a student can never mark a payment verified.
  */

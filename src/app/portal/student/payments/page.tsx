@@ -230,6 +230,12 @@ async function Payments({ checkoutToken, cancelled }: { checkoutToken: string | 
                               </span>
                             )}
                             <span>{payment.verifiedAt ? `verified ${formatDate(payment.verifiedAt, timeZone)}` : "waiting for the academic team"}</span>
+                            <Link
+                              href={`/portal/student/payments/${payment.id}/receipt`}
+                              className="font-semibold text-accent underline underline-offset-4"
+                            >
+                              Printable receipt
+                            </Link>
                           </div>
                         </li>
                       ))}

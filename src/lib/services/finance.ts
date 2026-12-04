@@ -1,6 +1,7 @@
 // Finance view: money actually collected, money still owed, refunds and the online-checkout
 // funnel. Every number is summed from PaymentRecord and Enrollment rows — nothing is estimated.
 import { prisma } from "@/lib/db/client";
+import { allPaymentAccounts } from "@/lib/services/payment-accounts";
 
 export type Money = { amount: number; count: number };
 
@@ -15,6 +16,10 @@ export type CourseMoney = {
 
 export type MonthMoney = { key: string; label: string; collected: number; count: number };
 
+export type AccountMoney = { id: string; label: string; collected: number; count: number; missing: boolean };
+
+export type DuplicateReference = { reference: string; count: number; amount: number; lastAt: string };
+
 export type FinanceOverview = {
   days: number;
   currency: string;
@@ -23,6 +28,8 @@ export type FinanceOverview = {
   failed: Money;
   outstanding: Money;
   byCourse: CourseMoney[];
+  byAccount: AccountMoney[];
+  duplicates: DuplicateReference[];
   months: MonthMoney[];
   online: { created: number; completed: number; expired: number; conversion: number; settled: number };
 };
@@ -47,6 +54,9 @@ export async function financeOverview(days = 90): Promise<FinanceOverview> {
         currency: true,
         status: true,
         createdAt: true,
+        providerReference: true,
+        paymentAccountId: true,
+        studentId: true,
         enrollment: { select: { courseId: true, course: { select: { title: true } } } },
       },
       orderBy: { createdAt: "desc" },
@@ -150,8 +160,45 @@ export async function financeOverview(days = 90): Promise<FinanceOverview> {
     row.students = owingStudents.get(courseId)?.size ?? 0;
   }
 
-  const created = sessions.length;
-  const completed = sessions.filter((s) => s.status === "COMPLETED").length;
+  // Which account received the money, summed from verified payments. An id we no longer have in the
+  // settings list still shows (marked), because its history must not vanish when staff retire it.
+  const accountTotals = new Map<string, { collected: number; count: number }>();
+  const referenceBuckets = new Map<string, { reference: string; count: number; amount: number; lastAt: Date }>();
+  for (const payment of payments) {
+    const amount = Number(payment.amount);
+    if (payment.status === "VERIFIED" && payment.paymentAccountId) {
+      const bucket = accountTotals.get(payment.paymentAccountId) ?? { collected: 0, count: 0 };
+      bucket.collected += amount;
+      bucket.count += 1;
+      accountTotals.set(payment.paymentAccountId, bucket);
+    }
+    const reference = payment.providerReference?.trim();
+    if (reference && payment.status !== "FAILED") {
+      const key = reference.toLowerCase();
+      const bucket = referenceBuckets.get(key) ?? { reference, count: 0, amount: 0, lastAt: payment.createdAt };
+      bucket.count += 1;
+      bucket.amount += amount;
+      if (payment.createdAt > bucket.lastAt) bucket.lastAt = payment.createdAt;
+      referenceBuckets.set(key, bucket);
+    }
+  }
+  const accounts = await allPaymentAccounts();
+  const byAccount: AccountMoney[] = [...accountTotals.entries()].map(([id, row]) => {
+    const known = accounts.find((a) => a.id === id);
+    return { id, label: known?.label ?? id, collected: money(row.collected), count: row.count, missing: !known };
+  });
+  for (const account of accounts) {
+    if (!accountTotals.has(account.id)) byAccount.push({ id: account.id, label: account.label, collected: 0, count: 0, missing: false });
+  }
+  byAccount.sort((a, b) => b.collected - a.collected);
+
+  const duplicates: DuplicateReference[] = [...referenceBuckets.values()]
+    .filter((bucket) => bucket.count > 1)
+    .map((bucket) => ({ reference: bucket.reference, count: bucket.count, amount: money(bucket.amount), lastAt: bucket.lastAt.toISOString() }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 25);
+
+  const created = sessions.length;  const completed = sessions.filter((s) => s.status === "COMPLETED").length;
   const expired = sessions.filter((s) => s.status === "EXPIRED").length;
 
   return {
@@ -170,6 +217,8 @@ export async function financeOverview(days = 90): Promise<FinanceOverview> {
       }))
       .sort((a, b) => b.collected - a.collected),
     months: [...months.values()].map((month) => ({ ...month, collected: money(month.collected) })),
+    byAccount,
+    duplicates,
     online: {
       created,
       completed,
