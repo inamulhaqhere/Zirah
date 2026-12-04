@@ -76,6 +76,7 @@ export function CommunityBand() {
               alt="A mentor leading a session in front of a class at Zirah Academy"
               fill
               sizes="(min-width: 1024px) 55vw, 100vw"
+              loading="eager"
               className="object-cover"
             />
           </div>
