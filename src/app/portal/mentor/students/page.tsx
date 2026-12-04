@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
-import { PortalPage, Progress, RowMenu } from "@/components/ui";
+import { ListToolbar, PortalPage, Progress, RowMenu } from "@/components/ui";
 import { DataTable, ExportCsv, StatusBadge } from "@/components/portal";
 import { apiGet } from "@/lib/client/server";
 
@@ -36,8 +36,20 @@ export default async function MentorStudentsPage({
   // Stalled: the portal's own risk score (attendance, overdue work, open alerts, progress).
   const needsAttention = (row: Enrollment) => row.risk?.level === "high" || row.risk?.level === "watch";
   const attentionCount = inBatch.filter(needsAttention).length;
-  const enrollments = attentionOnly ? inBatch.filter(needsAttention) : inBatch;
   const rosterOf = batchId ? all.find((row) => row.batch?.id === batchId)?.batch?.name : null;
+  const qParam = params.q;
+  const query = (Array.isArray(qParam) ? qParam[0] : qParam)?.trim() ?? "";
+  const base = attentionOnly ? inBatch.filter(needsAttention) : inBatch;
+  const needle = query.toLowerCase();
+  const enrollments = needle
+    ? base.filter(
+        (row) =>
+          `${row.student.firstName} ${row.student.lastName}`.toLowerCase().includes(needle) ||
+          row.student.email.toLowerCase().includes(needle) ||
+          row.course.code.toLowerCase().includes(needle) ||
+          (row.batch?.name ?? "").toLowerCase().includes(needle),
+      )
+    : base;
   const keepBatch = batchId ? `&batch=${encodeURIComponent(batchId)}` : "";
   return (
     <PortalPage
@@ -98,14 +110,25 @@ export default async function MentorStudentsPage({
             : "Students with a risk score of 25 or more: attendance, overdue work, open alerts or slow progress. Reach out before they drop off."}
         </p>
       )}
+      <ListToolbar
+        action="/portal/mentor/students"
+        query={query}
+        placeholder="Search student, email, course or batch"
+        params={{ view: attentionOnly ? "attention" : "", batch: batchId ?? "" }}
+        count={{ shown: enrollments.length, total: base.length }}
+        clearHref={`/portal/mentor/students?${new URLSearchParams({ ...(attentionOnly ? { view: "attention" } : {}), ...(batchId ? { batch: batchId } : {}) }).toString()}`}
+      />
       <DataTable<Enrollment>
         caption="Students in my batches"
         rows={enrollments}
+        zebra
         rowKey={(e) => e.id}
         empty={
           attentionOnly
             ? { icon: Users, title: "Nobody needs attention", description: "Every student in this view is active and past the first quarter. Switch to All to see the full roster." }
-            : { icon: Users, title: batchId ? "Nobody enrolled in this batch yet" : "No students yet", description: batchId ? "Enrollments appear here once students join this batch." : "Students appear here when they enroll in your batches." }
+            : query
+              ? { icon: Users, title: "Nothing matches", description: "Try another name, email, course code or batch." }
+              : { icon: Users, title: batchId ? "Nobody enrolled in this batch yet" : "No students yet", description: batchId ? "Enrollments appear here once students join this batch." : "Students appear here when they enroll in your batches." }
         }
         columns={[
           {
