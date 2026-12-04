@@ -24,6 +24,8 @@ export interface Column<T> {
    * Turns a number into a direction without adding a column.
    */
   trend?: (row: T) => { values: number[]; label: string } | null;
+  /** Caps the cell width and ellipsises long text, with the full value as a tooltip. */
+  truncate?: boolean;
 }
 
 export interface TableSort {
@@ -50,6 +52,15 @@ export interface DataTableProps<T> {
   stickyHeader?: boolean;
   /** Keeps the first column visible while the table scrolls sideways. */
   pinFirstColumn?: boolean;
+  /** Alternating row tint, for wide tables where the eye loses the row. */
+  zebra?: boolean;
+  /** Tighter rows, so more of a long list fits on one screen. */
+  density?: "comfortable" | "compact";
+  /**
+   * Totals under the table, one entry per column key. Values align with their
+   * column, so a money column adds up without a second table.
+   */
+  totals?: { label: string; values: Record<string, ReactNode> };
 }
 
 /**
@@ -69,6 +80,9 @@ export function DataTable<T>({
   sort,
   stickyHeader = true,
   pinFirstColumn = true,
+  zebra = false,
+  density = "comfortable",
+  totals,
 }: DataTableProps<T>) {
   if (rows.length === 0) return <EmptyState {...(empty ?? { title: "Nothing here yet" })} />;
 
@@ -78,7 +92,15 @@ export function DataTable<T>({
   return (
     <>
       <div className="hidden md:block">
-        <Table caption={caption} stickyHeader={stickyHeader} pinFirstColumn={pinFirstColumn}>
+        <Table
+          caption={caption}
+          stickyHeader={stickyHeader}
+          pinFirstColumn={pinFirstColumn}
+          className={cn(
+            density === "compact" && "[&_td]:py-2 [&_th]:h-9 [&_td]:text-[13px]",
+            zebra && "[&_tbody_tr:nth-child(even)]:bg-mist/50 [&_tbody_tr:hover]:bg-mist"
+          )}
+        >
           <THead>
             <TR>
               {columns.map((column) => {
@@ -134,7 +156,10 @@ export function DataTable<T>({
                 {columns.map((column) => {
                   const trend = column.trend?.(row);
                   return (
-                    <TD key={column.key} className={cn(column.className, column.align === "right" && "text-right")}>
+                    <TD
+                      key={column.key}
+                      className={cn(column.className, column.align === "right" && "text-right", column.truncate && "max-w-[22rem] truncate")}
+                    >
                       {column.cell(row)}
                       {trend && trend.values.length > 1 ? (
                         <Sparkline
@@ -150,6 +175,24 @@ export function DataTable<T>({
               </TR>
             ))}
           </TBody>
+          {totals && (
+            <tfoot className="bg-mist/70">
+              <tr className="border-t border-line">
+                {columns.map((column, index) => (
+                  <th
+                    key={column.key}
+                    scope="row"
+                    className={cn(
+                      "h-11 px-4 align-middle text-xs font-semibold text-ink-600 whitespace-nowrap",
+                      column.align === "right" ? "text-right" : "text-left"
+                    )}
+                  >
+                    {index === 0 ? totals.label : (totals.values[column.key] ?? null)}
+                  </th>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </Table>
       </div>
 

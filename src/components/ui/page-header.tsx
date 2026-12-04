@@ -20,10 +20,15 @@ export interface PageHeaderProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
   eyebrow?: ReactNode;
   /** Heading level: `h1` for a page, `h2` for a section. */
   as?: "h1" | "h2";
+  /**
+   * Small facts under the description (term, cohort, last updated). Rendered as
+   * a wrapping row of chips so the same slot reads the same on every portal.
+   */
+  meta?: ReactNode;
 }
 
 /** Standard page intro: eyebrow, title, description, actions and breadcrumbs. */
-export function PageHeader({ title, description, actions, breadcrumbs, eyebrow, as: Tag = "h1", className, ...props }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, breadcrumbs, eyebrow, meta, as: Tag = "h1", className, ...props }: PageHeaderProps) {
   return (
     <div className={cn("animate-rise flex flex-col gap-4 md:flex-row md:items-end md:justify-between", className)} {...props}>
       <div className="min-w-0">
@@ -55,6 +60,7 @@ export function PageHeader({ title, description, actions, breadcrumbs, eyebrow, 
         )}
         <Tag className="max-w-3xl text-balance">{title}</Tag>
         {description && <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted">{description}</p>}
+        {meta && <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted">{meta}</div>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-3 md:pb-1">{actions}</div>}
     </div>
