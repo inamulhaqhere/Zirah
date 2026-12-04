@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, Save } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, Save, Upload } from "lucide-react";
 import { Alert, Button, ButtonLink, Checkbox, Field, Input, Select, Textarea, cn } from "@/components/ui";
 import { PaymentAccountsPanel } from "@/components/public/payment-accounts-panel";
 import { accountsForDivision, type PaymentAccount } from "@/lib/validation/payment-accounts";
@@ -27,6 +27,14 @@ export type WizardDraft = {
   education?: string | null;
   motivation?: string | null;
   availability?: string | null;
+  city?: string | null;
+  dateOfBirth?: string | null;
+  preferredTiming?: string | null;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  heardAbout?: string | null;
+  identityNumber?: string | null;
+  documents?: { id: string; kind: string; fileName: string; sizeBytes: number }[];
 };
 
 const STEPS = [
@@ -69,6 +77,13 @@ type Form = {
   education: string;
   motivation: string;
   availability: string;
+  city: string;
+  dateOfBirth: string;
+  preferredTiming: string;
+  guardianName: string;
+  guardianPhone: string;
+  heardAbout: string;
+  identityNumber: string;
   consent: boolean;
 };
 
@@ -80,6 +95,8 @@ function validateStep(step: number, form: Form): Errors {
     if (form.firstName.trim().length < 2) errors.firstName = "Enter your first name.";
     if (form.lastName.trim().length < 2) errors.lastName = "Enter your last name.";
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) errors.email = "Enter a valid email address.";
+    if (form.city.trim().length < 2) errors.city = "Which city are you in?";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth)) errors.dateOfBirth = "Choose your date of birth.";
     if (!form.divisionCode) errors.divisionCode = "Choose the division you are applying to.";
   }
   if (step === 2 && !form.courseId) errors.courseId = "Choose a course to continue.";
@@ -125,6 +142,13 @@ export function ApplyWizard({
     education: initial?.education ?? "",
     motivation: initial?.motivation ?? "",
     availability: initial?.availability ?? "",
+    city: initial?.city ?? "",
+    dateOfBirth: initial?.dateOfBirth ?? "",
+    preferredTiming: initial?.preferredTiming ?? "",
+    guardianName: initial?.guardianName ?? "",
+    guardianPhone: initial?.guardianPhone ?? "",
+    heardAbout: initial?.heardAbout ?? "",
+    identityNumber: initial?.identityNumber ?? "",
     consent: false,
   });
   const [step, setStep] = useState(Math.min(Math.max(initial?.currentStep ?? 1, 1), 4));
@@ -137,7 +161,43 @@ export function ApplyWizard({
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<NonNullable<WizardDraft["documents"]>>(initial?.documents ?? []);
+  const [uploading, setUploading] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
+
+  /** Uploads straight to the draft's own token: no account, no session. */
+  async function uploadAttachment(file: File) {
+    if (!draft) return;
+    setAttachmentError(null);
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      body.append("kind", file.type.startsWith("image/") && attachments.every((d) => d.kind !== "PHOTO") ? "PHOTO" : "DOCUMENT");
+      const res = await fetch(`/api/public/applications/${draft.token}/documents`, { method: "POST", body });
+      const json = (await res.json()) as { data?: { id: string; kind: string; fileName: string; sizeBytes: number }; error?: { message?: string } };
+      if (!res.ok || !json.data) throw new Error(json.error?.message ?? "That file could not be uploaded.");
+      const saved = json.data;
+      setAttachments((list) => [...list.filter((d) => !(saved.kind === "PHOTO" && d.kind === "PHOTO")), saved]);
+    } catch (error) {
+      setAttachmentError(error instanceof Error ? error.message : "That file could not be uploaded.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removeAttachment(id: string) {
+    if (!draft) return;
+    setAttachmentError(null);
+    try {
+      const res = await fetch(`/api/public/applications/${draft.token}/documents/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("That attachment could not be removed.");
+      setAttachments((list) => list.filter((d) => d.id !== id));
+    } catch (error) {
+      setAttachmentError(error instanceof Error ? error.message : "That attachment could not be removed.");
+    }
+  }
 
   const set = useCallback(<K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -198,6 +258,13 @@ export function ApplyWizard({
         education: form.education || null,
         motivation: form.motivation || null,
         availability: form.availability || null,
+        city: form.city || null,
+        dateOfBirth: form.dateOfBirth || null,
+        preferredTiming: form.preferredTiming || null,
+        guardianName: form.guardianName || null,
+        guardianPhone: form.guardianPhone || null,
+        heardAbout: form.heardAbout || null,
+        identityNumber: form.identityNumber || null,
         sessionKey: sessionKey(),
       }, "PATCH");
       setSavedAt(new Date());
@@ -234,6 +301,13 @@ export function ApplyWizard({
         education: form.education,
         motivation: form.motivation,
         availability: form.availability,
+        city: form.city,
+        dateOfBirth: form.dateOfBirth,
+        preferredTiming: form.preferredTiming || undefined,
+        guardianName: form.guardianName || undefined,
+        guardianPhone: form.guardianPhone || undefined,
+        heardAbout: form.heardAbout || undefined,
+        identityNumber: form.identityNumber || undefined,
         consent: true,
         sessionKey: sessionKey(),
       });
@@ -351,6 +425,14 @@ export function ApplyWizard({
                   )}
                 </Field>
               </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="City" required error={errors.city}>
+                  {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} autoComplete="address-level2" value={form.city} onChange={(e) => set("city", e.target.value)} />}
+                </Field>
+                <Field label="Date of birth" required error={errors.dateOfBirth}>
+                  {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} type="date" max="2013-12-31" value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} />}
+                </Field>
+              </div>
             </div>
           ) : null}
 
@@ -415,6 +497,9 @@ export function ApplyWizard({
               <Field label="When can you study?" hint="For example: weekday evenings, 6–9pm." required error={errors.availability}>
                 {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} value={form.availability} onChange={(e) => set("availability", e.target.value)} />}
               </Field>
+              <Field label="Preferred batch timing" hint="Optional. Mornings, evenings or weekends, if you have a preference.">
+                {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} value={form.preferredTiming} onChange={(e) => set("preferredTiming", e.target.value)} />}
+              </Field>
             </div>
           ) : null}
 
@@ -429,6 +514,9 @@ export function ApplyWizard({
                   ["Division", DIVISIONS.find((d) => d.value === form.divisionCode)?.label ?? "—"],
                   ["Course", courses.find((c) => c.id === form.courseId)?.title ?? "—"],
                   ["Availability", form.availability],
+                  ["Preferred timing", form.preferredTiming || "—"],
+                  ["Guardian", form.guardianName ? `${form.guardianName}${form.guardianPhone ? ` · ${form.guardianPhone}` : ""}` : "—"],
+                  ["Heard about us", form.heardAbout || "—"],
                 ].map(([label, value]) => (
                   <div key={label} className="grid grid-cols-[120px_minmax(0,1fr)] gap-3 px-4 py-3 text-sm">
                     <dt className="text-subtle">{label}</dt>
@@ -436,6 +524,64 @@ export function ApplyWizard({
                   </div>
                 ))}
               </dl>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="Guardian name" hint="Optional. A parent or sponsor we can reach.">
+                  {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} value={form.guardianName} onChange={(e) => set("guardianName", e.target.value)} />}
+                </Field>
+                <Field label="Guardian phone" hint="Optional.">
+                  {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} type="tel" inputMode="tel" value={form.guardianPhone} onChange={(e) => set("guardianPhone", e.target.value)} />}
+                </Field>
+                <Field label="How did you hear about us?" hint="Optional: social media, a friend, a mentor.">
+                  {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} value={form.heardAbout} onChange={(e) => set("heardAbout", e.target.value)} />}
+                </Field>
+                <Field label="ID number" hint="Optional. CNIC or passport, if you have one to hand.">
+                  {(ctx) => <Input id={ctx.id} aria-describedby={ctx.describedBy} value={form.identityNumber} onChange={(e) => set("identityNumber", e.target.value)} />}
+                </Field>
+              </div>
+
+              <div className="rounded-xl border border-border p-4">
+                <p className="text-sm font-medium text-text">Photo and documents</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  Optional. A photo, your last result card or a certificate — PDF, JPG, PNG or WebP, up to 5 MB each.
+                </p>
+                {draft ? (
+                  <div className="mt-3 space-y-2">
+                    {attachments.map((doc) => (
+                      <div key={doc.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
+                        <span className="min-w-0 break-words text-text">
+                          <span className="mr-2 rounded-full bg-mist px-2 py-0.5 text-xs font-semibold uppercase text-muted">{doc.kind === "PHOTO" ? "Photo" : "Doc"}</span>
+                          {doc.fileName}
+                        </span>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => void removeAttachment(doc.id)} disabled={uploading}>
+                          Remove
+                        </Button>
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <label className={cn("inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-text hover:border-accent/60", uploading && "opacity-60")}>
+                        <Upload className="size-4" aria-hidden />
+                        {uploading ? "Uploading…" : "Add a file"}
+                        <input
+                          type="file"
+                          className="sr-only"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          disabled={uploading}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (file) void uploadAttachment(file);
+                          }}
+                        />
+                      </label>
+                      <span className="text-xs text-subtle">{uploading ? "Please wait…" : "Six files at most."}</span>
+                    </div>
+                    {attachmentError ? <p className="text-sm text-danger-600" role="alert">{attachmentError}</p> : null}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-sm text-subtle">Files unlock once you start the application — your first “Continue” creates it.</p>
+                )}
+              </div>
               <div className="rounded-xl bg-mist p-4 text-sm leading-relaxed text-muted">
                 <p className="font-medium text-text">Why we ask</p>
                 Your details are used only to review this application and contact you about admission.

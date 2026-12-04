@@ -112,12 +112,37 @@ export type ResumeView = ApplicationStatusView & {
   education: string | null;
   motivation: string | null;
   availability: string | null;
+  city: string | null;
+  dateOfBirth: string | null;
+  preferredTiming: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  heardAbout: string | null;
+  identityNumber: string | null;
+  documents: ApplicationDocumentView[];
 };
+
+export type ApplicationDocumentView = { id: string; kind: string; fileName: string; mimeType: string; sizeBytes: number; createdAt: string };
+
+const MAX_DOCUMENTS = 6;
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+const DOCUMENT_MIME = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+
+function birthDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 
 /** Loads a draft for the wizard. Only the hashed token is stored, so this is the one read path. */
 export async function resumeApplication(token: string, sessionKey?: string): Promise<ResumeView> {
   const a = await findByToken(token);
   await recordEvent("RESUMED", a.id, sessionKey, { via: "draft" });
+  const documents = await prisma.applicationDocument.findMany({
+    where: { applicationId: a.id },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true },
+  });
   return {
     reference: a.reference,
     status: a.status,
@@ -136,6 +161,14 @@ export async function resumeApplication(token: string, sessionKey?: string): Pro
     education: a.education,
     motivation: a.motivation,
     availability: a.availability,
+    city: a.city,
+    dateOfBirth: a.dateOfBirth ? a.dateOfBirth.toISOString().slice(0, 10) : null,
+    preferredTiming: a.preferredTiming,
+    guardianName: a.guardianName,
+    guardianPhone: a.guardianPhone,
+    heardAbout: a.heardAbout,
+    identityNumber: a.identityNumber,
+    documents: documents.map((d) => ({ ...d, createdAt: d.createdAt.toISOString() })),
   };
 }
 
@@ -150,6 +183,13 @@ export async function saveApplicationStep(input: {
   education?: string | null;
   motivation?: string | null;
   availability?: string | null;
+  city?: string | null;
+  dateOfBirth?: string | null;
+  preferredTiming?: string | null;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  heardAbout?: string | null;
+  identityNumber?: string | null;
   sessionKey?: string;
 }): Promise<{ reference: string; currentStep: number }> {
   const a = await findByToken(input.token);
@@ -165,6 +205,13 @@ export async function saveApplicationStep(input: {
       ...(input.education !== undefined ? { education: input.education } : {}),
       ...(input.motivation !== undefined ? { motivation: input.motivation } : {}),
       ...(input.availability !== undefined ? { availability: input.availability } : {}),
+      ...(input.city !== undefined ? { city: input.city } : {}),
+      ...(input.dateOfBirth !== undefined ? { dateOfBirth: birthDate(input.dateOfBirth) } : {}),
+      ...(input.preferredTiming !== undefined ? { preferredTiming: input.preferredTiming } : {}),
+      ...(input.guardianName !== undefined ? { guardianName: input.guardianName } : {}),
+      ...(input.guardianPhone !== undefined ? { guardianPhone: input.guardianPhone } : {}),
+      ...(input.heardAbout !== undefined ? { heardAbout: input.heardAbout } : {}),
+      ...(input.identityNumber !== undefined ? { identityNumber: input.identityNumber } : {}),
       currentStep: Math.max(a.currentStep, input.step),
     },
     select: { reference: true, currentStep: true },
@@ -179,6 +226,13 @@ export async function submitApplication(input: {
   education: string;
   motivation: string;
   availability: string;
+  city: string;
+  dateOfBirth: string;
+  preferredTiming?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  heardAbout?: string;
+  identityNumber?: string;
   sessionKey?: string;
 }): Promise<{ reference: string }> {
   const a = await findByToken(input.token);
@@ -193,6 +247,13 @@ export async function submitApplication(input: {
       education: input.education,
       motivation: input.motivation,
       availability: input.availability,
+      city: input.city,
+      dateOfBirth: birthDate(input.dateOfBirth),
+      preferredTiming: input.preferredTiming ?? null,
+      guardianName: input.guardianName ?? null,
+      guardianPhone: input.guardianPhone ?? null,
+      heardAbout: input.heardAbout ?? null,
+      identityNumber: input.identityNumber ?? null,
       consentAt: new Date(),
       status: "SUBMITTED",
       submittedAt: new Date(),
@@ -211,6 +272,75 @@ export async function submitApplication(input: {
     });
   }
   return { reference: updated.reference };
+}
+
+/** Attaches a photo or supporting document to a draft. The resume token is the only credential. */
+export async function addApplicationDocument(input: {
+  token: string;
+  kind: "PHOTO" | "DOCUMENT";
+  fileName: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}): Promise<ApplicationDocumentView> {
+  const a = await findByToken(input.token);
+  if (a.status !== "DRAFT") throw conflict("This application has already been submitted.");
+  if (!DOCUMENT_MIME.has(input.mimeType)) throw badRequest("Attach a PDF or an image (JPG, PNG or WebP).");
+  if (input.kind === "PHOTO" && !input.mimeType.startsWith("image/")) throw badRequest("Your photo must be an image.");
+  if (input.bytes.byteLength === 0) throw badRequest("That file is empty.");
+  if (input.bytes.byteLength > MAX_DOCUMENT_BYTES) throw badRequest("Each file must be 5 MB or smaller.");
+  const existing = await prisma.applicationDocument.count({ where: { applicationId: a.id } });
+  if (existing >= MAX_DOCUMENTS) throw badRequest("Six attachments is the limit. Remove one to add another.");
+  if (input.kind === "PHOTO") {
+    const photo = await prisma.applicationDocument.findFirst({ where: { applicationId: a.id, kind: "PHOTO" } });
+    if (photo) await prisma.applicationDocument.delete({ where: { id: photo.id } });
+  }
+  const doc = await prisma.applicationDocument.create({
+    data: {
+      applicationId: a.id,
+      kind: input.kind,
+      fileName: input.fileName.slice(0, 200) || "attachment",
+      mimeType: input.mimeType,
+      sizeBytes: input.bytes.byteLength,
+      bytes: Buffer.from(input.bytes),
+    },
+  });
+  await recordEvent("STEP", a.id, undefined, { step: "document", kind: doc.kind, sizeBytes: doc.sizeBytes });
+  return { id: doc.id, kind: doc.kind, fileName: doc.fileName, mimeType: doc.mimeType, sizeBytes: doc.sizeBytes, createdAt: doc.createdAt.toISOString() };
+}
+
+export async function removeApplicationDocument(token: string, documentId: string): Promise<void> {
+  const a = await findByToken(token);
+  if (a.status !== "DRAFT") throw conflict("This application has already been submitted.");
+  const doc = await prisma.applicationDocument.findFirst({ where: { id: documentId, applicationId: a.id } });
+  if (!doc) throw notFound("Attachment not found.");
+  await prisma.applicationDocument.delete({ where: { id: doc.id } });
+}
+
+async function documentBytes(id: string) {
+  const doc = await prisma.applicationDocument.findUnique({
+    where: { id },
+    select: { fileName: true, mimeType: true, bytes: true, applicationId: true },
+  });
+  if (!doc) throw notFound("Attachment not found.");
+  return doc;
+}
+
+/** Download for the applicant, proven by the resume token they already hold. */
+export async function applicationDocumentForApplicant(token: string, documentId: string) {
+  const a = await findByToken(token);
+  const doc = await documentBytes(documentId);
+  if (doc.applicationId !== a.id) throw notFound("Attachment not found.");
+  return doc;
+}
+
+/** Download for staff, scoped to the divisions they may review. */
+export async function applicationDocumentForStaff(user: SessionUser, applicationId: string, documentId: string) {
+  const a = await prisma.application.findUnique({ where: { id: applicationId }, select: { divisionCode: true } });
+  if (!a) throw notFound("Application not found.");
+  assertDivisionAccess(user, a.divisionCode);
+  const doc = await documentBytes(documentId);
+  if (doc.applicationId !== applicationId) throw notFound("Attachment not found.");
+  return doc;
 }
 
 export async function applicationStatusByToken(token: string): Promise<ApplicationStatusView> {
@@ -336,6 +466,7 @@ export async function applicationDetail(user: SessionUser, id: string) {
       course: { select: { id: true, title: true, price: true, currency: true } },
       decidedBy: { select: { firstName: true, lastName: true } },
       events: { orderBy: { createdAt: "asc" }, select: { type: true, createdAt: true, meta: true } },
+      documents: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true } },
     },
   });
   if (!a) throw notFound("Application not found.");
@@ -354,6 +485,14 @@ export async function applicationDetail(user: SessionUser, id: string) {
     education: a.education,
     motivation: a.motivation,
     availability: a.availability,
+    city: a.city,
+    dateOfBirth: a.dateOfBirth ? a.dateOfBirth.toISOString().slice(0, 10) : null,
+    preferredTiming: a.preferredTiming,
+    guardianName: a.guardianName,
+    guardianPhone: a.guardianPhone,
+    heardAbout: a.heardAbout,
+    identityNumber: a.identityNumber,
+    documents: a.documents.map((d) => ({ id: d.id, kind: d.kind, fileName: d.fileName, mimeType: d.mimeType, sizeBytes: d.sizeBytes, createdAt: d.createdAt.toISOString() })),
     status: a.status,
     submittedAt: a.submittedAt?.toISOString() ?? null,
     decidedAt: a.decidedAt?.toISOString() ?? null,

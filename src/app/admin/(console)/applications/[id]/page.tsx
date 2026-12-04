@@ -61,6 +61,12 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
                 ["Division", app.divisionCode ?? "—"],
                 ["Course", app.course ? `${app.course.title} · ${app.course.currency} ${app.course.price}` : "Not chosen"],
                 ["Availability", app.availability ?? "—"],
+                ["Preferred timing", app.preferredTiming ?? "—"],
+                ["City", app.city ?? "—"],
+                ["Date of birth", app.dateOfBirth ?? "—"],
+                ["ID number", app.identityNumber ?? "—"],
+                ["Guardian", app.guardianName ? `${app.guardianName}${app.guardianPhone ? ` · ${app.guardianPhone}` : ""}` : "—"],
+                ["Heard about us", app.heardAbout ?? "—"],
                 ["Submitted", app.submittedAt ? when(app.submittedAt) : "Not submitted"],
                 ["Decided", app.decidedAt ? `${when(app.decidedAt)}${app.decidedBy ? ` by ${app.decidedBy}` : ""}` : "—"],
               ].map(([label, value]) => (
@@ -90,6 +96,33 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
                 </div>
               ) : null}
             </div>
+          </section>
+
+          <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="application-documents">
+            <h2 id="application-documents" className="font-display text-lg text-text">Attachments</h2>
+            {app.documents.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No photo or documents were attached.</p>
+            ) : (
+              <ul className="mt-3 space-y-2 text-sm">
+                {app.documents.map((doc) => (
+                  <li key={doc.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+                    <span className="min-w-0 break-words text-text">
+                      <span className="mr-2 rounded-full bg-mist px-2 py-0.5 text-xs font-semibold uppercase text-muted">{doc.kind === "PHOTO" ? "Photo" : "Doc"}</span>
+                      {doc.fileName}
+                      <span className="ml-2 text-xs text-subtle">{Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</span>
+                    </span>
+                    <a
+                      href={`/api/admin/applications/${app.id}/documents/${doc.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 text-sm font-medium text-accent underline-offset-4 hover:underline"
+                    >
+                      Open
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="application-timeline">

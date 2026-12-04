@@ -637,6 +637,14 @@ model Application {
   education    String?
   motivation   String?
   availability String?
+  city         String?
+  dateOfBirth  DateTime?
+  preferredTiming String?
+  guardianName String?
+  guardianPhone String?
+  heardAbout   String?
+  /// Optional identity number (CNIC or passport). Stored as given; never shown publicly.
+  identityNumber String?
   consentAt    DateTime?
   currentStep  Int               @default(1)
   status       ApplicationStatus @default(DRAFT)
@@ -652,9 +660,27 @@ model Application {
   decidedBy User?              @relation("ApplicationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   student   User?              @relation("ApplicationStudent", fields: [studentId], references: [id], onDelete: SetNull)
   events    ApplicationEvent[]
+  documents ApplicationDocument[]
 
   @@index([status, submittedAt])
   @@index([email])
+}
+
+/// A photo or supporting document an applicant attached through their resume link. Bytes live in
+/// Postgres so they survive redeploys; only staff and the holder of the application token can read them.
+model ApplicationDocument {
+  id            String   @id @default(cuid())
+  applicationId String
+  kind          String   @default("DOCUMENT")
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  bytes         Bytes
+  createdAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
 }
 
 /// Funnel step recorded server-side for one application. This table is the funnel source of

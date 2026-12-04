@@ -30,6 +30,13 @@ export const saveStepSchema = z
     education: z.string().trim().max(500).nullable().optional(),
     motivation: z.string().trim().max(3000).nullable().optional(),
     availability: z.string().trim().max(200).nullable().optional(),
+    city: z.string().trim().max(80).nullable().optional(),
+    dateOfBirth: z.string().trim().max(10).nullable().optional(),
+    preferredTiming: z.string().trim().max(80).nullable().optional(),
+    guardianName: z.string().trim().max(120).nullable().optional(),
+    guardianPhone: phoneField.nullable().optional().or(z.literal("")),
+    heardAbout: z.string().trim().max(80).nullable().optional(),
+    identityNumber: z.string().trim().max(30).nullable().optional(),
     sessionKey: z.string().trim().max(64).optional(),
   })
   .strict();
@@ -41,6 +48,23 @@ export const submitApplicationSchema = z
     education: z.string().trim().min(10, "Tell us about your education in at least 10 characters.").max(500),
     motivation: z.string().trim().min(40, "Write at least 40 characters so the team can assess your application.").max(3000),
     availability: z.string().trim().min(2, "Tell us when you can study.").max(200),
+    city: z.string().trim().min(2, "Tell us your city.").max(80),
+    /** ISO date (yyyy-mm-dd); the applicant must be old enough to join a cohort. */
+    dateOfBirth: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Use the date picker.")
+      .refine((value) => {
+        const born = new Date(`${value}T00:00:00Z`).getTime();
+        if (Number.isNaN(born)) return false;
+        const age = (Date.now() - born) / (365.25 * 24 * 3600 * 1000);
+        return age >= 13 && age <= 100;
+      }, "Applicants must be at least 13 years old."),
+    preferredTiming: z.string().trim().max(80).optional(),
+    guardianName: z.string().trim().max(120).optional(),
+    guardianPhone: z.string().trim().max(30).optional(),
+    heardAbout: z.string().trim().max(80).optional(),
+    identityNumber: z.string().trim().max(30).optional(),
     consent: z.literal(true, { message: "Please accept the privacy notice to continue." }),
     sessionKey: z.string().trim().max(64).optional(),
   })
