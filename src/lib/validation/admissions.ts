@@ -83,6 +83,13 @@ export const submitApplicationSchema = z
   })
   .strict();
 
+export const documentReviewSchema = z
+  .object({
+    checked: z.boolean(),
+    note: z.string().trim().max(300).nullable().optional(),
+  })
+  .strict();
+
 export const decisionSchema = z
   .object({
     status: z.enum(["UNDER_REVIEW", "WAITLISTED", "ADMITTED", "DECLINED"]),

@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
 import { PortalPage, Badge, Alert } from "@/components/ui";
 import { DecisionPanel } from "@/components/portal/admin/decision-panel";
+import { DocumentReviewPanel } from "@/components/admin/document-review-panel";
 import { applicationDetail } from "@/lib/services/admissions";
 
 const EVENT_LABEL: Record<string, string> = {
@@ -43,7 +44,16 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
     <PortalPage
       title={name}
       description={`${app.reference} · applied ${when(app.createdAt)}`}
-      actions={<Link href="/admin/applications" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-accent"><ArrowLeft className="size-4" aria-hidden /> Queue</Link>}
+      actions={
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href={`/admin/applications/${app.id}/resume`} className="text-sm font-medium text-accent underline-offset-4 hover:underline">
+            Printable résumé
+          </Link>
+          <Link href="/admin/applications" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-accent">
+            <ArrowLeft className="size-4" aria-hidden /> Queue
+          </Link>
+        </div>
+      }
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
@@ -82,8 +92,34 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
             <h2 id="application-text" className="font-display text-lg text-text">What they wrote</h2>
             <div className="mt-4 space-y-4 text-sm leading-relaxed">
               <div>
-                <p className="text-xs uppercase tracking-wide text-subtle">Education</p>
-                <p className="mt-1 whitespace-pre-line text-text">{app.education || "—"}</p>
+                <p className="text-xs uppercase tracking-wide text-subtle">Education history</p>
+                {app.educationEntries.length > 0 ? (
+                  <table className="mt-1.5 w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs text-subtle">
+                        <th scope="col" className="py-1 pr-3 font-medium">Qualification</th>
+                        <th scope="col" className="py-1 pr-3 font-medium">Institute</th>
+                        <th scope="col" className="py-1 pr-3 font-medium">Years</th>
+                        <th scope="col" className="py-1 font-medium">Grade</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {app.educationEntries.map((entry) => (
+                        <tr key={entry.id} className="border-b border-border/60 align-top">
+                          <td className="py-1.5 pr-3 text-text">{entry.qualification}</td>
+                          <td className="py-1.5 pr-3 text-text">{entry.institute}</td>
+                          <td className="py-1.5 pr-3 whitespace-nowrap text-muted">
+                            {[entry.yearFrom, entry.yearTo].filter(Boolean).join("–") || "—"}
+                          </td>
+                          <td className="py-1.5 text-muted">{entry.grade ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="mt-1 text-text">—</p>
+                )}
+                <p className="mt-1 whitespace-pre-line text-text">{app.education || ""}</p>
               </div>
               <div>
                 <p className="text-xs uppercase tracking-wide text-subtle">Why this course</p>
@@ -99,30 +135,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           </section>
 
           <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="application-documents">
-            <h2 id="application-documents" className="font-display text-lg text-text">Attachments</h2>
-            {app.documents.length === 0 ? (
-              <p className="mt-3 text-sm text-muted">No photo or documents were attached.</p>
-            ) : (
-              <ul className="mt-3 space-y-2 text-sm">
-                {app.documents.map((doc) => (
-                  <li key={doc.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
-                    <span className="min-w-0 break-words text-text">
-                      <span className="mr-2 rounded-full bg-mist px-2 py-0.5 text-xs font-semibold uppercase text-muted">{doc.kind === "PHOTO" ? "Photo" : "Doc"}</span>
-                      {doc.fileName}
-                      <span className="ml-2 text-xs text-subtle">{Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</span>
-                    </span>
-                    <a
-                      href={`/api/admin/applications/${app.id}/documents/${doc.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 text-sm font-medium text-accent underline-offset-4 hover:underline"
-                    >
-                      Open
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <DocumentReviewPanel applicationId={app.id} documents={app.documents} />
           </section>
 
           <section className="rounded-card border border-border bg-surface p-5" aria-labelledby="application-timeline">

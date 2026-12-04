@@ -11,13 +11,14 @@ import { assertDivisionAccess, divisionScope, type SessionUser } from "@/lib/rba
 import { normalizeEmail } from "@/lib/services/auth-shared";
 import { hashPassword } from "@/lib/auth/password";
 import { requestPasswordReset } from "@/lib/services/auth-password";
-import { sendApplicationReceivedEmail, sendApplicationDecisionEmail } from "@/lib/email/admissions";
+import { sendApplicationReceivedEmail, sendApplicationDecisionEmail, sendDocumentsRequestEmail } from "@/lib/email/admissions";
 import { paymentAccountsForDivision } from "@/lib/services/payment-accounts";
 import {
   KIND_CAP,
   MAX_ATTACHMENTS,
   MAX_EDUCATION_ENTRIES,
   MAX_ATTACHMENT_BYTES,
+  documentProgress,
   isAttachmentKind,
   type AttachmentKind,
 } from "@/lib/apply-document-slots";
@@ -103,8 +104,8 @@ export async function startApplication(input: {
 }
 
 async function findByToken(token: string) {
-  const application = await prisma.application.findUnique({
-    where: { tokenHash: hashToken(token) },
+  const application = await prisma.application.findFirst({
+    where: { OR: [{ tokenHash: hashToken(token) }, { uploadTokenHash: hashToken(token) }] },
     include: { course: { select: { id: true, title: true, slug: true } } },
   });
   if (!application) throw notFound("This application link is not valid. Start a new application or check your email.");
@@ -491,6 +492,9 @@ export type StaffApplicationRow = {
   submittedAt: string | null;
   decidedAt: string | null;
   createdAt: string;
+  docsHave: number;
+  docsRequired: number;
+  docsComplete: boolean;
 };
 
 /** Codes the actor may see; undefined = every division. */
@@ -500,9 +504,74 @@ function allowedDivisionCodes(user: SessionUser, codes: { id: string; code: Divi
   return codes.filter((c) => ids.includes(c.id)).map((c) => c.code);
 }
 
+/**
+ * Staff mark one file as looked at (or un-mark it), with a note for the next reviewer. Division access
+ * is enforced here, not in the route: both the console and the API go through this function.
+ */
+export async function setDocumentReview(input: {
+  user: SessionUser;
+  applicationId: string;
+  documentId: string;
+  checked: boolean;
+  note?: string | null;
+}): Promise<{ id: string; reviewedAt: string | null; reviewNote: string | null; reviewedByName: string | null }> {
+  const a = await prisma.application.findUnique({ where: { id: input.applicationId }, select: { divisionCode: true } });
+  if (!a) throw notFound("Application not found.");
+  assertDivisionAccess(input.user, a.divisionCode);
+  const doc = await prisma.applicationDocument.findFirst({ where: { id: input.documentId, applicationId: input.applicationId } });
+  if (!doc) throw notFound("Attachment not found.");
+  const saved = await prisma.applicationDocument.update({
+    where: { id: doc.id },
+    data: {
+      reviewedAt: input.checked ? new Date() : null,
+      reviewedById: input.checked ? input.user.id : null,
+      reviewNote: input.checked ? input.note?.trim().slice(0, 300) || null : null,
+    },
+    select: { id: true, reviewedAt: true, reviewNote: true, reviewedBy: { select: { firstName: true, lastName: true } } },
+  });
+  return {
+    id: saved.id,
+    reviewedAt: saved.reviewedAt ? saved.reviewedAt.toISOString() : null,
+    reviewNote: saved.reviewNote,
+    reviewedByName: saved.reviewedBy ? [saved.reviewedBy.firstName, saved.reviewedBy.lastName].filter(Boolean).join(" ") : null,
+  };
+}
+
+/**
+ * Asks the applicant for the documents the checklist is still missing. Mints a second credential so the
+ * original draft link is untouched, then emails a link that opens the application in upload mode.
+ */
+export async function requestMissingDocuments(input: {
+  user: SessionUser;
+  applicationId: string;
+}): Promise<{ sent: boolean; missing: string[]; error?: string }> {
+  const a = await prisma.application.findUnique({
+    where: { id: input.applicationId },
+    include: { documents: { select: { kind: true } }, course: { select: { title: true } } },
+  });
+  if (!a) throw notFound("Application not found.");
+  assertDivisionAccess(input.user, a.divisionCode);
+  if (!a.email) return { sent: false, missing: [], error: "This application has no email address." };
+  const progress = documentProgress(a.documents);
+  if (progress.complete) return { sent: false, missing: [], error: "All required documents are already attached." };
+
+  const token = randomBytes(24).toString("base64url");
+  await prisma.application.update({ where: { id: a.id }, data: { uploadTokenHash: hashToken(token) } });
+  await recordEvent("STEP", a.id, undefined, { step: "documents_requested", missing: progress.missing });
+  const result = await sendDocumentsRequestEmail({
+    to: a.email,
+    firstName: a.firstName ?? "there",
+    reference: a.reference,
+    courseTitle: a.course?.title ?? "your course",
+    missing: progress.missing,
+    token,
+  });
+  return { sent: result.delivered, missing: progress.missing, error: result.delivered ? undefined : result.error };
+}
+
 export async function listApplications(
   user: SessionUser,
-  query: { status?: ApplicationStatus | "ALL"; q?: string; page?: number; pageSize?: number },
+  query: { status?: ApplicationStatus | "ALL"; q?: string; page?: number; pageSize?: number; docs?: "all" | "incomplete" },
 ): Promise<{ rows: StaffApplicationRow[]; total: number; page: number; pageSize: number; counts: Record<string, number> }> {
   const codes = await prisma.division.findMany({ select: { id: true, code: true } });
   const allowed = allowedDivisionCodes(user, codes);
@@ -511,6 +580,18 @@ export async function listApplications(
   const where: Prisma.ApplicationWhereInput = {
     ...(allowed ? { divisionCode: { in: allowed } } : {}),
     ...(query.status && query.status !== "ALL" ? { status: query.status } : { status: { not: "DRAFT" } }),
+    ...(query.docs === "incomplete"
+      ? {
+          // Incomplete means at least one required slot is empty: photo, résumé or a certificate.
+          NOT: {
+            AND: [
+              { documents: { some: { kind: "PHOTO" } } },
+              { documents: { some: { kind: "RESUME" } } },
+              { documents: { some: { kind: "CERTIFICATE" } } },
+            ],
+          },
+        }
+      : {}),
     ...(query.q
       ? {
           OR: [
@@ -528,7 +609,7 @@ export async function listApplications(
       orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
-      include: { course: { select: { title: true } } },
+      include: { course: { select: { title: true } }, documents: { select: { kind: true } } },
     }),
     prisma.application.count({ where }),
     prisma.application.groupBy({
@@ -540,18 +621,24 @@ export async function listApplications(
   const counts: Record<string, number> = Object.fromEntries(grouped.map((g) => [g.status, g._count._all]));
   counts.ALL = grouped.reduce((sum, g) => sum + g._count._all, 0);
   return {
-    rows: rows.map((a) => ({
-      id: a.id,
-      reference: a.reference,
-      name: [a.firstName, a.lastName].filter(Boolean).join(" ") || "Unnamed applicant",
-      email: a.email,
-      divisionCode: a.divisionCode,
-      courseTitle: a.course?.title ?? null,
-      status: a.status,
-      submittedAt: a.submittedAt?.toISOString() ?? null,
-      decidedAt: a.decidedAt?.toISOString() ?? null,
-      createdAt: a.createdAt.toISOString(),
-    })),
+    rows: rows.map((a) => {
+      const progress = documentProgress(a.documents);
+      return {
+        id: a.id,
+        reference: a.reference,
+        name: [a.firstName, a.lastName].filter(Boolean).join(" ") || "Unnamed applicant",
+        email: a.email,
+        divisionCode: a.divisionCode,
+        courseTitle: a.course?.title ?? null,
+        status: a.status,
+        submittedAt: a.submittedAt?.toISOString() ?? null,
+        decidedAt: a.decidedAt?.toISOString() ?? null,
+        createdAt: a.createdAt.toISOString(),
+        docsHave: progress.have,
+        docsRequired: progress.required,
+        docsComplete: progress.complete,
+      };
+    }),
     total,
     page,
     pageSize,
@@ -566,7 +653,20 @@ export async function applicationDetail(user: SessionUser, id: string) {
       course: { select: { id: true, title: true, price: true, currency: true } },
       decidedBy: { select: { firstName: true, lastName: true } },
       events: { orderBy: { createdAt: "asc" }, select: { type: true, createdAt: true, meta: true } },
-      documents: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true } },
+      documents: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          kind: true,
+          fileName: true,
+          mimeType: true,
+          sizeBytes: true,
+          createdAt: true,
+          reviewedAt: true,
+          reviewNote: true,
+          reviewedBy: { select: { firstName: true, lastName: true } },
+        },
+      },
       educationEntries: { orderBy: { position: "asc" }, select: { id: true, institute: true, qualification: true, yearFrom: true, yearTo: true, grade: true } },
     },
   });
@@ -594,7 +694,17 @@ export async function applicationDetail(user: SessionUser, id: string) {
     guardianPhone: a.guardianPhone,
     heardAbout: a.heardAbout,
     identityNumber: a.identityNumber,
-    documents: a.documents.map((d) => ({ id: d.id, kind: d.kind, fileName: d.fileName, mimeType: d.mimeType, sizeBytes: d.sizeBytes, createdAt: d.createdAt.toISOString() })),
+    documents: a.documents.map((d) => ({
+      id: d.id,
+      kind: d.kind,
+      fileName: d.fileName,
+      mimeType: d.mimeType,
+      sizeBytes: d.sizeBytes,
+      createdAt: d.createdAt.toISOString(),
+      reviewedAt: d.reviewedAt ? d.reviewedAt.toISOString() : null,
+      reviewNote: d.reviewNote,
+      reviewedByName: d.reviewedBy ? [d.reviewedBy.firstName, d.reviewedBy.lastName].filter(Boolean).join(" ") : null,
+    })),
     status: a.status,
     submittedAt: a.submittedAt?.toISOString() ?? null,
     decidedAt: a.decidedAt?.toISOString() ?? null,

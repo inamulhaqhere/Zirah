@@ -52,6 +52,27 @@ export async function sendApplicationReceivedEmail(input: {
   return deliver(to, "application.received", subject, text, wrap("Your application is in", [`Hi ${firstName},`, ...lines], { label: "View application status", href }));
 }
 
+export async function sendDocumentsRequestEmail(input: {
+  to: string;
+  firstName: string;
+  reference: string;
+  courseTitle: string;
+  missing: string[];
+  token: string;
+}): Promise<SendResult> {
+  const { to, firstName, reference, courseTitle, missing, token } = input;
+  const href = siteUrl(`/apply/${encodeURIComponent(reference)}?token=${encodeURIComponent(token)}`);
+  const list = missing.join(", ");
+  const subject = `Documents we still need — ${reference}`;
+  const lines = [
+    `Your application for <strong>${courseTitle}</strong> is with the mentor team, but some documents are still missing:`,
+    `<strong>${list}</strong>`,
+    "Open the link below and upload them. PDF, JPG, PNG or WebP, up to 5 MB each. Nothing else in your application needs re-filling.",
+  ];
+  const text = `Hi ${firstName},\n\nYour application for ${courseTitle} is with the mentor team, but some documents are still missing:\n\n${list}\n\nOpen this link and upload them. PDF, JPG, PNG or WebP, up to 5 MB each; nothing else needs re-filling.\n\n${href}\n\n${FOOTER}`;
+  return deliver(to, "application.documents_requested", subject, text, wrap("Documents still needed", [`Hi ${firstName},`, ...lines], { label: "Upload the missing documents", href }));
+}
+
 export async function sendApplicationDecisionEmail(input: {
   to: string;
   firstName: string;

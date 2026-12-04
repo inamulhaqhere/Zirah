@@ -385,6 +385,7 @@ model User {
   resetTokens      PasswordResetToken[]
   invitationsSent  Invitation[]         @relation("InvitationInviter")
   notifications    Notification[]
+  documentReviews  ApplicationDocument[] @relation("ApplicationDocumentReviewer")
 
   permissionsGranted        UserPermission[]       @relation("PermissionGrantedBy")
   auditActor                AuditLog[]             @relation("AuditActor")
@@ -628,6 +629,9 @@ model Application {
   id           String            @id @default(cuid())
   reference    String            @unique
   tokenHash    String            @unique
+  /// A second credential, minted when staff ask for a missing document, so the original draft link
+  /// keeps working. Either hash opens the application.
+  uploadTokenHash String?        @unique
   firstName    String?
   lastName     String?
   email        String?
@@ -688,18 +692,24 @@ model ApplicationEducation {
 /// A photo or supporting document an applicant attached through their resume link. Bytes live in
 /// Postgres so they survive redeploys; only staff and the holder of the application token can read them.
 model ApplicationDocument {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   applicationId String
-  kind          String   @default("DOCUMENT")
+  kind          String    @default("DOCUMENT")
   fileName      String
   mimeType      String
   sizeBytes     Int
   bytes         Bytes
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
+  /// Staff review of this one file: null means nobody has looked at it yet.
+  reviewedAt    DateTime?
+  reviewedById  String?
+  reviewNote    String?
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  reviewedBy  User?       @relation("ApplicationDocumentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   @@index([applicationId])
+  @@index([reviewedById])
 }
 
 /// Funnel step recorded server-side for one application. This table is the funnel source of

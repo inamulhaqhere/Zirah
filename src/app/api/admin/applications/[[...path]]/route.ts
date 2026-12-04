@@ -4,13 +4,15 @@ import type { ApplicationStatus } from "@prisma/client";
 import { withApi, parseBody, badRequest } from "@/lib/api/handler";
 import { jsonResponse, pathParam } from "@/lib/api/request";
 import { requireAnyPermission, requirePermission } from "@/lib/rbac/guard";
-import { decisionSchema } from "@/lib/validation/admissions";
+import { decisionSchema, documentReviewSchema } from "@/lib/validation/admissions";
 import {
   admissionsFunnel,
   applicationDetail,
   convertApplicationToStudent,
   decideApplication,
   listApplications,
+  requestMissingDocuments,
+  setDocumentReview,
 } from "@/lib/services/admissions";
 
 export const GET = withApi(
@@ -47,6 +49,15 @@ export const POST = withApi(
     if (path[1] === "convert") {
       const { user } = await requireAnyPermission(["students.enroll", "inquiries.manage"]);
       return jsonResponse(await convertApplicationToStudent(user, id), 201);
+    }
+    if (path[1] === "documents" && path[2] && path[3] === "review") {
+      const { user } = await requirePermission("inquiries.manage");
+      const body = await parseBody(req, documentReviewSchema);
+      return jsonResponse(await setDocumentReview({ user, applicationId: id, documentId: path[2], checked: body.checked, note: body.note }));
+    }
+    if (path[1] === "request-documents") {
+      const { user } = await requirePermission("inquiries.manage");
+      return jsonResponse(await requestMissingDocuments({ user, applicationId: id }));
     }
     throw badRequest("Unknown admissions action.");
   },

@@ -37,11 +37,12 @@ function formatDate(iso: string | null): string {
 export default async function ApplicationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; page?: string; days?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; page?: string; days?: string; docs?: string }>;
 }) {
   const { user } = await requireAdminPage("/admin/applications");
   const query = await searchParams;
   const days = Number(query.days) === 90 ? 90 : 30;
+  const docs = query.docs === "incomplete" ? "incomplete" : "all";
 
   let data, funnel;
   try {
@@ -51,6 +52,7 @@ export default async function ApplicationsPage({
         q: query.q?.trim() || undefined,
         page: Number(query.page) || 1,
         pageSize: PAGE_SIZE,
+        docs,
       }),
       admissionsFunnel(days),
     ]);
@@ -63,16 +65,18 @@ export default async function ApplicationsPage({
     );
   }
 
-  const hrefFor = (patch: { status?: string; q?: string; page?: number; days?: number }) => {
+  const hrefFor = (patch: { status?: string; q?: string; page?: number; days?: number; docs?: string }) => {
     const merged: Record<string, string | number | undefined> = {
       status: query.status,
       q: query.q,
       days: query.days,
+      docs: query.docs,
       ...patch,
     };
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(merged)) {
       if (value === undefined || value === "" || value === "ALL" || (key === "page" && Number(value) <= 1)) continue;
+      if (key === "docs" && value === "all") continue;
       params.set(key, String(value));
     }
     const qs = params.toString();
@@ -97,8 +101,7 @@ export default async function ApplicationsPage({
 
       <div className="mt-8">
         <FilterTabs
-          label="Filter applications by status"
-          className="mb-5"
+          label="Filter applications by status"          className="mb-5"
           active={query.status ?? ""}
           href={(value) => hrefFor({ status: value, page: undefined })}
           items={STATUS_TABS.map((tab) => ({
@@ -133,6 +136,15 @@ export default async function ApplicationsPage({
             { key: "reference", header: "Reference", cell: (row) => <span className="font-mono text-xs text-muted">{row.reference}</span> },
             { key: "course", header: "Course", cell: (row) => <span className="text-sm">{row.courseTitle ?? "—"}</span> },
             { key: "division", header: "Division", cell: (row) => <Badge variant="neutral">{row.divisionCode ?? "—"}</Badge> },
+            {
+              key: "docs",
+              header: "Docs",
+              cell: (row) => (
+                <Badge variant={row.docsComplete ? "green" : "amber"}>
+                  {row.docsHave}/{row.docsRequired}
+                </Badge>
+              ),
+            },
             { key: "submittedAt", header: "Submitted", cell: (row) => <span className="tabular-nums text-sm text-muted">{formatDate(row.submittedAt)}</span> },
             { key: "status", header: "Status", cell: (row) => <Badge variant={STATUS_TONE[row.status]}>{row.status.replace(/_/g, " ").toLowerCase()}</Badge> },
             {
@@ -165,6 +177,12 @@ export default async function ApplicationsPage({
       </div>
 
       <p className="mt-6 text-xs text-subtle">
+        <Link href={hrefFor({ docs: docs === "incomplete" ? "all" : "incomplete", page: undefined })} className="font-medium text-accent underline-offset-4 hover:underline">
+          {docs === "incomplete" ? "Show every application" : "Show only applications missing documents"}
+        </Link>
+      </p>
+
+      <p className="mt-3 text-xs text-subtle">
         Funnel window: last {days} days ·{" "}
         <Link href={hrefFor({ days: days === 30 ? 90 : 30 })} className="text-accent underline-offset-4 hover:underline">
           show {days === 30 ? 90 : 30} days
