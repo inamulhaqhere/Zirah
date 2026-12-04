@@ -25,6 +25,7 @@ export function absoluteUrl(path = "/"): string {
  */
 export function pageMetadata(input: { title: string; description: string; path: string; feed?: string }): Metadata {
   const url = absoluteUrl(input.path);
+  const shareImage = absoluteUrl("/api/site-assets/og-image");
   return {
     title: input.title,
     description: input.description,
@@ -38,8 +39,14 @@ export function pageMetadata(input: { title: string; description: string; path: 
       title: input.title,
       description: input.description,
       url,
+      images: [{ url: shareImage, width: 1200, height: 630, alt: SITE_NAME }],
     },
-    twitter: { card: "summary_large_image", title: input.title, description: input.description },
+    twitter: {
+      card: "summary_large_image",
+      title: input.title,
+      description: input.description,
+      images: [shareImage],
+    },
   };
 }
 

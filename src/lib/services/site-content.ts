@@ -516,7 +516,7 @@ export async function moveBlock(id: string, direction: "up" | "down"): Promise<P
 
 /* ── Brand artwork ─────────────────────────────────────────────────────────── */
 
-export const ASSET_SLOTS = ["logo-header", "logo-footer", "favicon"] as const;
+export const ASSET_SLOTS = ["logo-header", "logo-footer", "favicon", "og-image"] as const;
 const ASSET_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]);
 const MAX_ASSET = 3 * 1024 * 1024;
 

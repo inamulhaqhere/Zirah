@@ -7,6 +7,7 @@ import { PHILOSOPHY } from "@/components/public/philosophy-section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { Container, Eyebrow, Section } from "@/components/public/section";
 import { SiteCopy } from "@/components/public/site-copy";
+import { PageBlocks } from "@/components/public/page-blocks";
 import { getHiddenSections, isSectionVisible } from "@/lib/services/site-content";
 
 export const instant = false;
@@ -243,6 +244,7 @@ export default async function ApproachPage() {
           </div>
         </Container>
       </Section>
+      <PageBlocks page="/approach" />
     </main>
   );
 }

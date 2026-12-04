@@ -3,6 +3,9 @@ import { getAsset } from "@/lib/services/site-content";
 export async function GET(_req: Request, { params }: { params: Promise<{ slot: string }> }) {
   const { slot } = await params;
   const asset = await getAsset(slot);
+  if (!asset && slot === "og-image") {
+    return Response.redirect(new URL("/brand/zirah-academy-stacked.png", _req.url), 307);
+  }
   if (!asset) return new Response(null, { status: 404, headers: { "Cache-Control": "public, max-age=30" } });
   return new Response(asset.bytes, {
     headers: {

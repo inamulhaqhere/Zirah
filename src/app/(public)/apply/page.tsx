@@ -7,6 +7,7 @@ import { getCourseList } from "@/components/public/data";
 import { Container, Eyebrow } from "@/components/public/section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { SiteCopy } from "@/components/public/site-copy";
+import { PageBlocks } from "@/components/public/page-blocks";
 import { ApplyWizard, type WizardCourse } from "@/components/public/apply-wizard";
 
 export const instant = false;
@@ -97,6 +98,7 @@ export default async function ApplyPage() {
           </p>
         </Container>
       </section>
+      <PageBlocks page="/apply" />
     </main>
   );
 }

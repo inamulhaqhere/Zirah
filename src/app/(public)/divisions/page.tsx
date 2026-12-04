@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { getDivisions, type PublicDivision } from "@/components/public/data";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 import { SiteCopy } from "@/components/public/site-copy";
+import { PageBlocks } from "@/components/public/page-blocks";
 import { getHiddenSections, isSectionVisible } from "@/lib/services/site-content";
 
 export const instant = false;
@@ -174,6 +175,7 @@ export default async function DivisionsPage() {
           </div>
         </Container>
       </Section>
+      <PageBlocks page="/divisions" />
     </main>
   );
 }

@@ -20,14 +20,17 @@ const BLOCK_PAGES = [
   { value: "/courses", label: "Courses" },
   { value: "/blog", label: "Blog" },
   { value: "/about", label: "About" },
+  { value: "/approach", label: "Approach" },
   { value: "/contact", label: "Contact" },
   { value: "/divisions", label: "Divisions" },
+  { value: "/apply", label: "Apply" },
 ];
 
 const SLOTS = [
   { slot: "logo-header", label: "Header logo", hint: "Sits top-left. Use a light-background file with transparency." },
   { slot: "logo-footer", label: "Footer logo", hint: "Shown on the dark footer — a white or light logo reads best." },
   { slot: "favicon", label: "Favicon / app icon", hint: "Square PNG or SVG, at least 64×64." },
+  { slot: "og-image", label: "Social share image", hint: "Shown when the site is linked on WhatsApp, LinkedIn or X. Use 1200×630." },
 ];
 
 export function SiteEditor({
@@ -56,6 +59,8 @@ export function SiteEditor({
   const [blockForm, setBlockForm] = useState({ page: "/", kind: "PARAGRAPH", text: "", href: "" });
   const [blockBusy, setBlockBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string; href: string; isPublished: boolean } | null>(null);
+  const [query, setQuery] = useState("");
+  const [changedOnly, setChangedOnly] = useState(false);
   const [assetState, setAssetState] = useState(assets);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<SiteContent>({});
@@ -64,6 +69,16 @@ export function SiteEditor({
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const pending = Object.keys(drafts).filter((key) => drafts[key] !== content[key]);
+
+  useEffect(() => {
+    if (dirty.size === 0) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   useEffect(() => {
     void (async () => {
@@ -339,36 +354,89 @@ export function SiteEditor({
       ) : null}
 
       {tab === "text" ? (
-        <div className="grid gap-6 lg:grid-cols-2">
-          {groups.map((group) => (
-            <Card key={group}>
-              <CardHeader title={group} description="Changes go live on the public site as soon as you save." />
-              <CardBody className="flex flex-col gap-4">
-                {fields
-                  .filter((f) => f.group === group)
-                  .map((field) => (
-                    <Field key={field.id} label={field.label} htmlFor={`c-${field.id}`} hint={field.hint}>
-                      <div className="flex items-start gap-2">
-                        {field.multiline ? (
-                          <Textarea id={`c-${field.id}`} rows={3} value={values[field.id] ?? ""} onChange={(e) => set(field.id, e.target.value)} />
-                        ) : (
-                          <Input id={`c-${field.id}`} value={values[field.id] ?? ""} onChange={(e) => set(field.id, e.target.value)} />
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => resetField(field)}
-                          title="Reset to the original text"
-                          aria-label={`Reset ${field.label}`}
-                          className="mt-0.5 rounded-lg p-2 text-muted transition hover:bg-mist hover:text-ink"
-                        >
-                          <RotateCcw className="size-4" />
-                        </button>
-                      </div>
-                    </Field>
-                  ))}
-              </CardBody>
-            </Card>
-          ))}
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-56 flex-1">
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search a label or the current text…"
+                aria-label="Search editable text"
+              />
+            </div>
+            <label className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted">
+              <input
+                type="checkbox"
+                checked={changedOnly}
+                onChange={(e) => setChangedOnly(e.target.checked)}
+                className="size-4 rounded border-border"
+              />
+              Only changed ({fields.filter((f) => (values[f.id] ?? "") !== f.fallback).length})
+            </label>
+            <span className="text-xs text-muted">
+              {fields.length} editable strings across {groups.length} pages
+            </span>
+          </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            {groups
+              .map((group) => ({
+                group,
+                items: fields.filter((f) => {
+                  if (f.group !== group) return false;
+                  if (changedOnly && (values[f.id] ?? "") === f.fallback) return false;
+                  if (!query.trim()) return true;
+                  const needle = query.trim().toLowerCase();
+                  return (
+                    f.label.toLowerCase().includes(needle) ||
+                    f.id.toLowerCase().includes(needle) ||
+                    (values[f.id] ?? "").toLowerCase().includes(needle)
+                  );
+                }),
+              }))
+              .filter(({ items }) => items.length > 0)
+              .map(({ group, items }) => (
+                <Card key={group}>
+                  <CardHeader title={group} description="Changes go live on the public site as soon as you save." />
+                  <CardBody className="flex flex-col gap-4">
+                    {items.map((field) => (
+                      <Field key={field.id} label={field.label} htmlFor={`c-${field.id}`} hint={field.hint}>
+                        <div className="flex items-start gap-2">
+                          {field.multiline ? (
+                            <Textarea id={`c-${field.id}`} rows={3} value={values[field.id] ?? ""} onChange={(e) => set(field.id, e.target.value)} />
+                          ) : (
+                            <Input id={`c-${field.id}`} value={values[field.id] ?? ""} onChange={(e) => set(field.id, e.target.value)} />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => resetField(field)}
+                            title="Reset to the original text"
+                            aria-label={`Reset ${field.label}`}
+                            className="mt-0.5 rounded-lg p-2 text-muted transition hover:bg-mist hover:text-ink"
+                          >
+                            <RotateCcw className="size-4" />
+                          </button>
+                        </div>
+                      </Field>
+                    ))}
+                  </CardBody>
+                </Card>
+              ))}
+            {groups.length > 0 &&
+            groups.every(
+              (group) =>
+                fields.filter((f) => {
+                  if (f.group !== group) return false;
+                  if (changedOnly && (values[f.id] ?? "") === f.fallback) return false;
+                  const needle = query.trim().toLowerCase();
+                  if (!needle) return true;
+                  return f.label.toLowerCase().includes(needle) || f.id.toLowerCase().includes(needle) || (values[f.id] ?? "").toLowerCase().includes(needle);
+                }).length === 0,
+            ) ? (
+              <p className="rounded-xl border border-line bg-mist px-4 py-6 text-center text-sm text-muted lg:col-span-2">
+                Nothing matches {query ? `“${query}”` : "the filter"}.
+              </p>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
