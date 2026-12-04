@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui";
 import { PHILOSOPHY } from "@/components/public/philosophy-section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { Container, Eyebrow, Section } from "@/components/public/section";
+import { SiteCopy } from "@/components/public/site-copy";
 
 export const instant = false;
 
@@ -104,11 +105,18 @@ export default function ApproachPage() {
       <section className="bg-mist py-16 lg:py-24">
         <Container>
           <Breadcrumbs items={[{ label: "Learning approach" }]} />
-          <Eyebrow>LEARNING APPROACH</Eyebrow>
-          <h1 className="mt-4 max-w-3xl text-balance">Learn by discovering. Master it by doing.</h1>
+          <Eyebrow>
+            <SiteCopy contentKey="approach.hero.eyebrow" fallback="LEARNING APPROACH" />
+          </Eyebrow>
+          <h1 className="mt-4 max-w-3xl text-balance">
+            <SiteCopy contentKey="approach.hero.title" fallback="Learn by discovering. Master it by doing." />
+          </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
-            Three ideas shape every Zirah Academy program: discovery, mastery and belonging. Here is
-            what they mean in practice, and how programs and attendance actually run.
+            <SiteCopy
+              contentKey="approach.hero.intro"
+              fallback="Three ideas shape every Zirah Academy program: discovery, mastery and belonging. Here is what they mean in practice, and how programs and attendance actually run."
+              multiline
+            />
           </p>
         </Container>
       </section>
@@ -129,7 +137,9 @@ export default function ApproachPage() {
                       {PHILOSOPHY[index].number} · {pillar.title.toUpperCase()}
                     </p>
                   </div>
-                  <h3 className="mt-5 font-sans text-xl font-semibold tracking-normal text-ink">{pillar.lead}</h3>
+                  <h3 className="mt-5 font-sans text-xl font-semibold tracking-normal text-ink">
+                    <SiteCopy contentKey={`approach.pillar.${index + 1}.lead`} fallback={pillar.lead} />
+                  </h3>
                   <ul className="mt-4 space-y-3 text-sm leading-relaxed text-ink-700">
                     {pillar.points.map((point) => (
                       <li key={point} className="flex items-start gap-3">
@@ -159,18 +169,24 @@ export default function ApproachPage() {
 
       <Section tone="mist" aria-labelledby="approach-runs-title">
         <Container>
-          <Eyebrow>HOW PROGRAMS RUN</Eyebrow>
+          <Eyebrow>
+            <SiteCopy contentKey="approach.runs.eyebrow" fallback="HOW PROGRAMS RUN" />
+          </Eyebrow>
           <h2 id="approach-runs-title" className="mt-4 max-w-2xl">
-            From the first session to the last milestone
+            <SiteCopy contentKey="approach.runs.title" fallback="From the first session to the last milestone" />
           </h2>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {RUNS.map(({ icon: Icon, title, text }) => (
+            {RUNS.map(({ icon: Icon, title, text }, index) => (
               <li key={title} className="rounded-card border border-line bg-white p-5 shadow-soft">
                 <span className="flex size-10 items-center justify-center rounded-full bg-red-50 text-red-700">
                   <Icon className="size-5" strokeWidth={1.75} aria-hidden />
                 </span>
-                <h3 className="mt-4 font-sans text-base font-semibold tracking-normal text-ink">{title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
+                <h3 className="mt-4 font-sans text-base font-semibold tracking-normal text-ink">
+                  <SiteCopy contentKey={`approach.runs.${index + 1}.title`} fallback={title} />
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                  <SiteCopy contentKey={`approach.runs.${index + 1}.text`} fallback={text} multiline />
+                </p>
               </li>
             ))}
           </ul>
@@ -181,24 +197,43 @@ export default function ApproachPage() {
         <Container>
           <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16">
             <div>
-              <Eyebrow>ZIRAH CLASSROOM</Eyebrow>
+              <Eyebrow>
+                <SiteCopy contentKey="approach.classroom.eyebrow" fallback="ZIRAH CLASSROOM" />
+              </Eyebrow>
               <h2 id="approach-classroom-title" className="mt-4">
-                How sessions and attendance are recorded
+                <SiteCopy
+                  contentKey="approach.classroom.title"
+                  fallback="How sessions and attendance are recorded"
+                />
               </h2>
               <p className="mt-5 text-lg leading-relaxed text-muted">
-                ZIRAH Classroom is the Academy&apos;s own session and attendance system. It exists so that
-                attendance reflects real, verified presence.
+                <SiteCopy
+                  contentKey="approach.classroom.intro"
+                  fallback="ZIRAH Classroom is the Academy's own session and attendance system. It exists so that attendance reflects real, verified presence."
+                  multiline
+                />
               </p>
-              <Alert variant="info" title="About live video" className="mt-6">
-                Live audio and video are not built into the Classroom. When a session uses an external
-                meeting service, the mentor shares the joining link with the batch in the Student Portal.
+              <Alert
+                variant="info"
+                title={<SiteCopy contentKey="approach.classroom.alertTitle" fallback="About live video" />}
+                className="mt-6"
+              >
+                <SiteCopy
+                  contentKey="approach.classroom.alertBody"
+                  fallback="Live audio and video are not built into the Classroom. When a session uses an external meeting service, the mentor shares the joining link with the batch in the Student Portal."
+                  multiline
+                />
               </Alert>
             </div>
             <dl className="grid gap-4 sm:grid-cols-2">
-              {CLASSROOM.map(({ title, text }) => (
+              {CLASSROOM.map(({ title, text }, index) => (
                 <div key={title} className="rounded-card border border-line bg-white p-5 shadow-soft">
-                  <dt className="font-sans text-base font-semibold tracking-normal text-ink">{title}</dt>
-                  <dd className="mt-1.5 text-sm leading-relaxed text-muted">{text}</dd>
+                  <dt className="font-sans text-base font-semibold tracking-normal text-ink">
+                    <SiteCopy contentKey={`approach.classroom.${index + 1}.title`} fallback={title} as="span" />
+                  </dt>
+                  <dd className="mt-1.5 text-sm leading-relaxed text-muted">
+                    <SiteCopy contentKey={`approach.classroom.${index + 1}.text`} fallback={text} as="span" multiline />
+                  </dd>
                 </div>
               ))}
             </dl>

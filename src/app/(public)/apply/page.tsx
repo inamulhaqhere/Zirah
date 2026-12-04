@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui";
 import { getCourseList } from "@/components/public/data";
 import { Container, Eyebrow } from "@/components/public/section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
+import { SiteCopy } from "@/components/public/site-copy";
 import { ApplyWizard, type WizardCourse } from "@/components/public/apply-wizard";
 
 export const instant = false;
@@ -39,22 +40,31 @@ export default async function ApplyPage() {
           <Breadcrumbs items={[{ label: "Apply" }]} />
           <div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-end">
             <div>
-              <Eyebrow>Admissions · 2026 cohorts</Eyebrow>
+              <Eyebrow>
+                <SiteCopy contentKey="apply.hero.eyebrow" fallback="Admissions · 2026 cohorts" />
+              </Eyebrow>
               <h1 className="mt-4 max-w-2xl font-display text-4xl leading-[1.08] tracking-tight text-text lg:text-5xl">
-                Start today. Finish on your own time.
+                <SiteCopy contentKey="apply.hero.title" fallback="Start today. Finish on your own time." />
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-muted lg:text-lg">
-                Four steps, about four minutes. Your progress saves after every step, and the link we email you
-                reopens the application on any device.
+                <SiteCopy
+                  contentKey="apply.hero.intro"
+                  fallback="Four steps, about four minutes. Your progress saves after every step, and the link we email you reopens the application on any device."
+                  multiline
+                />
               </p>
             </div>
             <ul className="grid gap-3">
-              {PROMISES.map((p) => (
+              {PROMISES.map((p, index) => (
                 <li key={p.title} className="flex items-start gap-3 rounded-xl border border-border bg-surface/70 p-4">
                   <p.icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
                   <div>
-                    <p className="text-sm font-semibold text-text">{p.title}</p>
-                    <p className="mt-0.5 text-sm leading-relaxed text-muted">{p.line}</p>
+                    <p className="text-sm font-semibold text-text">
+                      <SiteCopy contentKey={`apply.promise.${index + 1}.title`} fallback={p.title} />
+                    </p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-muted">
+                      <SiteCopy contentKey={`apply.promise.${index + 1}.text`} fallback={p.line} multiline />
+                    </p>
                   </div>
                 </li>
               ))}

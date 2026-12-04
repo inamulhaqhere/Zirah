@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { getDivisions, type PublicDivision } from "@/components/public/data";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
+import { SiteCopy } from "@/components/public/site-copy";
 
 export const instant = false;
 
@@ -58,11 +59,18 @@ export default async function DivisionsPage() {
       <section className="bg-mist py-16 lg:py-24">
         <Container>
           <Breadcrumbs items={[{ label: "Divisions" }]} />
-          <Eyebrow>DIVISIONS</Eyebrow>
-          <h1 className="mt-4 max-w-3xl text-balance">Two divisions, one Academy</h1>
+          <Eyebrow>
+            <SiteCopy contentKey="divisions.hero.eyebrow" fallback="DIVISIONS" />
+          </Eyebrow>
+          <h1 className="mt-4 max-w-3xl text-balance">
+            <SiteCopy contentKey="divisions.hero.title" fallback="Two divisions, one Academy" />
+          </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
-            Zirah Academy runs a National Division and an International Division. Each has its own
-            courses, batches and language requirements, and both are part of the same community.
+            <SiteCopy
+              contentKey="divisions.hero.intro"
+              fallback="Zirah Academy runs a National Division and an International Division. Each has its own courses, batches and language requirements, and both are part of the same community."
+              multiline
+            />
           </p>
         </Container>
       </section>
@@ -88,13 +96,18 @@ export default async function DivisionsPage() {
 
       <Section tone="mist" aria-labelledby="cross-division-title">
         <Container>
-          <Eyebrow>LEARNING OPPORTUNITIES</Eyebrow>
+          <Eyebrow>
+            <SiteCopy contentKey="divisions.cross.eyebrow" fallback="LEARNING OPPORTUNITIES" />
+          </Eyebrow>
           <h2 id="cross-division-title" className="mt-4 max-w-2xl">
-            How cross-division enrollment works
+            <SiteCopy contentKey="divisions.cross.title" fallback="How cross-division enrollment works" />
           </h2>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
-            A student may request a course run by the other division. The request is checked against
-            the course&apos;s language requirement and approved by academic staff before enrollment.
+            <SiteCopy
+              contentKey="divisions.cross.intro"
+              fallback="A student may request a course run by the other division. The request is checked against the course's language requirement and approved by academic staff before enrollment."
+              multiline
+            />
           </p>
 
           <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -106,20 +119,26 @@ export default async function DivisionsPage() {
                   </span>
                   <span className="font-sans text-sm font-bold tabular-nums text-muted">Step {index + 1}</span>
                 </div>
-                <h3 className="mt-4 font-sans text-base font-semibold tracking-normal text-ink">{title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
+                <h3 className="mt-4 font-sans text-base font-semibold tracking-normal text-ink">
+                  <SiteCopy contentKey={`divisions.step.${index + 1}.title`} fallback={title} />
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                  <SiteCopy contentKey={`divisions.step.${index + 1}.text`} fallback={text} multiline />
+                </p>
               </li>
             ))}
           </ol>
 
           <div className="mt-10 grid gap-8 lg:grid-cols-2 lg:gap-14">
             <div className="rounded-card border border-line bg-white p-6">
-              <h3 className="font-sans text-base font-semibold tracking-normal text-ink">What stays the same</h3>
+              <h3 className="font-sans text-base font-semibold tracking-normal text-ink">
+                <SiteCopy contentKey="divisions.rules.title" fallback="What stays the same" />
+              </h3>
               <ul className="mt-4 space-y-3 text-sm leading-relaxed text-ink-700">
-                {RULES.map((rule) => (
+                {RULES.map((rule, index) => (
                   <li key={rule} className="flex items-start gap-3">
                     <Check className="mt-0.5 size-4 shrink-0 text-red-700" strokeWidth={2} aria-hidden />
-                    {rule}
+                    <SiteCopy contentKey={`divisions.rules.${index + 1}`} fallback={rule} multiline />
                   </li>
                 ))}
               </ul>
@@ -127,21 +146,27 @@ export default async function DivisionsPage() {
             <div className="rounded-panel bg-ink p-7 text-white sm:p-8">
               <BadgeCheck className="size-6 text-red-400" strokeWidth={1.75} aria-hidden />
               <h3 className="mt-4 font-sans text-lg font-semibold tracking-normal text-white">
-                Eligibility is checked, never assumed
+                <SiteCopy
+                  contentKey="divisions.eligibility.title"
+                  fallback="Eligibility is checked, never assumed"
+                />
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-white/75">
-                Meeting the language requirement is necessary but not sufficient: approval by the
-                course&apos;s division completes the request. A student is not enrolled until both are in place.
+                <SiteCopy
+                  contentKey="divisions.eligibility.body"
+                  fallback="Meeting the language requirement is necessary but not sufficient: approval by the course's division completes the request. A student is not enrolled until both are in place."
+                  multiline
+                />
               </p>
             </div>
           </div>
 
           <div className="mt-12 flex flex-wrap gap-4">
             <ButtonLink href="/courses" size="lg" rightIcon={<ArrowRight />}>
-              Explore all courses
+              <SiteCopy contentKey="divisions.cta.primary" fallback="Explore all courses" />
             </ButtonLink>
             <ArrowLink href="/contact" className="self-center">
-              Ask about a division
+              <SiteCopy contentKey="divisions.cta.secondary" fallback="Ask about a division" />
             </ArrowLink>
           </div>
         </Container>
