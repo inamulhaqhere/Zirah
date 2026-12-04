@@ -4,10 +4,11 @@
 // Everything here writes through /api/admin/content and is live on the next page load.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, History, ImagePlus, Loader2, PenLine, Plus, RotateCcw, Save, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Eye, EyeOff, History, ImagePlus, Loader2, PenLine, Plus, RotateCcw, Save, Trash2, Undo2, X } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { apiFetch, apiSend, errorMessage } from "@/lib/client/api";
+import { BLOCK_HINTS, BLOCK_KINDS } from "@/lib/site-blocks";
 import type { ContentField, PageBlockRow, RevisionRow, SiteContent } from "@/lib/services/site-content";
 import { cn } from "@/components/ui/cn";
 
@@ -54,6 +55,7 @@ export function SiteEditor({
   const [hiddenSet, setHiddenSet] = useState(new Set(hidden));
   const [blockForm, setBlockForm] = useState({ page: "/", kind: "PARAGRAPH", text: "", href: "" });
   const [blockBusy, setBlockBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; text: string; href: string; isPublished: boolean } | null>(null);
   const [assetState, setAssetState] = useState(assets);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<SiteContent>({});
@@ -166,7 +168,9 @@ export function SiteEditor({
 
   async function addBlock(event: React.FormEvent) {
     event.preventDefault();
-    if (blockForm.text.trim().length < 2) return toast.push({ tone: "error", title: "Write the block text first" });
+    if (blockForm.kind !== "DIVIDER" && blockForm.text.trim().length < 2) {
+      return toast.push({ tone: "error", title: "Write the block text first" });
+    }
     setBlockBusy(true);
     try {
       const created = await apiSend<PageBlockRow>("/api/admin/content/blocks", "POST", {
@@ -183,6 +187,36 @@ export function SiteEditor({
       toast.push({ tone: "error", title: "Could not add the block", description: errorMessage(err) });
     } finally {
       setBlockBusy(false);
+    }
+  }
+
+  async function moveBlock(row: PageBlockRow, direction: "up" | "down") {
+    try {
+      const result = await apiSend<{ items: PageBlockRow[] }>(`/api/admin/content/blocks/${row.id}/move`, "POST", { direction });
+      setRows((prev) => {
+        const others = prev.filter((item) => item.page !== row.page);
+        return [...others, ...result.items].sort((a, b) => a.page.localeCompare(b.page) || a.position - b.position);
+      });
+      router.refresh();
+    } catch (err) {
+      toast.push({ tone: "error", title: "Could not reorder", description: errorMessage(err) });
+    }
+  }
+
+  async function saveEdit() {
+    if (!editing) return;
+    try {
+      const updated = await apiSend<PageBlockRow>(`/api/admin/content/blocks/${editing.id}`, "PATCH", {
+        text: editing.text,
+        href: editing.href.trim() || null,
+        isPublished: editing.isPublished,
+      });
+      setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setEditing(null);
+      toast.push({ tone: "success", title: "Block updated" });
+      router.refresh();
+    } catch (err) {
+      toast.push({ tone: "error", title: "Could not update", description: errorMessage(err) });
     }
   }
 
@@ -388,17 +422,19 @@ export function SiteEditor({
                 </Field>
                 <Field label="Type" htmlFor="b-kind">
                   <Select id="b-kind" value={blockForm.kind} onChange={(e) => setBlockForm((f) => ({ ...f, kind: e.target.value }))}>
-                    <option value="PARAGRAPH">Paragraph</option>
-                    <option value="HEADING">Heading</option>
-                    <option value="NOTICE">Notice</option>
-                    <option value="CTA">Call to action</option>
+                    {BLOCK_KINDS.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {kind.charAt(0) + kind.slice(1).toLowerCase()}
+                      </option>
+                    ))}
                   </Select>
                 </Field>
-                <Field label="Text" htmlFor="b-text" required>
-                  <Textarea id="b-text" rows={4} value={blockForm.text} onChange={(e) => setBlockForm((f) => ({ ...f, text: e.target.value }))} />
+                <p className="text-xs leading-relaxed text-muted">{BLOCK_HINTS[blockForm.kind as (typeof BLOCK_KINDS)[number]]}</p>
+                <Field label={blockForm.kind === "IMAGE" ? "Caption / alt text" : "Text"} htmlFor="b-text">
+                  <Textarea id="b-text" rows={blockForm.kind === "LIST" ? 6 : 4} value={blockForm.text} onChange={(e) => setBlockForm((f) => ({ ...f, text: e.target.value }))} />
                 </Field>
-                <Field label="Link (CTA only)" htmlFor="b-href">
-                  <Input id="b-href" value={blockForm.href} onChange={(e) => setBlockForm((f) => ({ ...f, href: e.target.value }))} placeholder="/contact" />
+                <Field label={blockForm.kind === "IMAGE" ? "Image URL" : "Link"} htmlFor="b-href">
+                  <Input id="b-href" value={blockForm.href} onChange={(e) => setBlockForm((f) => ({ ...f, href: e.target.value }))} placeholder={blockForm.kind === "IMAGE" ? "https://…" : "/contact"} />
                 </Field>
                 <Button type="submit" disabled={blockBusy} leftIcon={blockBusy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}>
                   Add block
@@ -428,6 +464,30 @@ export function SiteEditor({
                       <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
+                          onClick={() => moveBlock(row, "up")}
+                          className="rounded-lg p-2 text-muted transition hover:bg-mist hover:text-ink"
+                          aria-label="Move block up"
+                        >
+                          <ArrowUp className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveBlock(row, "down")}
+                          className="rounded-lg p-2 text-muted transition hover:bg-mist hover:text-ink"
+                          aria-label="Move block down"
+                        >
+                          <ArrowDown className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing({ id: row.id, text: row.text, href: row.href ?? "", isPublished: row.isPublished })}
+                          className="rounded-lg p-2 text-muted transition hover:bg-mist hover:text-ink"
+                          aria-label="Edit block"
+                        >
+                          <PenLine className="size-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => patchBlock(row, { isPublished: !row.isPublished })}
                           className="rounded-lg p-2 text-muted transition hover:bg-mist hover:text-ink"
                           aria-label={row.isPublished ? "Hide block" : "Show block"}
@@ -443,6 +503,42 @@ export function SiteEditor({
                           <Trash2 className="size-4" />
                         </button>
                       </div>
+                      {editing?.id === row.id ? (
+                        <div className="mt-2 w-full rounded-xl border border-line bg-mist p-3">
+                          <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                            Text
+                            <Textarea
+                              rows={4}
+                              value={editing.text}
+                              onChange={(e) => setEditing((prev) => (prev ? { ...prev, text: e.target.value } : prev))}
+                            />
+                          </label>
+                          <label className="mt-2 flex flex-col gap-1 text-xs font-medium text-muted">
+                            {row.kind === "IMAGE" ? "Image URL" : "Link"}
+                            <Input
+                              value={editing.href}
+                              onChange={(e) => setEditing((prev) => (prev ? { ...prev, href: e.target.value } : prev))}
+                            />
+                          </label>
+                          <label className="mt-2 flex items-center gap-2 text-xs font-medium text-muted">
+                            <input
+                              type="checkbox"
+                              checked={editing.isPublished}
+                              onChange={(e) => setEditing((prev) => (prev ? { ...prev, isPublished: e.target.checked } : prev))}
+                              className="size-4 rounded border-border"
+                            />
+                            Visible on the site
+                          </label>
+                          <div className="mt-3 flex gap-2">
+                            <Button size="sm" onClick={saveEdit} leftIcon={<Check className="size-4" />}>
+                              Save
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={() => setEditing(null)} leftIcon={<X className="size-4" />}>
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

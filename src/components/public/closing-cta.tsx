@@ -6,7 +6,8 @@ import { Container } from "./section";
 import { SiteCopy } from "./site-copy";
 
 /** Closing call to action on an ink panel, carrying the tagline and the promise. */
-export function ClosingCta() {
+export function ClosingCta({ show = true }: { show?: boolean } = {}) {
+  if (!show) return null;
   return (
     <section aria-labelledby="home-cta-title" className="bg-white pt-4 pb-20 lg:pb-28">
       <Container>

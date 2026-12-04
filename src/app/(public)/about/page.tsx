@@ -18,6 +18,7 @@ import { PageBlocks } from "@/components/public/page-blocks";
 import { ClosingCta } from "@/components/public/closing-cta";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 import { SiteCopy } from "@/components/public/site-copy";
+import { getHiddenSections, isSectionVisible } from "@/lib/services/site-content";
 import { BELIEF, MISSION, PROMISE, VISION } from "@/content/brand";
 
 export const instant = false;
@@ -84,7 +85,9 @@ function IconList({
   );
 }
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const hidden = await getHiddenSections();
+  const show = (id: string) => isSectionVisible(hidden, "/about", id);
   return (
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-24">
@@ -110,7 +113,7 @@ export default function AboutPage() {
       </section>
 
       {/* Story */}
-      <Section tone="white" aria-labelledby="about-story-title">
+      <Section tone="white" aria-labelledby="about-story-title" show={show("story")}>
         <Container>
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
             <div>
@@ -164,7 +167,7 @@ export default function AboutPage() {
       </Section>
 
       {/* What the Academy stands for */}
-      <Section tone="white" aria-labelledby="about-field-title">
+      <Section tone="white" aria-labelledby="about-field-title" show={show("field")}>
         <Container>
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-14">
             <div>
@@ -188,7 +191,7 @@ export default function AboutPage() {
       </Section>
 
       {/* Values */}
-      <Section tone="mist" aria-labelledby="about-values-title">
+      <Section tone="mist" aria-labelledby="about-values-title" show={show("values")}>
         <Container>
           <h2 id="about-values-title" className="max-w-2xl">
             <SiteCopy contentKey="about.values.title" fallback="Our values" />
@@ -199,7 +202,7 @@ export default function AboutPage() {
         </Container>
       </Section>
 
-      <ClosingCta />
+      <ClosingCta show={show("cta")} />
       <PageBlocks page="/about" />
     </main>
   );

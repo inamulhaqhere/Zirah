@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { getDivisions, type PublicDivision } from "@/components/public/data";
 import { ArrowLink, Container, Eyebrow, Section } from "@/components/public/section";
 import { SiteCopy } from "@/components/public/site-copy";
+import { getHiddenSections, isSectionVisible } from "@/lib/services/site-content";
 
 export const instant = false;
 
@@ -52,6 +53,8 @@ const RULES = [
 ];
 
 export default async function DivisionsPage() {
+  const hidden = await getHiddenSections();
+  const show = (id: string) => isSectionVisible(hidden, "/divisions", id);
   const { items: divisions, available } = await getDivisions();
 
   return (
@@ -94,7 +97,7 @@ export default async function DivisionsPage() {
         </Container>
       </Section>
 
-      <Section tone="mist" aria-labelledby="cross-division-title">
+      <Section tone="mist" aria-labelledby="cross-division-title" show={show("cross")}>
         <Container>
           <Eyebrow>
             <SiteCopy contentKey="divisions.cross.eyebrow" fallback="LEARNING OPPORTUNITIES" />

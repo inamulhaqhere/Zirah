@@ -45,5 +45,49 @@ function Block({ block }: { block: PageBlockRow }) {
       </div>
     );
   }
+  if (block.kind === "IMAGE") {
+    const src = (block.href ?? "").trim();
+    if (!src) return null;
+    return (
+      <figure>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={block.text} loading="lazy" className="w-full rounded-2xl border border-line object-cover" />
+        {block.text ? <figcaption className="mt-2 text-center text-xs text-muted">{block.text}</figcaption> : null}
+      </figure>
+    );
+  }
+  if (block.kind === "QUOTE") {
+    return (
+      <blockquote className="border-l-4 border-red pl-5 text-lg leading-relaxed text-ink-700 italic">
+        “{block.text}”
+      </blockquote>
+    );
+  }
+  if (block.kind === "LIST") {
+    const items = block.text.split("\n").map((line) => line.trim()).filter(Boolean);
+    return (
+      <ul className="list-disc space-y-2 pl-5 text-base leading-relaxed text-muted">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    );
+  }
+  if (block.kind === "DIVIDER") {
+    return <hr className="border-line" />;
+  }
+  if (block.kind === "BUTTON") {
+    if (!block.href) return null;
+    return (
+      <div>
+        <Link
+          href={block.href}
+          className="inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-ink/90"
+        >
+          {block.text || "Learn more"} <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+    );
+  }
   return <p className="text-base leading-relaxed text-muted">{block.text}</p>;
 }

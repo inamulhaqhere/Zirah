@@ -7,6 +7,7 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { PageBlocks } from "@/components/public/page-blocks";
 import { Container, Eyebrow } from "@/components/public/section";
 import { SiteCopy } from "@/components/public/site-copy";
+import { getHiddenSections, isSectionVisible } from "@/lib/services/site-content";
 
 export const instant = false;
 
@@ -35,7 +36,9 @@ const NEXT_STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   },
 ];
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const hidden = await getHiddenSections();
+  const show = (id: string) => isSectionVisible(hidden, "/contact", id);
   return (
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-24">
@@ -57,7 +60,7 @@ export default function ContactPage() {
         </Container>
       </section>
 
-      <section aria-labelledby="inquiry-form-title" className="py-14 lg:py-20">
+      <section aria-labelledby="inquiry-form-title" className="py-14 lg:py-20" hidden={!show("form")}>
         <Container className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-16">
           <div className="rounded-panel border border-line bg-white p-6 shadow-soft sm:p-8">
             <h2 id="inquiry-form-title" className="font-sans text-xl font-semibold tracking-normal text-ink">
@@ -71,7 +74,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          <aside aria-labelledby="next-steps-title">
+          <aside aria-labelledby="next-steps-title" hidden={!show("next")}>
             <h2 id="next-steps-title" className="font-sans text-xl font-semibold tracking-normal text-ink">
               <SiteCopy contentKey="contact.next.title" fallback="What happens next" />
             </h2>

@@ -76,9 +76,11 @@ export function ArrowLink({
 export function Section({
   tone = "white",
   className,
+  show = true,
   children,
   ...props
-}: { tone?: "white" | "mist" } & Omit<HTMLAttributes<HTMLElement>, "title">) {
+}: { tone?: "white" | "mist"; show?: boolean } & Omit<HTMLAttributes<HTMLElement>, "title">) {
+  if (!show) return null;
   return (
     <section
       className={cn("py-20 lg:py-28", tone === "white" ? "bg-white" : "bg-mist", className)}

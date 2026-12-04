@@ -7,6 +7,7 @@ import { PHILOSOPHY } from "@/components/public/philosophy-section";
 import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { Container, Eyebrow, Section } from "@/components/public/section";
 import { SiteCopy } from "@/components/public/site-copy";
+import { getHiddenSections, isSectionVisible } from "@/lib/services/site-content";
 
 export const instant = false;
 
@@ -99,7 +100,9 @@ const CLASSROOM: { title: string; text: string }[] = [
   },
 ];
 
-export default function ApproachPage() {
+export default async function ApproachPage() {
+  const hidden = await getHiddenSections();
+  const show = (id: string) => isSectionVisible(hidden, "/approach", id);
   return (
     <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
       <section className="bg-mist py-16 lg:py-24">
@@ -121,7 +124,7 @@ export default function ApproachPage() {
         </Container>
       </section>
 
-      <Section tone="white" aria-labelledby="approach-pillars-title">
+      <Section tone="white" aria-labelledby="approach-pillars-title" show={show("pillars")}>
         <Container>
           <h2 id="approach-pillars-title" className="sr-only">
             Discovery, mastery and belonging
@@ -167,7 +170,7 @@ export default function ApproachPage() {
         </Container>
       </Section>
 
-      <Section tone="mist" aria-labelledby="approach-runs-title">
+      <Section tone="mist" aria-labelledby="approach-runs-title" show={show("runs")}>
         <Container>
           <Eyebrow>
             <SiteCopy contentKey="approach.runs.eyebrow" fallback="HOW PROGRAMS RUN" />
@@ -193,7 +196,7 @@ export default function ApproachPage() {
         </Container>
       </Section>
 
-      <Section tone="white" aria-labelledby="approach-classroom-title">
+      <Section tone="white" aria-labelledby="approach-classroom-title" show={show("classroom")}>
         <Container>
           <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16">
             <div>

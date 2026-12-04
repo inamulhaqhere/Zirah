@@ -389,6 +389,38 @@ export const SECTION_CATALOGUE: { page: string; pageLabel: string; sections: { i
     pageLabel: "Blog",
     sections: [{ id: "featured", label: "Latest article hero" }],
   },
+  {
+    page: "/about",
+    pageLabel: "About",
+    sections: [
+      { id: "story", label: "Our story" },
+      { id: "field", label: "What we stand for" },
+      { id: "values", label: "Our values" },
+      { id: "cta", label: "Closing call to action" },
+    ],
+  },
+  {
+    page: "/approach",
+    pageLabel: "Approach",
+    sections: [
+      { id: "pillars", label: "Three ideas" },
+      { id: "runs", label: "How programs run" },
+      { id: "classroom", label: "ZIRAH Classroom" },
+    ],
+  },
+  {
+    page: "/divisions",
+    pageLabel: "Divisions",
+    sections: [{ id: "cross", label: "Cross-division enrollment" }],
+  },
+  {
+    page: "/contact",
+    pageLabel: "Contact",
+    sections: [
+      { id: "form", label: "Inquiry form" },
+      { id: "next", label: "What happens next" },
+    ],
+  },
 ];
 
 export const sectionKey = (page: string, section: string) => `section.${page}.${section}`;
@@ -419,7 +451,8 @@ export async function setSectionVisible(page: string, section: string, visible: 
 
 /* ── Page blocks: extra content an admin adds without a deploy ─────────────── */
 
-export const BLOCK_KINDS = ["HEADING", "PARAGRAPH", "NOTICE", "CTA"] as const;
+import { BLOCK_KINDS } from "@/lib/site-blocks";
+export { BLOCK_KINDS, BLOCK_HINTS, type BlockKind } from "@/lib/site-blocks";
 
 export type PageBlockRow = {
   id: string;
@@ -434,7 +467,7 @@ export type PageBlockRow = {
 const blockSchema = z.object({
   page: z.string().trim().min(1).max(120),
   kind: z.enum(BLOCK_KINDS).default("PARAGRAPH"),
-  text: z.string().trim().min(1).max(2000),
+  text: z.string().trim().max(2000).default(""),
   href: z.string().trim().max(300).nullable().optional(),
   isPublished: z.boolean().default(true),
 });
@@ -459,6 +492,26 @@ export async function listBlocks(page?: string): Promise<PageBlockRow[]> {
 
 export async function listPublishedBlocks(page: string): Promise<PageBlockRow[]> {
   return (await listBlocks(page)).filter((block) => block.isPublished);
+}
+
+/** Swaps a block with its neighbour on the same page, so admins can reorder without numbers. */
+export async function moveBlock(id: string, direction: "up" | "down"): Promise<PageBlockRow[]> {
+  const block = await prisma.pageBlock.findUnique({ where: { id }, select: { id: true, page: true, position: true } });
+  if (!block) throw notFound("That block no longer exists.");
+  const siblings = await prisma.pageBlock.findMany({
+    where: { page: block.page },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    select: { id: true, position: true },
+  });
+  const index = siblings.findIndex((row) => row.id === id);
+  const target = direction === "up" ? index - 1 : index + 1;
+  if (index < 0 || target < 0 || target >= siblings.length) return listBlocks(block.page);
+  const other = siblings[target];
+  await prisma.$transaction([
+    prisma.pageBlock.update({ where: { id: block.id }, data: { position: other.position } }),
+    prisma.pageBlock.update({ where: { id: other.id }, data: { position: block.position } }),
+  ]);
+  return listBlocks(block.page);
 }
 
 /* ── Brand artwork ─────────────────────────────────────────────────────────── */
@@ -562,13 +615,18 @@ export async function contentDispatch(method: string, req: NextRequest, path: st
       }).catch(() => undefined);
       return ok(toBlock(created), 201);
     }
+    if (method === "POST" && second && path[2] === "move") {
+      await requirePermission("settings.manage");
+      const input = await parseBody(req, z.object({ direction: z.enum(["up", "down"]) }));
+      return ok({ items: await moveBlock(second, input.direction).catch(migrationHint) });
+    }
     if ((method === "PATCH" || method === "PUT") && second) {
       await requirePermission("settings.manage");
       const input = await parseBody(
         req,
         z.object({
           kind: z.enum(BLOCK_KINDS).optional(),
-          text: z.string().trim().min(1).max(2000).optional(),
+          text: z.string().trim().max(2000).optional(),
           href: z.string().trim().max(300).nullable().optional(),
           isPublished: z.boolean().optional(),
           position: z.coerce.number().int().min(0).max(9999).optional(),
