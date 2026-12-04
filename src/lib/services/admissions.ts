@@ -13,6 +13,13 @@ import { hashPassword } from "@/lib/auth/password";
 import { requestPasswordReset } from "@/lib/services/auth-password";
 import { sendApplicationReceivedEmail, sendApplicationDecisionEmail } from "@/lib/email/admissions";
 import { paymentAccountsForDivision } from "@/lib/services/payment-accounts";
+import {
+  KIND_CAP,
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES,
+  isAttachmentKind,
+  type AttachmentKind,
+} from "@/lib/apply-document-slots";
 
 const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -124,9 +131,22 @@ export type ResumeView = ApplicationStatusView & {
 
 export type ApplicationDocumentView = { id: string; kind: string; fileName: string; mimeType: string; sizeBytes: number; createdAt: string };
 
-const MAX_DOCUMENTS = 6;
-const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
-const DOCUMENT_MIME = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+/**
+ * Types are proven from the bytes, not from the browser-supplied Content-Type: a .pdf that is really
+ * an executable or a mismatch between extension and content is rejected before anything is stored.
+ */
+function sniffMime(bytes: Uint8Array): string | null {
+  const ascii = (start: number, length: number) =>
+    Buffer.from(bytes.subarray(start, start + length)).toString("latin1");
+  if (bytes.length >= 5 && ascii(0, 4) === "%PDF") return "application/pdf";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes[0] === 0x89 && ascii(1, 3) === "PNG") return "image/png";
+  if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP") return "image/webp";
+  return null;
+}
+
+/** Uploads and removals stay open until a decision is recorded, so staff can ask for a missing file. */
+const ATTACHABLE_STATUSES: ApplicationStatus[] = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "WAITLISTED"];
 
 function birthDate(value: string | null | undefined): Date | null {
   if (!value) return null;
@@ -274,32 +294,43 @@ export async function submitApplication(input: {
   return { reference: updated.reference };
 }
 
-/** Attaches a photo or supporting document to a draft. The resume token is the only credential. */
+/** Attaches one document to a named slot. The resume token is the only credential. */
 export async function addApplicationDocument(input: {
   token: string;
-  kind: "PHOTO" | "DOCUMENT";
+  kind: AttachmentKind;
   fileName: string;
   mimeType: string;
   bytes: Uint8Array;
 }): Promise<ApplicationDocumentView> {
   const a = await findByToken(input.token);
-  if (a.status !== "DRAFT") throw conflict("This application has already been submitted.");
-  if (!DOCUMENT_MIME.has(input.mimeType)) throw badRequest("Attach a PDF or an image (JPG, PNG or WebP).");
-  if (input.kind === "PHOTO" && !input.mimeType.startsWith("image/")) throw badRequest("Your photo must be an image.");
+  if (!ATTACHABLE_STATUSES.includes(a.status)) throw conflict("This application is closed for new attachments.");
+  if (!isAttachmentKind(input.kind)) throw badRequest("Unknown document slot.");
   if (input.bytes.byteLength === 0) throw badRequest("That file is empty.");
-  if (input.bytes.byteLength > MAX_DOCUMENT_BYTES) throw badRequest("Each file must be 5 MB or smaller.");
-  const existing = await prisma.applicationDocument.count({ where: { applicationId: a.id } });
-  if (existing >= MAX_DOCUMENTS) throw badRequest("Six attachments is the limit. Remove one to add another.");
-  if (input.kind === "PHOTO") {
-    const photo = await prisma.applicationDocument.findFirst({ where: { applicationId: a.id, kind: "PHOTO" } });
-    if (photo) await prisma.applicationDocument.delete({ where: { id: photo.id } });
+  if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES) throw badRequest("Each file must be 5 MB or smaller.");
+  const sniffed = sniffMime(input.bytes);
+  if (!sniffed) throw badRequest("That file is not a PDF or an image (JPG, PNG or WebP).");
+  if (input.kind === "PHOTO" && !sniffed.startsWith("image/")) throw badRequest("Your photo must be an image.");
+  if (input.kind === "RESUME" && sniffed !== "application/pdf") {
+    throw badRequest("Your résumé must be a PDF. Print to PDF if you have a Word document.");
+  }
+  const [existing, sameKind] = await Promise.all([
+    prisma.applicationDocument.count({ where: { applicationId: a.id } }),
+    prisma.applicationDocument.count({ where: { applicationId: a.id, kind: input.kind } }),
+  ]);
+  // PHOTO and RESUME replace in place; certificates fill the three slots in upload order.
+  if (sameKind > 0 && (input.kind === "PHOTO" || input.kind === "RESUME")) {
+    await prisma.applicationDocument.deleteMany({ where: { applicationId: a.id, kind: input.kind } });
+  } else if (sameKind >= KIND_CAP[input.kind]) {
+    throw badRequest(input.kind === "CERTIFICATE" ? "Three certificates is the limit. Remove one to add another." : "That slot is already filled.");
+  } else if (existing >= MAX_ATTACHMENTS) {
+    throw badRequest("Eight attachments is the limit. Remove one to add another.");
   }
   const doc = await prisma.applicationDocument.create({
     data: {
       applicationId: a.id,
       kind: input.kind,
       fileName: input.fileName.slice(0, 200) || "attachment",
-      mimeType: input.mimeType,
+      mimeType: sniffed,
       sizeBytes: input.bytes.byteLength,
       bytes: Buffer.from(input.bytes),
     },
@@ -310,7 +341,7 @@ export async function addApplicationDocument(input: {
 
 export async function removeApplicationDocument(token: string, documentId: string): Promise<void> {
   const a = await findByToken(token);
-  if (a.status !== "DRAFT") throw conflict("This application has already been submitted.");
+  if (!ATTACHABLE_STATUSES.includes(a.status)) throw conflict("This application is closed for changes.");
   const doc = await prisma.applicationDocument.findFirst({ where: { id: documentId, applicationId: a.id } });
   if (!doc) throw notFound("Attachment not found.");
   await prisma.applicationDocument.delete({ where: { id: doc.id } });

@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { withApi, badRequest } from "@/lib/api/handler";
 import { jsonResponse } from "@/lib/api/request";
 import { addApplicationDocument } from "@/lib/services/admissions";
+import { isAttachmentKind } from "@/lib/apply-document-slots";
 
 type Ctx = { params: Promise<{ token: string }> };
 
@@ -13,7 +14,8 @@ export const POST = withApi(
     const form = await req.formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw badRequest("Attach a file.");
-    const kind = form.get("kind") === "PHOTO" ? "PHOTO" : "DOCUMENT";
+    const kind = form.get("kind");
+    if (!isAttachmentKind(kind)) throw badRequest("Unknown document slot.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     return jsonResponse(
       await addApplicationDocument({
