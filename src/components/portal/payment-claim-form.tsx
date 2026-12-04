@@ -6,20 +6,24 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Paperclip } from "lucide-react";
-import { Button, Field, FormMessage, Input, Textarea } from "@/components/ui";
+import { Button, Field, FormMessage, Input, Select, Textarea } from "@/components/ui";
 import { FileUploadButton, type UploadedFile } from "@/components/portal/file-upload-button";
 import { apiSend, errorMessage } from "@/lib/client/api";
+import type { PaymentAccount } from "@/lib/validation/payment-accounts";
 
 export interface PaymentClaimFormProps {
   enrollmentId: string;
   courseTitle: string;
   balance: number;
+  /** The accounts shown on the page, so the claim records which one received the money. */
+  accounts?: PaymentAccount[];
 }
 
-export function PaymentClaimForm({ enrollmentId, courseTitle, balance }: PaymentClaimFormProps) {
+export function PaymentClaimForm({ enrollmentId, courseTitle, balance, accounts = [] }: PaymentClaimFormProps) {
   const router = useRouter();
   const [amount, setAmount] = useState(balance > 0 ? String(balance) : "");
   const [reference, setReference] = useState("");
+  const [accountId, setAccountId] = useState(accounts.length === 1 ? accounts[0].id : "");
   const [notes, setNotes] = useState("");
   const [receipt, setReceipt] = useState<UploadedFile | null>(null);
   const [pending, setPending] = useState(false);
@@ -37,6 +41,7 @@ export function PaymentClaimForm({ enrollmentId, courseTitle, balance }: Payment
         reference: reference.trim() || undefined,
         notes: notes.trim() || undefined,
         receiptAssetId: receipt?.id,
+        paymentAccountId: accountId || undefined,
       });
       setDone("Payment recorded. The academic team verifies it before your seat is confirmed.");
       setReference("");
@@ -60,6 +65,21 @@ export function PaymentClaimForm({ enrollmentId, courseTitle, balance }: Payment
           <Input value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} placeholder="e.g. 8842-1190" />
         </Field>
       </div>
+
+      {accounts.length > 0 ? (
+        <Field label="Paid into" hint={accounts.length === 1 ? "The only open account." : "Which of our accounts received the money?"} required={accounts.length > 1}>
+          <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+            <option value="">{accounts.length === 1 ? accounts[0].label : "Choose an account"}</option>
+            {accounts.length > 1
+              ? accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.label} · {account.accountNumber}
+                  </option>
+                ))
+              : null}
+          </Select>
+        </Field>
+      ) : null}
 
       <Field label="Notes">
         <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Bank name, date of transfer, who sent it…" />

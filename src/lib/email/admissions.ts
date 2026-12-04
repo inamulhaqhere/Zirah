@@ -10,7 +10,7 @@ function siteUrl(path: string): string {
   return `${base}${path}`;
 }
 
-function wrap(heading: string, lines: string[], cta: { label: string; href: string }): string {
+function wrap(heading: string, lines: string[], cta: { label: string; href: string }, extra = ""): string {
   const body = lines.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#3f3a31">${l}</p>`).join("");
   return `<!doctype html><html><body style="margin:0;background:#f6f4ef;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
@@ -19,6 +19,7 @@ function wrap(heading: string, lines: string[], cta: { label: string; href: stri
         <p style="margin:0 0 18px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8a8273">${BRAND}</p>
         <h1 style="margin:0 0 16px;font-size:21px;line-height:1.3;color:#1c1b18">${heading}</h1>
         ${body}
+        ${extra}
         <p style="margin:22px 0 0"><a href="${cta.href}" style="background:#1f6f5c;color:#fff;text-decoration:none;padding:11px 20px;border-radius:9px;font-size:14px;font-weight:600;display:inline-block">${cta.label}</a></p>
       </td></tr>
     </table>
@@ -58,8 +59,10 @@ export async function sendApplicationDecisionEmail(input: {
   status: "UNDER_REVIEW" | "WAITLISTED" | "ADMITTED" | "DECLINED";
   courseTitle: string;
   note?: string | null;
+  /** Receiving accounts, included only on the admission email: the fee is paid after an offer. */
+  accounts?: Array<{ label: string; bankName: string; accountTitle: string; accountNumber: string; currency: string; instructions: string }>;
 }): Promise<SendResult> {
-  const { to, firstName, reference, status, courseTitle, note } = input;
+  const { to, firstName, reference, status, courseTitle, note, accounts = [] } = input;
   const href = siteUrl("/apply/status");
   const copy: Record<typeof status, { subject: string; heading: string; line: string }> = {
     UNDER_REVIEW: {
@@ -85,6 +88,18 @@ export async function sendApplicationDecisionEmail(input: {
   };
   const c = copy[status];
   const noteLine = note ? `<br><br><em>Note from the team:</em> ${note}` : "";
-  const text = `Hi ${firstName},\n\n${c.heading}. Reference: ${reference}.${note ? `\n\nNote from the team: ${note}` : ""}\n\n${href}\n\n${FOOTER}`;
-  return deliver(to, `application.${status.toLowerCase()}`, c.subject, text, wrap(c.heading, [`Hi ${firstName},`, c.line + noteLine], { label: "Check application status", href }));
+  const accountLines =
+    status === "ADMITTED" && accounts.length
+      ? accounts.map(
+          (a) =>
+            `<strong>${a.label}</strong> — ${a.bankName}, ${a.accountTitle}, ${a.accountNumber} (${a.currency})${a.instructions ? ` · ${a.instructions}` : ""}`,
+        )
+      : [];
+  const accountBlock = accountLines.length
+    ? `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#3f3a31">Pay the fee only into these accounts. ZIRAH never asks for a transfer to any account not listed here.</p>` +
+      accountLines.map((l) => `<p style="margin:0 0 6px;font-size:14px;line-height:1.5;color:#1c1b18">${l}</p>`).join("")
+    : "";
+  const textAccounts = accountLines.length ? `\n\nPay the fee only into these accounts:\n${accountLines.map((l) => `- ${l.replace(/<[^>]+>/g, "")}`).join("\n")}\nZIRAH never asks for a transfer to any account not listed here.` : "";
+  const text = `Hi ${firstName},\n\n${c.heading}. Reference: ${reference}.${note ? `\n\nNote from the team: ${note}` : ""}${textAccounts}\n\n${href}\n\n${FOOTER}`;
+  return deliver(to, `application.${status.toLowerCase()}`, c.subject, text, wrap(c.heading, [`Hi ${firstName},`, c.line + noteLine], { label: "Check application status", href }, accountBlock));
 }

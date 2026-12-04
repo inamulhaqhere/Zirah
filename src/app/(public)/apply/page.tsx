@@ -9,6 +9,7 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { SiteCopy } from "@/components/public/site-copy";
 import { PageBlocks } from "@/components/public/page-blocks";
 import { ApplyWizard, type WizardCourse } from "@/components/public/apply-wizard";
+import { listPaymentAccounts } from "@/lib/services/payment-accounts";
 
 export const instant = false;
 
@@ -26,7 +27,7 @@ const PROMISES = [
 ];
 
 export default async function ApplyPage() {
-  const result = await getCourseList();
+  const [result, paymentAccounts] = await Promise.all([getCourseList(), listPaymentAccounts()]);
   const courses: WizardCourse[] = result.items.map((c) => ({
     id: c.id,
     title: c.title,
@@ -87,7 +88,7 @@ export default async function ApplyPage() {
               <ButtonLink href="/contact" variant="accent" className="mt-6">Talk to admissions</ButtonLink>
             </div>
           ) : (
-            <ApplyWizard courses={courses} />
+            <ApplyWizard courses={courses} paymentAccounts={paymentAccounts} />
           )}
           <p className="mt-8 text-sm text-muted">
             Already applied?{" "}

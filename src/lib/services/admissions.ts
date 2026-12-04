@@ -12,6 +12,7 @@ import { normalizeEmail } from "@/lib/services/auth-shared";
 import { hashPassword } from "@/lib/auth/password";
 import { requestPasswordReset } from "@/lib/services/auth-password";
 import { sendApplicationReceivedEmail, sendApplicationDecisionEmail } from "@/lib/email/admissions";
+import { paymentAccountsForDivision } from "@/lib/services/payment-accounts";
 
 const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -400,6 +401,7 @@ export async function decideApplication(
   });
   await recordEvent("DECIDED", id, null, { status });
   if (input.notify !== false && a.email && a.firstName) {
+    const accounts = status === "ADMITTED" ? await paymentAccountsForDivision(a.divisionCode) : [];
     await sendApplicationDecisionEmail({
       to: a.email,
       firstName: a.firstName,
@@ -407,6 +409,14 @@ export async function decideApplication(
       status,
       courseTitle: a.course?.title ?? "your chosen course",
       note: input.note ?? null,
+      accounts: accounts.map((acc) => ({
+        label: acc.label,
+        bankName: acc.bankName,
+        accountTitle: acc.accountTitle,
+        accountNumber: acc.accountNumber,
+        currency: acc.currency,
+        instructions: acc.instructions,
+      })),
     });
   }
   return { status };

@@ -7,6 +7,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import { requireRole } from "@/lib/rbac/guard";
 import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as Err } from "@/lib/api/handler";
 import { courseThumbnailUrl } from "@/lib/services/course-images";
+import { listPaymentAccounts } from "@/lib/services/payment-accounts";
 import { sendEnrollmentEmail } from "@/lib/email/messages";
 import { NOTIFICATION_TYPES, notify } from "./notifications";
 import { checkoutStatus, startCheckout } from "./checkout";
@@ -48,6 +49,7 @@ export function paymentOut(p: Prisma.PaymentRecordGetPayload<object> & { receipt
   return {
     id: p.id, amount: Number(p.amount), currency: p.currency, provider: p.provider, status: p.status,
     reference: p.providerReference, notes: p.notes, verifiedAt: p.verifiedAt, createdAt: p.createdAt,
+    paymentAccountId: p.paymentAccountId,
     receipt: p.receipt ? { id: p.receipt.id, fileName: p.receipt.fileName } : null,
   };
 }
@@ -210,6 +212,7 @@ const paymentClaimSchema = z.object({
   reference: z.string().trim().max(120).optional(),
   notes: z.string().trim().max(2000).optional(),
   receiptAssetId: z.string().max(64).optional(),
+  paymentAccountId: z.string().max(64).optional(),
 });
 const heartbeatSchema = z.object({ sessionId: z.string().min(1) });
 const doubtSchema = z.object({
@@ -298,6 +301,12 @@ export async function submitPaymentClaim(
     });
     if (!asset) throw badRequest("That receipt upload was not found. Upload it again.");
   }
+  if (input.paymentAccountId) {
+    const accounts = await listPaymentAccounts();
+    if (!accounts.some((a) => a.id === input.paymentAccountId)) {
+      throw badRequest("That account is not one of ours. Choose an account shown on this page.");
+    }
+  }
   // Enrolling on a paid course leaves a placeholder PENDING record (no receipt, no provider);
   // the student's claim fills that row so staff never see two claims for one transfer.
   const placeholder = await prisma.paymentRecord.findFirst({
@@ -311,6 +320,7 @@ export async function submitPaymentClaim(
     providerReference: input.reference || null,
     notes: input.notes || null,
     receiptAssetId: input.receiptAssetId ?? null,
+    paymentAccountId: input.paymentAccountId || null,
   };
   const include = { receipt: { select: { id: true, fileName: true } } } as const;
   const payment = placeholder

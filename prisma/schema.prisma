@@ -1105,6 +1105,8 @@ model PaymentRecord {
   notes             String?
   /// Proof of a bank transfer (deposit slip, screenshot). Private: only staff and the student can download it.
   receiptAssetId    String?
+  /// Which of the academy's accounts (a `payment_accounts` setting id) received the money.
+  paymentAccountId  String?
   verifiedAt        DateTime?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
@@ -1118,6 +1120,7 @@ model PaymentRecord {
   @@index([enrollmentId])
   @@index([studentId])
   @@index([receiptAssetId])
+  @@index([paymentAccountId])
 }
 
 model ClassSession {

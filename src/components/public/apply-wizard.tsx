@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, Save } from "lucide-react";
 import { Alert, Button, ButtonLink, Checkbox, Field, Input, Select, Textarea, cn } from "@/components/ui";
+import { PaymentAccountsPanel } from "@/components/public/payment-accounts-panel";
+import { accountsForDivision, type PaymentAccount } from "@/lib/validation/payment-accounts";
 
 /**
  * Who it is for: a prospective student on a phone, deciding whether ZIRAH is worth four minutes.
@@ -104,7 +106,15 @@ async function postJson<T>(url: string, body: unknown, method = "POST"): Promise
   return data as T;
 }
 
-export function ApplyWizard({ courses, initial }: { courses: WizardCourse[]; initial?: WizardDraft }) {
+export function ApplyWizard({
+  courses,
+  initial,
+  paymentAccounts = [],
+}: {
+  courses: WizardCourse[];
+  initial?: WizardDraft;
+  paymentAccounts?: PaymentAccount[];
+}) {
   const [form, setForm] = useState<Form>({
     firstName: initial?.firstName ?? "",
     lastName: initial?.lastName ?? "",
@@ -430,6 +440,13 @@ export function ApplyWizard({ courses, initial }: { courses: WizardCourse[]; ini
                 <p className="font-medium text-text">Why we ask</p>
                 Your details are used only to review this application and contact you about admission.
               </div>
+              {accountsForDivision(paymentAccounts, form.divisionCode).length > 0 ? (
+                <PaymentAccountsPanel
+                  accounts={accountsForDivision(paymentAccounts, form.divisionCode)}
+                  title="If you are offered a place"
+                  intro="The fee is paid after an offer, and only into these accounts. Nothing is due now."
+                />
+              ) : null}
               <div>
                 <Checkbox
                   checked={form.consent}

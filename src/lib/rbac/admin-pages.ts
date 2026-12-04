@@ -34,6 +34,7 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/announcements": ["settings.manage"],
   "/admin/maintenance": ["settings.manage"],
   "/admin/content": ["settings.manage"],
+  "/admin/payment-accounts": ["settings.manage"],
   "/admin/audit": ["audit.view"],
   "/admin/settings": ["settings.manage"],
   "/admin/ai": ["ai.manage"],

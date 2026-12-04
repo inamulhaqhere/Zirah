@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApplyWizard, type WizardCourse } from "@/components/public/apply-wizard";
+import { listPaymentAccounts } from "@/lib/services/payment-accounts";
 import { Container } from "@/components/public/section";
 import { getCourseList } from "@/components/public/data";
 import { resumeApplication } from "@/lib/services/admissions";
@@ -93,7 +94,7 @@ export default async function ResumeApplicationPage({
     );
   }
 
-  const result = await getCourseList();
+  const [result, paymentAccounts] = await Promise.all([getCourseList(), listPaymentAccounts()]);
   const courses: WizardCourse[] = result.items.map((c) => ({
     id: c.id,
     title: c.title,
@@ -113,6 +114,7 @@ export default async function ResumeApplicationPage({
         </div>
         <ApplyWizard
           courses={courses}
+          paymentAccounts={paymentAccounts}
           initial={{
             token,
             reference: draft.reference,

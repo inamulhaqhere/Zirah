@@ -23,10 +23,21 @@ export interface FileUploadButtonProps {
   id?: string;
   /** Wrap the button in a drop area ("Drag a file here, or choose one"). */
   dropzone?: string;
+  /** Marks the asset openly readable. The server only honours it for settings managers. */
+  publicAsset?: boolean;
 }
 
 /** Uploads one file through `POST /api/files` and hands the stored file asset back. */
-export function FileUploadButton({ category, onUploaded, accept, label = "Upload file", disabled = false, id, dropzone }: FileUploadButtonProps) {
+export function FileUploadButton({
+  category,
+  onUploaded,
+  accept,
+  label = "Upload file",
+  disabled = false,
+  id,
+  dropzone,
+  publicAsset = false,
+}: FileUploadButtonProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +52,7 @@ export function FileUploadButton({ category, onUploaded, accept, label = "Upload
       const form = new FormData();
       form.append("file", file);
       form.append("category", category);
+      if (publicAsset) form.append("public", "true");
       const stored = unwrapData<UploadedFile>(await apiUpload("/api/files", form));
       if (!stored?.id) throw new Error("The upload did not finish. Try again.");
       onUploaded(stored);

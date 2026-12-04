@@ -7,6 +7,8 @@ import { PaymentClaimForm } from "@/components/portal/payment-claim-form";
 import { PayOnlineButton } from "@/components/portal/pay-online-button";
 import { CheckoutReturnBanner, type CheckoutReturnBannerProps } from "@/components/portal/checkout-return-banner";
 import { checkoutAvailability } from "@/lib/services/checkout";
+import { listPaymentAccounts } from "@/lib/services/payment-accounts";
+import { PaymentAccountsPanel } from "@/components/public/payment-accounts-panel";
 import { formatDate, formatMoney } from "@/lib/client/format";
 import { load, sessionUser } from "@/lib/client/server";
 import { rowsOf } from "@/lib/client/api";
@@ -76,6 +78,7 @@ async function Payments({ checkoutToken, cancelled }: { checkoutToken: string | 
   const result = await load<unknown[]>("/api/student/payments");
   const rows = result.ok ? rowsOf<PaymentRow>(result.data) : [];
   const availability = checkoutAvailability();
+  const accounts = await listPaymentAccounts();
   const checkout = checkoutToken
     ? await load<{ status: CheckoutReturnBannerProps["status"]; courseTitle: string; amount: number; currency: string; failureReason: string | null }>(
         `/api/student/checkout/${checkoutToken}`,
@@ -258,10 +261,18 @@ async function Payments({ checkoutToken, cancelled }: { checkoutToken: string | 
                         <CircleDollarSign className="size-4 text-accent" aria-hidden /> Already transferred the fee?
                       </h3>
                       <p className="mt-1 mb-3 text-sm text-muted">
-                        Record the bank transfer here with its reference and slip. The academic team verifies it, then your seat is
-                        confirmed. Bank details are sent with your enrollment confirmation.
+                        Transfer into one of the accounts below, then record it here with its reference and slip. The academic team
+                        verifies it, then your seat is confirmed.
                       </p>
-                      <PaymentClaimForm enrollmentId={row.id} courseTitle={row.course.title} balance={row.balance} />
+                      {accounts.length > 0 ? (
+                        <PaymentAccountsPanel
+                          accounts={accounts}
+                          title="ZIRAH accounts"
+                          intro="Use only these accounts and put the course name in the transfer reference."
+                          className="mb-4"
+                        />
+                      ) : null}
+                      <PaymentClaimForm enrollmentId={row.id} courseTitle={row.course.title} balance={row.balance} accounts={accounts} />
                     </div>
                   </div>
                 ) : (

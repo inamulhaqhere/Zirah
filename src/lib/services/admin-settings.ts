@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit/index";
 import { auditRequest, type ClientInfo } from "@/lib/api/request";
 import { ATTENDANCE_POLICY_KEY, DEFAULT_ATTENDANCE_POLICY } from "@/lib/db/seed-base";
 import { attendancePolicySchema, certificateTemplateSchema, DEFAULT_CERTIFICATE_TEMPLATE, platformSettingSchema } from "@/lib/validation/admin";
+import { DEFAULT_PAYMENT_ACCOUNTS, paymentAccountsSchema } from "@/lib/validation/payment-accounts";
 
 const SETTING_DEFINITIONS: Record<string, { description: string; schema: z.ZodType; defaultValue: unknown }> = {
   [ATTENDANCE_POLICY_KEY]: {
@@ -41,6 +42,11 @@ const SETTING_DEFINITIONS: Record<string, { description: string; schema: z.ZodTy
       until: null,
       allowStaff: true,
     },
+  },
+  payment_accounts: {
+    description: "The academy's own bank accounts, shown to applicants and students when a fee is due.",
+    schema: paymentAccountsSchema,
+    defaultValue: DEFAULT_PAYMENT_ACCOUNTS,
   },
 };
 
