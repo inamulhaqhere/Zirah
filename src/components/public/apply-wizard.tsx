@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Check, CircleCheck, Loader2, Save } from "lucide
 import { Alert, Button, ButtonLink, Checkbox, Field, Input, Select, Textarea, cn } from "@/components/ui";
 import { PaymentAccountsPanel } from "@/components/public/payment-accounts-panel";
 import { DocumentSlots } from "@/components/public/document-slots";
+import { EducationRows, type EducationRow } from "@/components/public/education-rows";
 import { documentProgress } from "@/lib/apply-document-slots";
 import { accountsForDivision, type PaymentAccount } from "@/lib/validation/payment-accounts";
 
@@ -27,6 +28,7 @@ export type WizardDraft = {
   divisionCode?: string | null;
   courseId?: string | null;
   education?: string | null;
+  educationEntries?: { id: string; institute: string; qualification: string; yearFrom: number | null; yearTo: number | null; grade: string | null }[];
   motivation?: string | null;
   availability?: string | null;
   city?: string | null;
@@ -77,6 +79,7 @@ type Form = {
   divisionCode: string;
   courseId: string;
   education: string;
+  educationEntries: EducationRow[];
   motivation: string;
   availability: string;
   city: string;
@@ -142,6 +145,14 @@ export function ApplyWizard({
     divisionCode: initial?.divisionCode ?? "",
     courseId: initial?.courseId ?? "",
     education: initial?.education ?? "",
+    educationEntries:
+      initial?.educationEntries?.map((entry) => ({
+        institute: entry.institute,
+        qualification: entry.qualification,
+        yearFrom: entry.yearFrom ? String(entry.yearFrom) : "",
+        yearTo: entry.yearTo ? String(entry.yearTo) : "",
+        grade: entry.grade ?? "",
+      })) ?? [],
     motivation: initial?.motivation ?? "",
     availability: initial?.availability ?? "",
     city: initial?.city ?? "",
@@ -223,6 +234,15 @@ export function ApplyWizard({
         divisionCode: form.divisionCode || undefined,
         courseId: form.courseId || null,
         education: form.education || null,
+        educationEntries: form.educationEntries
+          .map((entry) => ({
+            institute: entry.institute.trim(),
+            qualification: entry.qualification.trim(),
+            yearFrom: entry.yearFrom.trim() ? Number(entry.yearFrom) : null,
+            yearTo: entry.yearTo.trim() ? Number(entry.yearTo) : null,
+            grade: entry.grade.trim() || null,
+          }))
+          .filter((entry) => entry.institute && entry.qualification),
         motivation: form.motivation || null,
         availability: form.availability || null,
         city: form.city || null,
@@ -303,6 +323,11 @@ export function ApplyWizard({
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <ButtonLink href="/apply/status" variant="accent" size="lg">Track your application</ButtonLink>
+          {draft ? (
+            <ButtonLink href={`/apply/resume/${submitted}?token=${encodeURIComponent(draft.token)}`} variant="secondary" size="lg">
+              Print your résumé
+            </ButtonLink>
+          ) : null}
           <ButtonLink href="/courses" variant="secondary" size="lg">Browse other courses</ButtonLink>
         </div>
       </div>
@@ -450,7 +475,8 @@ export function ApplyWizard({
           {step === 3 ? (
             <div className="space-y-5">
               <h2 className="font-display text-2xl text-text">A little background</h2>
-              <Field label="Education" hint="School, degree or the training you have finished." required error={errors.education}>
+              <EducationRows rows={form.educationEntries} onChange={(next) => setForm((f) => ({ ...f, educationEntries: next }))} />
+              <Field label="In your own words" hint="Anything the table above misses — a gap year, a course in progress, training you are proud of." required error={errors.education}>
                 {(ctx) => <Textarea id={ctx.id} aria-describedby={ctx.describedBy} rows={3} value={form.education} onChange={(e) => set("education", e.target.value)} />}
               </Field>
               <Field label="Why this course?" hint="Two or three sentences. This is what the mentor team reads first." required error={errors.motivation}>

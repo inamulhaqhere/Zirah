@@ -1306,3 +1306,21 @@
     animation: none;
   }
 }
+
+/* Printable résumé: a clean sheet with no site chrome around it. */
+@media print {
+  body:has(.print-sheet) header,
+  body:has(.print-sheet) footer,
+  body:has(.print-sheet) nav {
+    display: none !important;
+  }
+  .print-sheet {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  @page {
+    margin: 18mm;
+  }
+}

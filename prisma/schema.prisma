@@ -661,9 +661,28 @@ model Application {
   student   User?              @relation("ApplicationStudent", fields: [studentId], references: [id], onDelete: SetNull)
   events    ApplicationEvent[]
   documents ApplicationDocument[]
+  educationEntries ApplicationEducation[]
 
   @@index([status, submittedAt])
   @@index([email])
+}
+
+/// One row of the applicant's education history, in the order they entered it. Free text on purpose:
+/// institutes and qualifications vary by country, and the wizard must never block on a fixed list.
+model ApplicationEducation {
+  id            String   @id @default(cuid())
+  applicationId String
+  institute     String
+  qualification String
+  yearFrom      Int?
+  yearTo        Int?
+  grade         String?
+  position      Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, position])
 }
 
 /// A photo or supporting document an applicant attached through their resume link. Bytes live in

@@ -72,6 +72,9 @@ export const KIND_CAP: Record<AttachmentKind, number> = {
 export const MAX_ATTACHMENTS = 8;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
+/** Education rows in the wizard and on the printed résumé. */
+export const MAX_EDUCATION_ENTRIES = 4;
+
 export function isAttachmentKind(value: unknown): value is AttachmentKind {
   return value === "PHOTO" || value === "RESUME" || value === "CERTIFICATE" || value === "DOCUMENT";
 }
@@ -82,7 +85,7 @@ export type SlotFilled<T> = { slot: DocumentSlot; docs: T[] };
  * Distributes documents over the checklist in slot order, so three CERTIFICATE rows land in
  * certificate-1..3 and the fourth (uploaded through the generic API) shows as an extra.
  */
-export function fillSlots<T extends { kind: string; createdAt?: string }>(documents: T[]): SlotFilled<T>[] {
+export function fillSlots<T extends { kind: string; createdAt?: string | Date }>(documents: T[]): SlotFilled<T>[] {
   const seen: Record<string, number> = {};
   return DOCUMENT_SLOTS.map((slot) => {
     const index = seen[slot.kind] ?? 0;
@@ -92,7 +95,7 @@ export function fillSlots<T extends { kind: string; createdAt?: string }>(docume
   });
 }
 
-export function documentProgress(documents: { kind: string; createdAt?: string }[]): {
+export function documentProgress(documents: { kind: string; createdAt?: string | Date }[]): {
   have: number;
   required: number;
   complete: boolean;

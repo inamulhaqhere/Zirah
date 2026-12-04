@@ -16,6 +16,7 @@ import { paymentAccountsForDivision } from "@/lib/services/payment-accounts";
 import {
   KIND_CAP,
   MAX_ATTACHMENTS,
+  MAX_EDUCATION_ENTRIES,
   MAX_ATTACHMENT_BYTES,
   isAttachmentKind,
   type AttachmentKind,
@@ -110,6 +111,24 @@ async function findByToken(token: string) {
   return application;
 }
 
+export type EducationEntry = {
+  id: string;
+  institute: string;
+  qualification: string;
+  yearFrom: number | null;
+  yearTo: number | null;
+  grade: string | null;
+};
+
+export type EducationEntryInput = {
+  institute: string;
+  qualification: string;
+  yearFrom?: number | null;
+  yearTo?: number | null;
+  grade?: string | null;
+};
+
+
 export type ResumeView = ApplicationStatusView & {
   lastName: string | null;
   email: string | null;
@@ -117,6 +136,7 @@ export type ResumeView = ApplicationStatusView & {
   divisionCode: DivisionCode | null;
   courseId: string | null;
   education: string | null;
+  educationEntries: EducationEntry[];
   motivation: string | null;
   availability: string | null;
   city: string | null;
@@ -158,11 +178,18 @@ function birthDate(value: string | null | undefined): Date | null {
 export async function resumeApplication(token: string, sessionKey?: string): Promise<ResumeView> {
   const a = await findByToken(token);
   await recordEvent("RESUMED", a.id, sessionKey, { via: "draft" });
-  const documents = await prisma.applicationDocument.findMany({
-    where: { applicationId: a.id },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true },
-  });
+  const [documents, educationEntries] = await Promise.all([
+    prisma.applicationDocument.findMany({
+      where: { applicationId: a.id },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true },
+    }),
+    prisma.applicationEducation.findMany({
+      where: { applicationId: a.id },
+      orderBy: { position: "asc" },
+      select: { id: true, institute: true, qualification: true, yearFrom: true, yearTo: true, grade: true },
+    }),
+  ]);
   return {
     reference: a.reference,
     status: a.status,
@@ -179,6 +206,7 @@ export async function resumeApplication(token: string, sessionKey?: string): Pro
     divisionCode: a.divisionCode,
     courseId: a.courseId,
     education: a.education,
+    educationEntries,
     motivation: a.motivation,
     availability: a.availability,
     city: a.city,
@@ -192,6 +220,35 @@ export async function resumeApplication(token: string, sessionKey?: string): Pro
   };
 }
 
+/** Trims, drops empty rows and clamps the history to four entries. */
+export function normalizeEducationEntries(input: EducationEntryInput[] | undefined): {
+  institute: string;
+  qualification: string;
+  yearFrom: number | null;
+  yearTo: number | null;
+  grade: string | null;
+  position: number;
+}[] {
+  if (!input) return [];
+  const thisYear = new Date().getUTCFullYear();
+  const year = (value: number | null | undefined) => {
+    if (typeof value !== "number" || !Number.isFinite(value)) return null;
+    const rounded = Math.round(value);
+    return rounded >= 1950 && rounded <= thisYear + 1 ? rounded : null;
+  };
+  return input
+    .map((entry) => ({
+      institute: entry.institute.trim().slice(0, 160),
+      qualification: entry.qualification.trim().slice(0, 160),
+      yearFrom: year(entry.yearFrom),
+      yearTo: year(entry.yearTo),
+      grade: entry.grade?.trim().slice(0, 60) || null,
+    }))
+    .filter((entry) => entry.institute.length > 0 && entry.qualification.length > 0)
+    .slice(0, MAX_EDUCATION_ENTRIES)
+    .map((entry, position) => ({ ...entry, position }));
+}
+
 export async function saveApplicationStep(input: {
   token: string;
   step: number;
@@ -201,6 +258,7 @@ export async function saveApplicationStep(input: {
   divisionCode?: DivisionCode;
   courseId?: string | null;
   education?: string | null;
+  educationEntries?: EducationEntryInput[];
   motivation?: string | null;
   availability?: string | null;
   city?: string | null;
@@ -214,27 +272,38 @@ export async function saveApplicationStep(input: {
 }): Promise<{ reference: string; currentStep: number }> {
   const a = await findByToken(input.token);
   if (a.status !== "DRAFT") throw conflict("This application has already been submitted.");
-  const updated = await prisma.application.update({
-    where: { id: a.id },
-    data: {
-      ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
-      ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
-      ...(input.phone !== undefined ? { phone: input.phone } : {}),
-      ...(input.divisionCode !== undefined ? { divisionCode: input.divisionCode } : {}),
-      ...(input.courseId !== undefined ? { courseId: input.courseId } : {}),
-      ...(input.education !== undefined ? { education: input.education } : {}),
-      ...(input.motivation !== undefined ? { motivation: input.motivation } : {}),
-      ...(input.availability !== undefined ? { availability: input.availability } : {}),
-      ...(input.city !== undefined ? { city: input.city } : {}),
-      ...(input.dateOfBirth !== undefined ? { dateOfBirth: birthDate(input.dateOfBirth) } : {}),
-      ...(input.preferredTiming !== undefined ? { preferredTiming: input.preferredTiming } : {}),
-      ...(input.guardianName !== undefined ? { guardianName: input.guardianName } : {}),
-      ...(input.guardianPhone !== undefined ? { guardianPhone: input.guardianPhone } : {}),
-      ...(input.heardAbout !== undefined ? { heardAbout: input.heardAbout } : {}),
-      ...(input.identityNumber !== undefined ? { identityNumber: input.identityNumber } : {}),
-      currentStep: Math.max(a.currentStep, input.step),
-    },
-    select: { reference: true, currentStep: true },
+  const entries = input.educationEntries === undefined ? null : normalizeEducationEntries(input.educationEntries);
+  const updated = await prisma.$transaction(async (tx) => {
+    const saved = await tx.application.update({
+      where: { id: a.id },
+      data: {
+        ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
+        ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        ...(input.divisionCode !== undefined ? { divisionCode: input.divisionCode } : {}),
+        ...(input.courseId !== undefined ? { courseId: input.courseId } : {}),
+        ...(input.education !== undefined ? { education: input.education } : {}),
+        ...(input.motivation !== undefined ? { motivation: input.motivation } : {}),
+        ...(input.availability !== undefined ? { availability: input.availability } : {}),
+        ...(input.city !== undefined ? { city: input.city } : {}),
+        ...(input.dateOfBirth !== undefined ? { dateOfBirth: birthDate(input.dateOfBirth) } : {}),
+        ...(input.preferredTiming !== undefined ? { preferredTiming: input.preferredTiming } : {}),
+        ...(input.guardianName !== undefined ? { guardianName: input.guardianName } : {}),
+        ...(input.guardianPhone !== undefined ? { guardianPhone: input.guardianPhone } : {}),
+        ...(input.heardAbout !== undefined ? { heardAbout: input.heardAbout } : {}),
+        ...(input.identityNumber !== undefined ? { identityNumber: input.identityNumber } : {}),
+        currentStep: Math.max(a.currentStep, input.step),
+      },
+      select: { reference: true, currentStep: true },
+    });
+    if (entries) {
+      // Wholesale replace: the wizard always sends the full history, so no row can be orphaned.
+      await tx.applicationEducation.deleteMany({ where: { applicationId: a.id } });
+      if (entries.length > 0) {
+        await tx.applicationEducation.createMany({ data: entries.map((entry) => ({ ...entry, applicationId: a.id })) });
+      }
+    }
+    return saved;
   });
   await recordEvent("STEP", a.id, input.sessionKey, { step: input.step });
   return updated;
@@ -498,6 +567,7 @@ export async function applicationDetail(user: SessionUser, id: string) {
       decidedBy: { select: { firstName: true, lastName: true } },
       events: { orderBy: { createdAt: "asc" }, select: { type: true, createdAt: true, meta: true } },
       documents: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true } },
+      educationEntries: { orderBy: { position: "asc" }, select: { id: true, institute: true, qualification: true, yearFrom: true, yearTo: true, grade: true } },
     },
   });
   if (!a) throw notFound("Application not found.");
@@ -514,6 +584,7 @@ export async function applicationDetail(user: SessionUser, id: string) {
     divisionCode: a.divisionCode,
     course: a.course ? { id: a.course.id, title: a.course.title, price: Number(a.course.price), currency: a.course.currency } : null,
     education: a.education,
+    educationEntries: a.educationEntries,
     motivation: a.motivation,
     availability: a.availability,
     city: a.city,

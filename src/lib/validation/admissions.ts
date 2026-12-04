@@ -1,6 +1,7 @@
 // zod schemas for the public admissions wizard and the staff decision endpoints.
 import { z } from "zod";
 import { divisionCodeField, emailField, nameField, phoneField } from "@/lib/validation/auth";
+import { MAX_EDUCATION_ENTRIES } from "@/lib/apply-document-slots";
 
 export const resumeTokenField = z.string().trim().min(16, "This link is incomplete.").max(256);
 export const applicationReferenceField = z.string().trim().min(6, "Enter your reference number.").max(24).toUpperCase();
@@ -37,6 +38,18 @@ export const saveStepSchema = z
     guardianPhone: phoneField.nullable().optional().or(z.literal("")),
     heardAbout: z.string().trim().max(80).nullable().optional(),
     identityNumber: z.string().trim().max(30).nullable().optional(),
+    educationEntries: z
+      .array(
+        z.object({
+          institute: z.string().trim().max(160),
+          qualification: z.string().trim().max(160),
+          yearFrom: z.number().int().nullable().optional(),
+          yearTo: z.number().int().nullable().optional(),
+          grade: z.string().trim().max(60).nullable().optional(),
+        }),
+      )
+      .max(MAX_EDUCATION_ENTRIES)
+      .optional(),
     sessionKey: z.string().trim().max(64).optional(),
   })
   .strict();
