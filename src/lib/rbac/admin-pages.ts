@@ -27,6 +27,7 @@ export const ADMIN_PAGE_GUARDS = {
   "/admin/certificates/template": ["certificates.view"],
   "/admin/approvals": ["payments.record", "students.enroll", "alerts.review", "inquiries.manage"],
   "/admin/payments": ["payments.record"],
+  "/admin/finance": ["reports.view"],
   "/admin/inquiries": ["inquiries.manage"],
   "/admin/testimonials": ["settings.manage"],
   "/admin/blog": ["settings.manage"],
