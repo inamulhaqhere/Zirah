@@ -128,6 +128,16 @@ enum PaymentProvider {
   EXTERNAL_GATEWAY
 }
 
+/// Lifecycle of one hosted-checkout attempt. A student may have several over time; only one is
+/// OPEN per enrollment, so a double click cannot open two payable sessions.
+enum CheckoutStatus {
+  OPEN
+  COMPLETED
+  EXPIRED
+  FAILED
+  CANCELLED
+}
+
 enum CrossDivisionRequestStatus {
   PENDING
   APPROVED
@@ -412,6 +422,7 @@ model User {
   crossRequestsReviewed     CrossDivisionRequest[] @relation("CrossRequestReviewer")
   paymentsStudent           PaymentRecord[]        @relation("PaymentStudent")
   paymentsRecorded          PaymentRecord[]        @relation("PaymentRecorder")
+  checkoutSessions          CheckoutSession[]      @relation("CheckoutStudent")
   sessionsTaught            ClassSession[]         @relation("SessionMentor")
   presence                  ClassPresence[]
   attendance                AttendanceRecord[]     @relation("AttendanceStudent")
@@ -1041,14 +1052,15 @@ model Enrollment {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  student      User            @relation("EnrollmentStudent", fields: [studentId], references: [id])
-  course       Course          @relation(fields: [courseId], references: [id])
-  batch        Batch?          @relation(fields: [batchId], references: [id], onDelete: SetNull)
-  division     Division        @relation(fields: [divisionId], references: [id])
-  approvedBy   User?           @relation("EnrollmentApprover", fields: [approvedById], references: [id])
-  payments     PaymentRecord[]
-  certificates Certificate[]
-  timeline     TimelineEvent[]
+  student          User              @relation("EnrollmentStudent", fields: [studentId], references: [id])
+  course           Course            @relation(fields: [courseId], references: [id])
+  batch            Batch?            @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  division         Division          @relation(fields: [divisionId], references: [id])
+  approvedBy       User?             @relation("EnrollmentApprover", fields: [approvedById], references: [id])
+  payments         PaymentRecord[]
+  checkoutSessions CheckoutSession[]
+  certificates     Certificate[]
+  timeline         TimelineEvent[]
 
   @@unique([studentId, courseId])
   @@index([batchId])
@@ -1097,10 +1109,11 @@ model PaymentRecord {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
-  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
-  student    User       @relation("PaymentStudent", fields: [studentId], references: [id])
-  recordedBy User?      @relation("PaymentRecorder", fields: [recordedById], references: [id])
-  receipt    FileAsset? @relation("PaymentReceipt", fields: [receiptAssetId], references: [id], onDelete: SetNull)
+  enrollment       Enrollment        @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  student          User              @relation("PaymentStudent", fields: [studentId], references: [id])
+  recordedBy       User?             @relation("PaymentRecorder", fields: [recordedById], references: [id])
+  receipt          FileAsset?        @relation("PaymentReceipt", fields: [receiptAssetId], references: [id], onDelete: SetNull)
+  checkoutSessions CheckoutSession[] @relation("CheckoutPayment")
 
   @@index([enrollmentId])
   @@index([studentId])
@@ -1691,4 +1704,58 @@ model SiteRevision {
   createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
+}
+
+/// One hosted-checkout attempt against an enrollment. Created only when a gateway is configured;
+/// the manual bank-transfer path writes PaymentRecord directly and never touches this table.
+model CheckoutSession {
+  id                String         @id @default(cuid())
+  /// Unguessable token handed to the provider and used in the return URL, so the internal id
+  /// never appears in a link a student can share.
+  token             String         @unique
+  provider          String
+  providerSessionId String?
+  enrollmentId      String
+  studentId         String
+  amount            Decimal        @db.Decimal(10, 2)
+  currency          String         @default("PKR")
+  status            CheckoutStatus @default(OPEN)
+  url               String?
+  expiresAt         DateTime
+  completedAt       DateTime?
+  paymentRecordId   String?
+  failureReason     String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  enrollment    Enrollment            @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  student       User                  @relation("CheckoutStudent", fields: [studentId], references: [id])
+  paymentRecord PaymentRecord?        @relation("CheckoutPayment", fields: [paymentRecordId], references: [id], onDelete: SetNull)
+  events        PaymentWebhookEvent[]
+
+  @@unique([provider, providerSessionId])
+  @@index([enrollmentId, status])
+  @@index([studentId, createdAt])
+  @@index([status, expiresAt])
+}
+
+/// Every webhook delivery, stored before it is acted on. The (provider, eventId) unique key is
+/// what makes a provider retry a no-op instead of a second payment record.
+model PaymentWebhookEvent {
+  id                String    @id @default(cuid())
+  provider          String
+  eventId           String
+  type              String
+  payload           Json
+  status            String    @default("RECEIVED")
+  error             String?
+  checkoutSessionId String?
+  receivedAt        DateTime  @default(now())
+  processedAt       DateTime?
+
+  checkoutSession CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, eventId])
+  @@index([checkoutSessionId])
+  @@index([status, receivedAt])
 }
