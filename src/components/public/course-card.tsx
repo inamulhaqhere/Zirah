@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Award, BookOpen, Check, ShieldCheck, Sprout, TrendingUp, type LucideIcon } from "lucide-react";
+import { ArrowRight, Award, BookOpen, ShieldCheck, Sprout, TrendingUp, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardFooter } from "@/components/ui/card";
 import type { DivisionCode } from "@prisma/client";
 import type { CourseLevelValue, PublicCourseCard } from "./data";
 import { DIVISION_LABEL, formatPrice, formatWeeks } from "./format";
-import { DivisionBadge, DurationIcon, Fact, LanguageIcon, LevelBadge } from "./course-meta";
+import { DurationIcon, Fact, LanguageIcon, LevelBadge } from "./course-meta";
 
 /** One icon per level, so cards can be told apart at a glance. */
 const LEVEL_ICON: Record<CourseLevelValue, LucideIcon> = {
@@ -31,34 +31,41 @@ export function LevelIcon({ level, className }: { level: CourseLevelValue; class
  * and level mark on the brand's dark surface, so no card is ever a bare text box.
  */
 function DefaultCover({ course }: { course: PublicCourseCard }) {
+  const weeks = formatWeeks(course.durationWeeks);
   return (
-    <div className="relative flex aspect-[16/9] w-full items-end justify-between overflow-hidden border-b border-line bg-ink-900 px-5 pb-4 pt-6">
-      <LevelIcon
-        level={course.level}
-        className="pointer-events-none absolute -right-4 -top-4 size-32 text-white/[0.07]"
+    <div className="relative flex aspect-[16/6] w-full flex-col justify-between overflow-hidden border-b border-line bg-ink-900 px-5 pt-4 pb-4">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_100%_at_100%_0%,rgba(255,255,255,0.08),transparent_60%)]"
       />
-      <div className="relative min-w-0 flex-1">
+      <div className="relative flex items-center justify-between gap-3">
         <p className="truncate text-[0.65rem] font-bold tracking-[0.18em] text-white/60 uppercase">
           {DIVISION_LABEL[course.divisionCode] ?? course.divisionCode}
         </p>
-        <p className="mt-1 truncate font-sans text-xl font-semibold tracking-tight text-white">{course.code}</p>
+        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.08]">
+          <LevelIcon level={course.level} className="size-4 text-white/80" />
+        </span>
       </div>
-      <span className="relative ml-auto shrink-0 pl-3 text-xs font-medium whitespace-nowrap text-white/70">
-        {formatWeeks(course.durationWeeks) ?? ""}
-      </span>
+      <div className="relative flex items-end justify-between gap-3">
+        <p className="font-sans text-2xl leading-none font-semibold tracking-tight text-white">{course.code}</p>
+        {weeks && (
+          <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-white/60">
+            {weeks}
+          </span>
+        )}
+      </div>
       <span aria-hidden className={`absolute inset-x-0 bottom-0 h-1 ${DIVISION_ACCENT[course.divisionCode] ?? "bg-red"}`} />
     </div>
   );
 }
 
 /**
- * Light course card of the public catalogue: cover, code, title, short
- * description, what the student will be able to do, size and price.
+ * Light course card of the public catalogue: cover, title, short description,
+ * size, language, duration and price.
  */
 export function CourseCard({ course }: { course: PublicCourseCard }) {
   const href = `/courses/${course.slug}`;
   const weeks = formatWeeks(course.durationWeeks);
-  const outcomes = course.learningOutcomes.slice(0, 3);
   const size = [
     course.moduleCount > 0 ? `${course.moduleCount} ${course.moduleCount === 1 ? "module" : "modules"}` : null,
     course.lessonCount > 0 ? `${course.lessonCount} ${course.lessonCount === 1 ? "lesson" : "lessons"}` : null,
@@ -86,27 +93,15 @@ export function CourseCard({ course }: { course: PublicCourseCard }) {
       )}
       <CardBody className="flex flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold tracking-[0.14em] text-muted">{course.code}</span>
           <LevelBadge level={course.level} />
         </div>
 
-        <h3 className="mt-3 font-sans text-lg font-semibold leading-snug text-ink">
+        <h3 className="mt-3 line-clamp-2 min-h-[2.9rem] font-sans text-lg font-semibold leading-snug text-ink">
           <Link href={href} className="rounded-card transition-colors hover:text-red">
             {course.title}
           </Link>
         </h3>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{course.shortDescription}</p>
-
-        {outcomes.length > 0 && (
-          <ul aria-label="What you will learn" className="mt-4 space-y-1.5 text-sm text-ink-700">
-            {outcomes.map((outcome) => (
-              <li key={outcome} className="flex gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-red" strokeWidth={2.5} aria-hidden />
-                <span className="line-clamp-2">{outcome}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <p className="mt-2 line-clamp-3 min-h-[4.1rem] text-sm leading-relaxed text-muted">{course.shortDescription}</p>
 
         {size && (
           <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-muted">
@@ -118,7 +113,6 @@ export function CourseCard({ course }: { course: PublicCourseCard }) {
         <dl className="mt-auto grid grid-cols-2 gap-x-4 gap-y-3 pt-5 text-sm">
           <Fact label="Language" value={course.language} icon={<LanguageIcon />} />
           <Fact label="Duration" value={weeks ?? "Not listed"} icon={<DurationIcon />} />
-          <Fact label="Division" value={<DivisionBadge code={course.divisionCode} size="sm" />} className="col-span-2" />
         </dl>
       </CardBody>
 

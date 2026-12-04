@@ -1,46 +1,88 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Clock, Layers } from "lucide-react";
 import { ButtonLink, EmptyState } from "@/components/ui";
+import { cn } from "@/components/ui/cn";
 import { getNewestCourses, type PublicCourseCard } from "./data";
-import { LevelIcon } from "./course-card";
-import { LevelBadge } from "./course-meta";
-import { formatPrice } from "./format";
+import { LEVEL_LABEL, formatPrice, formatWeeks } from "./format";
 import { ArrowLink, Container, Eyebrow, Section } from "./section";
+
+/** Thin top stripe so the two divisions read apart before the label is read. */
+const DIVISION_STRIPE: Record<string, string> = {
+  NATIONAL: "bg-red",
+  INTERNATIONAL: "bg-info-500",
+};
+
+/** Badge-sized division name; the full label does not fit on a card this narrow. */
+const DIVISION_SHORT: Record<string, string> = {
+  NATIONAL: "National",
+  INTERNATIONAL: "International",
+};
 
 /** Dark programme card from the brand reference. The whole card links to the course. */
 export function ProgramCard({ course }: { course: PublicCourseCard }) {
+  const weeks = formatWeeks(course.durationWeeks);
+  const lessons = course.lessonCount > 0 ? `${course.lessonCount} lessons` : null;
+
   return (
     <Link
       href={`/courses/${course.slug}`}
-      className="zirah-program-card group flex h-full flex-col p-6 focus-visible:outline-offset-4"
+      className="zirah-program-card group relative flex h-full flex-col overflow-hidden p-5 focus-visible:outline-offset-4"
     >
-      <span className="flex size-12 items-center justify-center rounded-full border border-white/15 bg-white/10">
-        <LevelIcon level={course.level} className="size-6 text-white" />
-      </span>
+      <span
+        aria-hidden
+        className={cn("absolute inset-x-0 top-0 h-[3px]", DIVISION_STRIPE[course.divisionCode] ?? "bg-red")}
+      />
+      <div className="relative flex flex-wrap items-center gap-1.5">
+        <span className="rounded-full border border-white/15 bg-white/[0.08] px-2 py-0.5 text-[0.7rem] font-semibold text-white/75">
+          {DIVISION_SHORT[course.divisionCode] ?? course.divisionCode}
+        </span>
+        <span className="rounded-full border border-red-400/40 bg-red/15 px-2 py-0.5 text-[0.7rem] font-semibold text-red-300">
+          {LEVEL_LABEL[course.level] ?? course.level}
+        </span>
+      </div>
 
-      <h3 className="mt-5 font-sans text-lg font-semibold leading-snug text-white">
+      <h3 className="relative mt-4 line-clamp-2 min-h-[2.9rem] font-sans text-[1.05rem] leading-[1.35] font-semibold text-white">
         {course.title}
       </h3>
-      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-white/70">{course.shortDescription}</p>
+      <p className="relative mt-2 line-clamp-3 min-h-[3.4rem] text-[0.85rem] leading-relaxed text-white/65">{course.shortDescription}</p>
 
-      <dl className="mt-5 space-y-1.5 text-sm">
-        <div className="flex items-center justify-between gap-3">
-          <dt className="text-white/60">Level</dt>
-          <dd>
-            <LevelBadge level={course.level} size="sm" />
-          </dd>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <dt className="text-white/60">Language</dt>
-          <dd className="font-medium text-white">{course.language}</dd>
+      <dl className="relative mt-auto border-t border-white/10 pt-3 text-[0.8rem]">
+        {weeks && (
+          <div className="flex items-center justify-between gap-3 py-1">
+            <dt className="flex items-center gap-1.5 text-white/50">
+              <Clock className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+              Duration
+            </dt>
+            <dd className="truncate font-medium text-white">{weeks}</dd>
+          </div>
+        )}
+        {lessons && (
+          <div className="flex items-center justify-between gap-3 py-1">
+            <dt className="flex items-center gap-1.5 text-white/50">
+              <Layers className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+              Lessons
+            </dt>
+            <dd className="truncate font-medium text-white">{lessons}</dd>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3 py-1">
+          <dt className="shrink-0 text-white/50">Language</dt>
+          <dd className="text-right font-medium text-balance text-white">{course.language}</dd>
         </div>
       </dl>
 
-      <span className="mt-auto flex items-center justify-between gap-3 border-t border-white/15 pt-5">
-        <span className="font-semibold tabular-nums text-white">{formatPrice(course)}</span>
-        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-400">
-          Learn More
-          <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
+      <span className="relative flex items-end justify-between gap-3 border-t border-white/10 pt-4">
+        <span className="min-w-0">
+          <span className="block font-sans text-base font-semibold tabular-nums whitespace-nowrap text-white">
+            {formatPrice(course)}
+          </span>
+          <span className="mt-0.5 block text-[0.7rem] whitespace-nowrap text-white/45">
+            {course.price === 0 ? "No fee" : "one-time"}
+          </span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-[0.8rem] font-semibold whitespace-nowrap text-white transition-colors group-hover:border-red-400/60 group-hover:bg-red/20">
+          View
+          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2.25} aria-hidden />
         </span>
       </span>
     </Link>
@@ -82,7 +124,7 @@ export function ProgramsSection({ result }: { result: Awaited<ReturnType<typeof 
                 }
               />
             ) : (
-              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <ul className="grid gap-4 sm:grid-cols-2">
                 {result.items.map((course) => (
                   <li key={course.id}>
                     <ProgramCard course={course} />
