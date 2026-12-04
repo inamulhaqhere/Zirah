@@ -26,9 +26,17 @@ export default function DoubtsPage() {
 }
 
 async function Doubts() {
-  const result = await load<unknown>("/api/student/doubts");
+  const [result, coursesResult] = await Promise.all([load<unknown>("/api/student/doubts"), load<unknown[]>("/api/student/courses")]);
   const threads: Thread[] = result.ok ? rowsOf<Thread>(result.data) : [];
   const open = threads.filter((t) => t.status !== "CLOSED").length;
+  const courseOptions = coursesResult.ok
+    ? rowsOf<{ courseId: string; course?: { title?: string; code?: string } | null }>(coursesResult.data)
+        .filter((row) => row.courseId)
+        .map((row) => ({
+          value: row.courseId,
+          label: [row.course?.title, row.course?.code].filter(Boolean).join(" · ") || row.courseId,
+        }))
+    : [];
 
   return (
     <PortalPage title="Doubts" description="Ask your mentor a question and keep the whole thread in one place.">
@@ -41,7 +49,13 @@ async function Doubts() {
               submitLabel="Send question"
               fields={[
                 { name: "title", label: "Subject", required: true, placeholder: "e.g. Normalisation in 3NF — why is this table not in 3NF?" },
-                { name: "courseId", label: "Course ID", help: "Optional. Copy it from My Courses; leave blank for a general question." },
+                {
+                  name: "courseId",
+                  label: "Course",
+                  type: "select",
+                  help: "Optional. Pick the course this is about, or leave it as a general question.",
+                  options: [{ value: "", label: "General question (no course)" }, ...courseOptions],
+                },
                 { name: "message", label: "Your question", type: "textarea", required: true, help: "Include what you tried and where you got stuck." },
               ]}
             />

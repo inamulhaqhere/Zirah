@@ -11,6 +11,8 @@ export interface PortalPageProps {
   breadcrumbs?: Breadcrumb[];
   /** Small red label above the title. */
   eyebrow?: ReactNode;
+  /** Quiet facts under the description (counts, term, last updated). */
+  meta?: ReactNode;
   /** Content under the header. */
   children?: ReactNode;
   /** Keeps the header and its actions on screen while a long list scrolls. */
@@ -25,6 +27,7 @@ export function PortalPage({
   actions,
   breadcrumbs,
   eyebrow,
+  meta,
   children,
   stickyHeader = false,
   className,
@@ -38,7 +41,7 @@ export function PortalPage({
             "sticky top-0 z-20 -mx-4 border-b border-line/60 bg-mist/85 px-4 pb-3 pt-4 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8",
         )}
       >
-        <PageHeader title={title} description={description} actions={actions} breadcrumbs={breadcrumbs} eyebrow={eyebrow} />
+        <PageHeader title={title} description={description} actions={actions} breadcrumbs={breadcrumbs} eyebrow={eyebrow} meta={meta} />
       </div>
       <div data-portal-body className="mt-6 flex flex-col gap-6 [&>*:first-child]:animate-rise lg:mt-8 lg:gap-8">
         {children}

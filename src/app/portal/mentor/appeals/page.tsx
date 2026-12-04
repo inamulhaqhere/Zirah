@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CalendarCheck } from "lucide-react";
-import { PortalPage, Badge } from "@/components/ui";
+import { PortalPage, Badge, FilterTabs } from "@/components/ui";
 import { DataTable, StatusBadge } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
 import { apiGet } from "@/lib/client/server";
@@ -16,20 +16,48 @@ type Appeal = {
   course: { id: string; title: string; code: string } | null;
 };
 
-export default async function MentorAppealsPage() {
+export default async function MentorAppealsPage({ searchParams }: { searchParams?: Promise<{ status?: string }> }) {
+  const params = (await searchParams) ?? {};
   const appeals = await apiGet<Appeal[]>("/api/mentor/appeals");
   const pending = appeals.filter((a) => a.status === "PENDING");
+  const status = params.status ?? "";
+  const filtered = status ? appeals.filter((a) => a.status === status) : appeals;
+  const openAppeals = appeals.filter((a) => a.status === "PENDING");
 
   return (
     <PortalPage
       title="Attendance appeals"
       description={pending.length > 0 ? `${pending.length} ${pending.length === 1 ? "appeal needs" : "appeals need"} a decision. Approving one updates the record and notifies the student.` : "Students asking for a wrong attendance mark to be corrected."}
+      meta={
+        <>
+          <span className="rounded-full bg-ink-100 px-2 py-0.5 font-semibold text-ink-600 tabular-nums">{appeals.length} total</span>
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800 tabular-nums">{pending.length} pending</span>
+        </>
+      }
     >
+      <div className="mb-4">
+        <FilterTabs
+          label="Filter appeals by status"
+          active={status}
+          href={(value) => (value ? `/portal/mentor/appeals?status=${value}` : "/portal/mentor/appeals")}
+          items={[
+            { value: "", label: "All", count: appeals.length },
+            { value: "PENDING", label: "Pending", count: pending.length },
+            { value: "APPROVED", label: "Approved", count: appeals.filter((a) => a.status === "APPROVED").length },
+            { value: "REJECTED", label: "Rejected", count: appeals.filter((a) => a.status === "REJECTED").length },
+          ]}
+        />
+      </div>
       <DataTable<Appeal>
         caption="Attendance appeals"
-        rows={appeals}
+        rows={filtered}
         rowKey={(a) => a.id}
-        empty={{ icon: CalendarCheck, title: "No appeals", description: "Nothing to review. Every attendance mark stands." }}
+        zebra
+        empty={{
+          icon: CalendarCheck,
+          title: appeals.length === 0 ? "No appeals" : "No appeals with this status",
+          description: appeals.length === 0 ? "Nothing to review. Every attendance mark stands." : "Switch back to All to see every appeal.",
+        }}
         columns={[
           {
             key: "student", header: "Student",
@@ -74,12 +102,15 @@ export default async function MentorAppealsPage() {
 
       <div className="mt-6 rounded-card border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-ink">Review with a note</h2>
-        <p className="mt-1 mb-4 text-sm text-muted">Use this when the student should see why the decision went one way. Copy the appeal ID from the row above.</p>
+        <p className="mt-1 mb-4 text-sm text-muted">Use this when the student should see why the decision went one way. Only pending appeals are listed.</p>
         <JsonForm
           path="/api/mentor/appeals/review"
           submitLabel="Save decision with note"
           fields={[
-            { name: "appealId", label: "Appeal ID", required: true, help: "Copy the ID from the row above." },
+            { name: "appealId", label: "Appeal", type: "select", required: true, options: openAppeals.map((a) => ({
+              value: a.id,
+              label: `${a.student.firstName} ${a.student.lastName} · ${a.session.title}`,
+            })), help: openAppeals.length === 0 ? "No pending appeals to review." : "Only pending appeals are listed." },
             { name: "decision", label: "Decision", type: "select", required: true, options: [{ value: "APPROVED", label: "Approve" }, { value: "REJECTED", label: "Reject" }] },
             { name: "note", label: "Note for the student", type: "textarea", help: "Appears in the student's appeals list." },
           ]}

@@ -162,7 +162,7 @@ export function JsonForm(props: {
                 <Textarea {...common} rows={3} value={String(value)} onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))} />
               ) : field.type === "select" ? (
                 <Select {...common} value={String(value)} onChange={(e) => setValues((v) => ({ ...v, [field.name]: e.target.value }))}>
-                  <option value="">Select…</option>
+                  {!field.options?.some((option) => option.value === "") && <option value="">Select…</option>}
                   {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </Select>
               ) : field.type === "checkbox" ? (

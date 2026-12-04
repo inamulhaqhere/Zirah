@@ -1,5 +1,5 @@
 import { requireAdminPage } from "@/lib/rbac/admin-pages";
-import { PortalPage, Card, CardBody, Badge } from "@/components/ui";
+import { PortalPage, Card, CardBody, Badge, FilterTabs, ListToolbar } from "@/components/ui";
 import { DataTable, PageLoadError } from "@/components/portal";
 import { ActionButton, JsonForm } from "@/components/portal/actions";
 import { load } from "@/lib/client/server";
@@ -14,8 +14,9 @@ type Batch = {
   _count: { enrollments: number; sessions: number };
 };
 
-export default async function BatchesPage() {
+export default async function BatchesPage({ searchParams }: { searchParams?: Promise<{ q?: string; status?: string }> }) {
   await requireAdminPage("/admin/batches");
+  const params = (await searchParams) ?? {};
   const [batchList, courseList, mentorList] = await Promise.all([
     load<Batch[]>("/api/batches"),
     load<AdminCourse[]>("/api/courses"),
@@ -27,6 +28,23 @@ export default async function BatchesPage() {
   const batches = batchList.data;
   const courses = courseList.data;
   const mentors = mentorList.data;
+
+  const query = (params.q ?? "").trim().toLowerCase();
+  const status = params.status ?? "";
+  const filtered = batches.filter((batch) => {
+    if (status && batch.status !== status) return false;
+    if (!query) return true;
+    return ` ${batch.name} ${batch.code} ${batch.course.code} ${batch.course.title} ${batch.division.code}`.toLowerCase().includes(query);
+  });
+  const hrefFor = (patch: { q?: string; status?: string }) => {
+    const search = new URLSearchParams();
+    const q = patch.q ?? params.q;
+    const s = patch.status ?? status;
+    if (q) search.set("q", q);
+    if (s) search.set("status", s);
+    const qs = search.toString();
+    return qs ? `/admin/batches?${qs}` : "/admin/batches";
+  };
   return (
     <PortalPage title="Batches" description="Cohorts, mentor assignment and student placement.">
       <Card className="mb-6">
@@ -49,11 +67,33 @@ export default async function BatchesPage() {
           </details>
         </CardBody>
       </Card>
+      <div className="mb-4 flex flex-col gap-3">
+        <FilterTabs
+          label="Filter batches by status"
+          active={status}
+          href={(value) => hrefFor({ status: value })}
+          items={[
+            { value: "", label: "All", count: batches.length },
+            { value: "PLANNED", label: "Planned", count: batches.filter((b) => b.status === "PLANNED").length },
+            { value: "ACTIVE", label: "Active", count: batches.filter((b) => b.status === "ACTIVE").length },
+            { value: "COMPLETED", label: "Completed", count: batches.filter((b) => b.status === "COMPLETED").length },
+          ]}
+        />
+        <ListToolbar
+          action="/admin/batches"
+          query={params.q ?? ""}
+          params={{ status: status || undefined }}
+          placeholder="Search batch, code or course"
+          count={{ shown: filtered.length, total: batches.length }}
+          clearHref={hrefFor({ q: "" })}
+        />
+      </div>
       <DataTable<Batch>
         caption="Batches"
-        rows={batches}
+        rows={filtered}
+        zebra
         rowKey={(b) => b.id}
-        empty={{ title: "No batches yet" }}
+        empty={{ title: batches.length === 0 ? "No batches yet" : "No batch matches this filter", description: batches.length === 0 ? "Create the first cohort above." : "Clear the search or pick another status." }}
         columns={[
           { key: "name", header: "Batch", cell: (b) => <span className="font-medium text-ink">{b.name}<span className="block text-xs font-normal text-muted">{b.code} · {b.division.code}</span></span> },
           { key: "course", header: "Course", cell: (b) => b.course.code },

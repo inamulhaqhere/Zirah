@@ -22,11 +22,18 @@ export default async function AdminAttendancePage({
 }) {
   await requireAdminPage("/admin/attendance");
   const query = await searchParams;
-  const [recordsLoad, sessionsLoad] = await Promise.all([load<Attendance[]>("/api/attendance"), load<Session[]>("/api/sessions")]);
+  const [recordsLoad, sessionsLoad, studentsLoad] = await Promise.all([
+    load<Attendance[]>("/api/attendance"),
+    load<Session[]>("/api/sessions"),
+    load<{ id: string; firstName: string; lastName: string; email: string }[]>("/api/admin/users?roleKey=STUDENT&pageSize=500"),
+  ]);
   if (!recordsLoad.ok) return <PageLoadError title="Attendance" error={recordsLoad.error} />;
   if (!sessionsLoad.ok) return <PageLoadError title="Attendance" error={sessionsLoad.error} />;
   const records = recordsLoad.data;
   const sessions = sessionsLoad.data;
+  const studentOptions = studentsLoad.ok
+    ? studentsLoad.data.map((student) => ({ value: student.id, label: `${student.firstName} ${student.lastName} · ${student.email}` }))
+    : [];
 
   const status = query.status ?? "";
   const filtered = status ? records.filter((r) => r.status === status) : records;
@@ -65,7 +72,7 @@ export default async function AdminAttendancePage({
           <p className="mt-2 text-sm text-muted">Use this only when a documented exception requires it. Automatic attendance comes from heartbeat presence, not a Join click.</p>
           <div className="mt-4"><JsonForm path="/api/attendance/manual" submitLabel="Save attendance" fields={[
             { name: "sessionId", label: "Class session", type: "select", required: true, options: sessions.map((s) => ({ value: s.id, label: `${s.course.code} · ${s.title} · ${formatDateTime(s.startsAt)}` })) },
-            { name: "studentId", label: "Student ID", required: true, help: "The student must be actively enrolled in this session's batch." },
+            { name: "studentId", label: "Student", type: "select", required: true, options: studentOptions, help: studentOptions.length === 0 ? "No active students found for your divisions." : "The student must be actively enrolled in this session's batch." },
             { name: "status", label: "Status", type: "select", required: true, options: statuses },
             { name: "reason", label: "Reason", type: "textarea", required: true },
           ]} /></div>

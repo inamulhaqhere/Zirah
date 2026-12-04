@@ -74,7 +74,15 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           { value: "REFUNDED", label: "Refunded" },
         ]}
       />
-      <DataTable<Payment> caption="Payment records" rows={result.data} rowKey={(p) => p.id} sort={{ column: query.sort ?? "created", dir: sortDir, href: (column, dir) => hrefFor({ sort: column, dir, page: undefined }) }} empty={{ title: "No payment records", description: "Record an external payment from Admissions after checking its real-world reference." }} columns={[
+      <DataTable<Payment> caption="Payment records" rows={result.data} rowKey={(p) => p.id} zebra totals={{
+        label: `Page total (${result.data.length})`,
+        values: {
+          amount: formatMoney(
+            result.data.filter((p) => p.status === "VERIFIED" || p.status === "RECORDED").reduce((sum, p) => sum + p.amount, 0),
+            result.data[0]?.currency ?? "PKR"
+          ),
+        },
+      }} sort={{ column: query.sort ?? "created", dir: sortDir, href: (column, dir) => hrefFor({ sort: column, dir, page: undefined }) }} empty={{ title: "No payment records", description: "Record an external payment from Admissions after checking its real-world reference." }} columns={[
         { key: "student", header: "Student", sortable: true, cell: (p) => <a href={`/admin/students/${p.student.id}`} className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><span className="font-medium underline-offset-4 hover:underline">{personName(p.student)}</span><span className="block text-xs text-muted">{p.student.email}</span></a> },
         { key: "course", header: "Enrollment", cell: (p) => <span>{p.enrollment.course.code}<span className="block text-xs text-muted">{p.enrollment.division.code} · {p.enrollment.status}</span></span> },
         { key: "amount", header: "Amount", sortable: true, cell: (p) => formatMoney(p.amount, p.currency) },

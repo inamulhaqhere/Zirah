@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ClipboardCheck } from "lucide-react";
-import { PortalPage, Card, CardBody, CardHeader, Badge, FigureStrip } from "@/components/ui";
+import { PortalPage, Card, CardBody, CardHeader, Badge, FigureStrip, FilterTabs, ListToolbar } from "@/components/ui";
 import { DataTable, StatusBadge } from "@/components/portal";
 import { JsonForm } from "@/components/portal/actions";
 import { GradingQueue } from "@/components/portal/mentor/grading-queue";
@@ -20,33 +20,85 @@ type Lab = { id: string; status: string; lab: { id: string; title: string; cours
 type Attempt = { id: string; score: string | null; quiz: { id: string; title: string; passingScore: number }; student: Person };
 type Grading = { submissions: Submission[]; labs: Lab[]; attempts: Attempt[] };
 
-export default async function MentorGradingPage() {
+export default async function MentorGradingPage({ searchParams }: { searchParams?: Promise<{ q?: string; course?: string }> }) {
+  const params = (await searchParams) ?? {};
   const data = await apiGet<Grading>("/api/mentor/grading");
+  const query = (params.q ?? "").trim().toLowerCase();
+  const course = params.course ?? "";
+
+  const matches = (haystack: (string | undefined)[]) => {
+    if (!query) return true;
+    return haystack.filter(Boolean).join(" ").toLowerCase().includes(query);
+  };
+
+  const courses = Array.from(
+    new Set([
+      ...data.submissions.map((s) => s.assignment.course.code),
+      ...data.labs.map((l) => l.lab.course.code),
+    ])
+  ).sort();
+
+  const submissions = data.submissions.filter(
+    (s) => (!course || s.assignment.course.code === course) && matches([s.student.firstName, s.student.lastName, s.assignment.title, s.assignment.course.code])
+  );
+  const labs = data.labs.filter(
+    (l) => (!course || l.lab.course.code === course) && matches([l.student.firstName, l.student.lastName, l.lab.title, l.lab.course.code])
+  );
+  const attempts = data.attempts.filter(
+    (a) => matches([a.student.firstName, a.student.lastName, a.quiz.title])
+  );
+
+  const totalQueue = submissions.length + labs.length + attempts.length;
+  const hrefFor = (patch: { course?: string; q?: string }) => {
+    const search = new URLSearchParams();
+    if (patch.course) search.set("course", patch.course);
+    if (patch.q) search.set("q", patch.q);
+    const qs = search.toString();
+    return qs ? `/portal/mentor/grading?${qs}` : "/portal/mentor/grading";
+  };
+
   return (
     <PortalPage title="Grading" stickyHeader description="Assignment submissions, lab reviews and quiz attempts waiting on you.">
       <FigureStrip
-        className="mb-7"
+        className="mb-5"
         items={[
-          { label: "Submissions", value: String(data.submissions.length), note: data.submissions.length === 0 ? "queue clear" : "oldest first" },
-          { label: "Labs", value: String(data.labs.length), note: data.labs.length === 0 ? "nothing waiting" : "hands-on reviews" },
-          { label: "Quiz attempts", value: String(data.attempts.length), note: data.attempts.length === 0 ? "nothing waiting" : "need a score" },
-          {
-            label: "Total queue",
-            value: String(data.submissions.length + data.labs.length + data.attempts.length),
-            note: "items to clear",
-            attention: data.submissions.length + data.labs.length + data.attempts.length > 0,
-          },
+          { label: "Submissions", value: String(submissions.length), note: submissions.length === 0 ? "queue clear" : "oldest first" },
+          { label: "Labs", value: String(labs.length), note: labs.length === 0 ? "nothing waiting" : "hands-on reviews" },
+          { label: "Quiz attempts", value: String(attempts.length), note: attempts.length === 0 ? "nothing waiting" : "need a score" },
+          { label: "Total queue", value: String(totalQueue), note: "items to clear", attention: totalQueue > 0 },
         ]}
       />
-      <GradingQueue submissions={data.submissions} />
+
+      <div className="mb-6 flex flex-col gap-3">
+        <ListToolbar
+          action="/portal/mentor/grading"
+          query={params.q ?? ""}
+          params={{ course: course || undefined }}
+          placeholder="Search student, assignment or lab"
+          count={{ shown: totalQueue, total: data.submissions.length + data.labs.length + data.attempts.length }}
+          clearHref={hrefFor({ course: course || undefined })}
+        >
+          {courses.length > 1 && (
+            <FilterTabs
+              label="Filter grading by course"
+              active={course}
+              href={(value) => hrefFor({ course: value, q: params.q })}
+              items={[{ value: "", label: "All courses" }, ...courses.map((code) => ({ value: code, label: code }))]}
+            />
+          )}
+        </ListToolbar>
+      </div>
+
+      <GradingQueue submissions={submissions} />
       <Card className="mb-6">
-        <CardHeader title="Assignment submissions" description={`${data.submissions.length} submission(s), oldest first.`} />
+        <CardHeader title="Assignment submissions" description={`${submissions.length} submission(s), oldest first.`} />
         <CardBody>
           <DataTable<Submission>
             caption="Assignment submissions"
-            rows={data.submissions}
+            rows={submissions}
             rowKey={(s) => s.id}
-            empty={{ icon: ClipboardCheck, title: "Nothing to grade", art: "grading" }}
+            zebra
+            empty={{ icon: ClipboardCheck, title: query || course ? "No submissions match this filter" : "Nothing to grade", art: "grading" }}
             columns={[
               { key: "student", header: "Student", cell: (s) => <span className="font-medium text-ink">{s.student.firstName} {s.student.lastName}<span className="block text-xs font-normal text-muted">{s.assignment.course.code}</span></span> },
               { key: "assignment", header: "Assignment", cell: (s) => s.assignment.title },
@@ -73,13 +125,13 @@ export default async function MentorGradingPage() {
       </Card>
 
       <Card className="mb-6">
-        <CardHeader title="Lab reviews" description="Hands-on labs submitted for review." />
+        <CardHeader title="Lab reviews" description={`${labs.length} lab review(s) waiting.`} />
         <CardBody>
           <DataTable<Lab>
             caption="Lab reviews"
-            rows={data.labs}
+            rows={labs}
             rowKey={(l) => l.id}
-            empty={{ title: "No labs waiting", art: "labs" }}
+            empty={{ title: query || course ? "No labs match this filter" : "No labs waiting", art: "labs" }}
             columns={[
               { key: "student", header: "Student", cell: (l) => `${l.student.firstName} ${l.student.lastName}` },
               { key: "lab", header: "Lab", cell: (l) => `${l.lab.course.code} · ${l.lab.title}` },
@@ -105,13 +157,13 @@ export default async function MentorGradingPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Quiz attempts" description="Submitted attempts that still need a score." />
+        <CardHeader title="Quiz attempts" description={`${attempts.length} attempt(s) still need a score.`} />
         <CardBody>
           <DataTable<Attempt>
             caption="Quiz attempts"
-            rows={data.attempts}
+            rows={attempts}
             rowKey={(a) => a.id}
-            empty={{ title: "No attempts waiting", art: "grading" }}
+            empty={{ title: query ? "No attempts match this search" : "No attempts waiting", art: "grading" }}
             columns={[
               { key: "student", header: "Student", cell: (a) => `${a.student.firstName} ${a.student.lastName}` },
               { key: "quiz", header: "Quiz", cell: (a) => a.quiz.title },
