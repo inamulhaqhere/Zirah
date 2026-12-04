@@ -76,7 +76,7 @@ export function DecisionPanel({
           {(ctx) => <Textarea id={ctx.id} rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />}
         </Field>
         <label className="flex items-start gap-2.5 text-sm text-text">
-          <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-accent)]" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
           Email the applicant this decision
         </label>
         <Button

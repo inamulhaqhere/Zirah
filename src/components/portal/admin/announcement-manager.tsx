@@ -136,11 +136,11 @@ export function AnnouncementManager({ initial }: { initial: AnnouncementRow[] })
             </div>
             <div className="flex flex-col gap-2 rounded-xl border border-line bg-mist/60 p-3">
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.isPublic} onChange={(e) => set("isPublic", e.target.checked)} className="size-4 accent-[var(--accent)]" />
+                <input type="checkbox" checked={form.isPublic} onChange={(e) => set("isPublic", e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
                 Also show on the public website
               </label>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.pinned} onChange={(e) => set("pinned", e.target.checked)} className="size-4 accent-[var(--accent)]" />
+                <input type="checkbox" checked={form.pinned} onChange={(e) => set("pinned", e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
                 Pin to the top
               </label>
             </div>

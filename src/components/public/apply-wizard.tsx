@@ -451,7 +451,7 @@ export function ApplyWizard({
                       <input
                         type="radio"
                         name="course"
-                        className="mt-1 size-4 accent-[var(--accent)]"
+                        className="mt-1 size-4 accent-[var(--color-accent)]"
                         checked={selected}
                         onChange={() => set("courseId", course.id)}
                       />

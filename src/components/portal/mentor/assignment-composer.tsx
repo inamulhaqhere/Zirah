@@ -148,7 +148,7 @@ export function AssignmentComposer({ courses, initial }: { courses: MentorCourse
                   </Field>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={form.allowLate} onChange={(e) => set("allowLate", e.target.checked)} />
+                  <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={form.allowLate} onChange={(e) => set("allowLate", e.target.checked)} />
                   Accept late submissions
                 </label>
                 {error ? <p className="text-sm font-medium text-red-700">{error}</p> : null}

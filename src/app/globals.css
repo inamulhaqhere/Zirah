@@ -80,7 +80,7 @@
      stack for machines where the web font cannot load. The SVG marks in the
      `Logo` component use the same family. */
   --font-sans: "Inter Variable", "Helvetica Neue", Arial, sans-serif;
-  --font-display: var(--font-serif-display), "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+  --font-display: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
 
   /* ---- Motion */
   --animate-zirah-fade: zirah-fade 160ms ease-out both;

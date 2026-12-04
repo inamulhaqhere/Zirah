@@ -86,7 +86,7 @@ export function MaintenanceControl({ initial }: { initial: Maintenance }) {
               <label className="flex items-center gap-2 pb-2 text-sm">
                 <input
                   type="checkbox"
-                  className="size-4 accent-[var(--accent)]"
+                  className="size-4 accent-[var(--color-accent)]"
                   checked={state.allowStaff}
                   onChange={(e) => set("allowStaff", e.target.checked)}
                 />

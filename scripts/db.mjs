@@ -23,6 +23,7 @@ const envGet = (key) => (existingEnv.match(new RegExp(`^${key}=(.*)$`, "m")) || 
 const DATA_DIR = process.env.PG_DATA_DIR || envGet("PG_DATA_DIR") || resolve(appRoot, "..", ".pgdata");
 const PORT = Number(process.env.PG_PORT || envGet("PG_PORT") || 5433);
 const USER = "postgres";
+const LISTEN = "127.0.0.1,::1";
 const DB = envGet("PG_DATABASE") || "postgres";
 const APPNAME = envGet("APP_NAME") || "zirah-academy";
 const SECRET_FILE = resolve(appRoot, ".pg-init-pw.tmp");
@@ -61,7 +62,13 @@ function start() {
       rmSync(SECRET_FILE, { force: true });
     }
     const confPath = resolve(DATA_DIR, "postgresql.conf");
-    writeFileSync(confPath, readFileSync(confPath, "utf8") + `\nlisten_addresses = '127.0.0.1'\nport = ${PORT}\n`, "utf8");
+    writeFileSync(confPath, readFileSync(confPath, "utf8") + `\nlisten_addresses = '${LISTEN}'\nport = ${PORT}\n`, "utf8");
+  }
+  // Hosts that resolve `localhost` to ::1 first would otherwise fail to connect to an IPv4-only server.
+  const confPath = resolve(DATA_DIR, "postgresql.conf");
+  const conf = readFileSync(confPath, "utf8");
+  if (!conf.includes(`listen_addresses = '${LISTEN}'`)) {
+    writeFileSync(confPath, conf.replace(/^\s*listen_addresses\s*=.*$/m, `listen_addresses = '${LISTEN}'`), "utf8");
   }
   const status = spawnSync(PG_CTL, ["-D", DATA_DIR, "status"], { encoding: "utf8" });
   if (status.status === 0) {
