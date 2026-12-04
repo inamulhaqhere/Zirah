@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ClipboardCheck, Clock3, TriangleAlert, Users, Video } from "lucide-react";
-import { PortalPage, Badge, ButtonLink, FigureStrip, ColumnTrend } from "@/components/ui";
+import { PortalPage, Badge, ButtonLink, FigureStrip, ColumnTrend, SectionHead } from "@/components/ui";
 import { DataTable, PageLoadError, StatusBadge } from "@/components/portal";
 import { load } from "@/lib/client/server";
 import { formatDate, formatTime } from "@/lib/client/format";
@@ -39,31 +39,6 @@ function dayLabel(value: string, today: string, tomorrow: string): string {
 
 function shortDate(offsetDays = 0): string {
   return new Date(Date.now() + offsetDays * DAY_MS).toISOString().slice(0, 10);
-}
-
-function SectionHead({
-  title,
-  href,
-  action,
-  children,
-}: {
-  title: string;
-  href: string;
-  action: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 className="font-display text-[19px] leading-tight tracking-[-0.01em] text-ink">{title}</h2>
-      <div className="flex items-baseline gap-3">
-        {children}
-        <Link href={href} className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
-          {action}
-          <ArrowRight className="size-3.5" strokeWidth={2} aria-hidden />
-        </Link>
-      </div>
-    </div>
-  );
 }
 
 export default async function MentorOverviewPage() {
@@ -171,7 +146,7 @@ export default async function MentorOverviewPage() {
 
       <section aria-labelledby="week-heading" className="desk-section mt-7">
         <div className="pt-7">
-          <SectionHead title="The week ahead" href="/portal/mentor/schedule" action="Full schedule">
+          <SectionHead title="The week ahead" action={{ href: "/portal/mentor/schedule", label: "Full schedule" }}>
             <span className="text-sm text-muted">Sessions per day</span>
           </SectionHead>
           <div className="chart-block mt-4 rounded-card border border-line bg-surface p-4 sm:p-5">
@@ -228,7 +203,7 @@ export default async function MentorOverviewPage() {
 
       <section aria-labelledby="agenda-heading" className="desk-section">
         <div className="pt-7">
-          <SectionHead title="Your agenda" href="/portal/mentor/schedule" action="Full schedule">
+          <SectionHead title="Your agenda" action={{ href: "/portal/mentor/schedule", label: "Full schedule" }}>
             <span className="text-sm text-muted">
               {todaySessions.length > 0
                 ? `${todaySessions.length} ${todaySessions.length === 1 ? "class" : "classes"} today`
@@ -301,7 +276,7 @@ export default async function MentorOverviewPage() {
 
       <section aria-labelledby="batches-heading" className="desk-section">
         <div className="pt-7">
-          <SectionHead title="My batches" href="/portal/mentor/students" action="All students">
+          <SectionHead title="My batches" action={{ href: "/portal/mentor/students", label: "All students" }}>
             <span className="text-sm text-muted">{data.batches.length} {data.batches.length === 1 ? "batch" : "batches"}</span>
           </SectionHead>
           <div className="mt-4">
