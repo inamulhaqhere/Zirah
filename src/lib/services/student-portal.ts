@@ -9,6 +9,7 @@ import { ok, notFound, badRequest, conflict, forbidden, parseBody, ApiError as E
 import { courseThumbnailUrl } from "@/lib/services/course-images";
 import { sendEnrollmentEmail } from "@/lib/email/messages";
 import { NOTIFICATION_TYPES, notify } from "./notifications";
+import { checkoutStatus, startCheckout } from "./checkout";
 
 const LIVE = ["APPROVED", "ACTIVE", "COMPLETED"] as const;
 const COURSE_SELECT = {
@@ -408,6 +409,15 @@ async function reportCard(userId: string) {
 export async function studentDispatch(method: string, req: NextRequest, path: string[]): Promise<Response> {
   const { user } = await requireRole(["STUDENT"]);
   const [head, second, third] = path;
+
+  if (method === "POST" && head === "payments" && second && third === "checkout" && path.length === 3) {
+    return ok(await startCheckout(user, second));
+  }
+  if (method === "GET" && head === "checkout" && second && path.length === 2) {
+    const view = await checkoutStatus(user, second);
+    if (!view) throw notFound("Checkout not found.");
+    return ok(view);
+  }
 
   if (method === "GET" && head === "overview" && path.length === 1) {
     const [enrollments, attendance, upcomingSessions, alerts, courseIds] = await Promise.all([

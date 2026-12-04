@@ -4,6 +4,7 @@ import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/db/client";
 import { purgeRateLimitBuckets } from "@/lib/security/rate-limit";
 import { NOTIFICATION_TYPES, notifyMany } from "@/lib/services/notifications";
+import { runPaymentMaintenance } from "@/lib/services/checkout";
 import { logEvent } from "@/lib/observability/logger";
 
 /** A payment claim older than this still waiting for staff gets a reminder. */
@@ -59,7 +60,24 @@ export async function GET(req: Request) {
     });
   }
 
-  const summary = { bucketsPurged: buckets, sessionsPurged: sessions.count, remindersSent: remind.length };
+  // Payments maintenance is best-effort: a database that has not seen the payment-gateway
+  // migration yet must not stop the other steps from running.
+  let payments = { expired: 0, reminders: 0 };
+  try {
+    payments = await runPaymentMaintenance(now);
+  } catch (error) {
+    logEvent("error", "cron.daily.payments_failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  const summary = {
+    bucketsPurged: buckets,
+    sessionsPurged: sessions.count,
+    remindersSent: remind.length,
+    checkoutsExpired: payments.expired,
+    tuitionRemindersSent: payments.reminders,
+  };
   logEvent("info", "cron.daily", summary);
   return NextResponse.json({ ok: true, ...summary });
 }

@@ -77,6 +77,28 @@ export async function sendPaymentReceivedEmail(input: {
   return deliver(to, "payment.verified", subject, text, html);
 }
 
+export async function sendPaymentReminderEmail(input: {
+  to: string;
+  firstName: string;
+  courseTitle: string;
+  amount: string;
+}): Promise<SendResult> {
+  const { to, firstName, courseTitle, amount } = input;
+  const href = siteUrl("/portal/student/payments");
+  const subject = `Payment pending — ${courseTitle}`;
+  const text = `Hi ${firstName},\n\n${amount} is still due for ${courseTitle}. You can pay online from your payments page, or upload a bank-transfer receipt as before.\n\n${href}\n\n${FOOTER}`;
+  const html = wrap(
+    "A payment is still pending",
+    [
+      `Hi ${firstName},`,
+      `<strong>${amount}</strong> is still due for <strong>${courseTitle}</strong>.`,
+      "You can pay online from your payments page, or upload a bank-transfer receipt as before.",
+    ],
+    { label: "Open payments", href },
+  );
+  return deliver(to, "payment.reminder", subject, text, html);
+}
+
 export async function sendGradedEmail(input: {
   to: string;
   firstName: string;

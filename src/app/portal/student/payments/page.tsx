@@ -4,6 +4,9 @@ import { Check, CircleDollarSign, CreditCard, Hourglass } from "lucide-react";
 import { Card, CardBody, CardHeader, EmptyState, PortalPage } from "@/components/ui";
 import { Deferred, LoadError, StatusBadge } from "@/components/portal";
 import { PaymentClaimForm } from "@/components/portal/payment-claim-form";
+import { PayOnlineButton } from "@/components/portal/pay-online-button";
+import { CheckoutReturnBanner, type CheckoutReturnBannerProps } from "@/components/portal/checkout-return-banner";
+import { checkoutAvailability } from "@/lib/services/checkout";
 import { formatDate, formatMoney } from "@/lib/client/format";
 import { load, sessionUser } from "@/lib/client/server";
 import { rowsOf } from "@/lib/client/api";
@@ -32,10 +35,17 @@ interface PaymentRow {
   }>;
 }
 
-export default function PaymentsPage() {
+export default async function PaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string; cancelled?: string }>;
+}) {
+  const params = await searchParams;
+  const checkoutToken = typeof params.checkout === "string" ? params.checkout : null;
+  const cancelled = params.cancelled === "1";
   return (
     <Deferred>
-      <Payments />
+      <Payments checkoutToken={checkoutToken} cancelled={cancelled} />
     </Deferred>
   );
 }
@@ -60,11 +70,17 @@ function timelineOf(payment: PaymentRow["payments"][number]): Array<{ label: str
   ];
 }
 
-async function Payments() {
+async function Payments({ checkoutToken, cancelled }: { checkoutToken: string | null; cancelled: boolean }) {
   const user = await sessionUser();
   const timeZone = user?.timezone ?? null;
   const result = await load<unknown[]>("/api/student/payments");
   const rows = result.ok ? rowsOf<PaymentRow>(result.data) : [];
+  const availability = checkoutAvailability();
+  const checkout = checkoutToken
+    ? await load<{ status: CheckoutReturnBannerProps["status"]; courseTitle: string; amount: number; currency: string; failureReason: string | null }>(
+        `/api/student/checkout/${checkoutToken}`,
+      )
+    : null;
   const totalDue = rows.reduce((sum, row) => sum + row.amountDue, 0);
   const totalPaid = rows.reduce((sum, row) => sum + row.amountPaid, 0);
   const totalBalance = rows.reduce((sum, row) => sum + row.balance, 0);
@@ -72,6 +88,15 @@ async function Payments() {
 
   return (
     <PortalPage title="Payments" description="What is due on each course, what you have paid, and where a transfer stands.">
+      {checkout?.ok ? (
+        <CheckoutReturnBanner
+          status={checkout.data.status}
+          courseTitle={checkout.data.courseTitle}
+          amount={`${checkout.data.currency} ${checkout.data.amount.toLocaleString("en-PK")}`}
+          cancelled={cancelled}
+          failureReason={checkout.data.failureReason}
+        />
+      ) : null}
       {!result.ok ? (
         <LoadError error={result.error} />
       ) : rows.length === 0 ? (
@@ -210,15 +235,34 @@ async function Payments() {
                 )}
 
                 {row.balance > 0 ? (
-                  <div className="rounded-card border border-line p-4">
-                    <h3 className="flex items-center gap-2 font-semibold text-ink">
-                      <CircleDollarSign className="size-4 text-accent" aria-hidden /> Already transferred the fee?
-                    </h3>
-                    <p className="mt-1 mb-3 text-sm text-muted">
-                      Record the bank transfer here with its reference and slip. The academic team verifies it, then your seat is
-                      confirmed. Bank details are sent with your enrollment confirmation.
-                    </p>
-                    <PaymentClaimForm enrollmentId={row.id} courseTitle={row.course.title} balance={row.balance} />
+                  <div className="flex flex-col gap-4">
+                    {availability.configured && availability.provider ? (
+                      <div className="rounded-card border border-accent/30 bg-accent-soft/40 p-4">
+                        <h3 className="flex items-center gap-2 font-semibold text-ink">
+                          <CreditCard className="size-4 text-accent" aria-hidden /> Pay online
+                        </h3>
+                        <p className="mt-1 mb-3 text-sm text-muted">
+                          Pay the {formatMoney(row.balance)} balance now. Your seat is confirmed automatically once the provider reports
+                          the payment; no slip needs reviewing.
+                        </p>
+                        <PayOnlineButton
+                          enrollmentId={row.id}
+                          amount={row.balance}
+                          currency={availability.currency}
+                          provider={availability.provider}
+                        />
+                      </div>
+                    ) : null}
+                    <div className="rounded-card border border-line p-4">
+                      <h3 className="flex items-center gap-2 font-semibold text-ink">
+                        <CircleDollarSign className="size-4 text-accent" aria-hidden /> Already transferred the fee?
+                      </h3>
+                      <p className="mt-1 mb-3 text-sm text-muted">
+                        Record the bank transfer here with its reference and slip. The academic team verifies it, then your seat is
+                        confirmed. Bank details are sent with your enrollment confirmation.
+                      </p>
+                      <PaymentClaimForm enrollmentId={row.id} courseTitle={row.course.title} balance={row.balance} />
+                    </div>
                   </div>
                 ) : (
                   <p className="text-sm text-success-700">Paid in full. Nothing left to do.</p>
